@@ -3,7 +3,7 @@
 A small Node.js bot that drafts chat replies and coaches you in meetings with **Claude Haiku 5.5**
 (`claude-haiku-5-5`).
 
-NextOffy connects to the bot's control channel (`nextoffy.bot/1`). For each
+NextOffy delivers signed events to the bot's Webhook. The bot runs commands through GraphQL. For each
 message someone sends to the person who installed it, the bot reads the
 recent conversation (`conversations.read`), asks Claude for a short reply
 (`low` effort; `SKIP` when no reply is needed) and sends it with
@@ -42,7 +42,7 @@ figures, a question to ask) that the bot shows its owner only
 The bot's settings page (`settings_url`, here `/settings` on the bot's own HTTP server) is where each owner sets what the provider keeps for them: their own **Anthropic API key and model** (otherwise the server's key and `claude-haiku-5-5`), an **ElevenLabs speech-to-text key** (voice questions; without one the bot asks for it) and an **ElevenLabs text-to-speech key** and voice (a spoken answer added to the card; bots never speak in meetings).
 
 1. In NextOffy, the bot's **Provider settings ↗** opens `/settings?nextoffy_code=…&installation=…` in the browser.
-2. The bot redeems the code (`POST {NEXTOFFY_URL}/bots/settings/redeem`, HTTP Basic `BOT_APP_ID:BOT_SECRET`) and learns the installation and who came (id, name).
+2. The bot redeems the code (GraphQL `redeemBotSettings` with HTTP Basic `BOT_APP_ID:BOT_SECRET`) and learns the installation and who came (id, name).
 3. It sets a signed cookie (30 minutes, that installation only) and redirects to `/settings`, dropping the code.
 4. Keys are sealed on disk (`SETTINGS_DIR`, `SETTINGS_KEY`) and shown back only as `••••last4`; forms carry a CSRF token; responses send a strict CSP, `no-referrer`, `no-store` and `DENY` framing.
 
@@ -53,8 +53,8 @@ Set `BOT_APP_ID`, `SETTINGS_KEY` and `NEXTOFFY_URL` (see `.env.example`). In pro
 Use Node.js 22.12 or later. Install `ffmpeg` on the bot server to try clips.
 
 1. Create a draft in [Your bots](https://developer.nextoffy.com/bots) using
-   `manifest.json`. Point `control_url` and `media_url` at your public WebSocket
-   endpoints. Supply your privacy policy before publishing. You can leave out
+   `manifest.json`. Point `webhook_url` at your public HTTPS `/events` endpoint and
+   `media_url` at `wss://…/media`. Supply your privacy policy before publishing. You can leave out
    `settings_url` unless you enable provider settings.
 2. Copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY`, `BOT_APP_ID`,
    and `BOT_SECRET`. For production provider settings, set
@@ -77,3 +77,6 @@ for the separate capabilities protocol.
 ```bash
 npm test
 ```
+
+The examples keep recent webhook event IDs in memory. Store and deduplicate
+events durably in a production worker before replying to the webhook.

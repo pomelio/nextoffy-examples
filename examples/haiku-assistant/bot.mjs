@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // A NextOffy bot that drafts chat replies with Claude Haiku 5.5.
 //
-// NextOffy connects to this bot's control channel (`nextoffy.bot/1`,
-// JSON-RPC over WebSocket). For each `message.posted` the bot reads the
+// NextOffy sends signed HTTP events to this bot. For each `message.posted`
+// the bot reads the
 // recent conversation, asks Claude Haiku for a reply, and sends it with
 // `messages.send`. NextOffy returns a draft for the owner to review.
 //
@@ -39,6 +39,8 @@
 //   npm install && npm start
 
 import { createHash } from "node:crypto";
+import { botClient } from "../bot-graphql/client.mjs";
+import { webhookHandler } from "../bot-graphql/webhook.mjs";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 
@@ -113,8 +115,6 @@ const allowReply = rateLimiter(15_000);
 const PICTURE_INTERVAL_S = Math.min(10, Math.max(0.2, Number(process.env.PICTURE_INTERVAL_S ?? 10)));
 /** Look at a picture of the same speaker at most this often (a new speaker: at once). */
 const COACH_GAP_MS = Number(process.env.COACH_GAP_MS ?? 20_000);
-/** Control-channel request functions, by installation: media sessions send cards through them. */
-const controls = new Map();
 /** Meetings the bot is in, by meeting id: a fresh picture on request. */
 const rooms = new Map();
 /** How long to wait for a fresh picture after asking for one. */
@@ -278,8 +278,7 @@ function coach(socket) {
         log(`picture ${picture.width}×${picture.height} from ${info.source}: nothing to note`);
         return;
       }
-      const call = controls.get(installation);
-      if (!call) return log("no control channel: the note was not shown");
+      if (!installation) return log("no installation: the note was not shown");
       await call("assist.card", { installation, meeting, markdown: `# ${note.title}\n\n${note.body}` });
       previousNote = `${note.title}\n${note.body}`;
       log(`note for ${ownerName}: ${note.title}`);
@@ -363,22 +362,7 @@ function coach(socket) {
   });
 }
 
-/** One control channel from NextOffy. */
-function serve(socket) {
-  let nextId = 1;
-  const pending = new Map();
-  const send = (message) => socket.send(JSON.stringify(message));
-  /** A JSON-RPC request to NextOffy, answered by `id`. */
-  const call = (method, params) =>
-    new Promise((resolve, reject) => {
-      const id = nextId++;
-      pending.set(id, { resolve, reject });
-      send({ jsonrpc: "2.0", id, method, params });
-      setTimeout(() => {
-        if (pending.delete(id)) reject(new Error(`${method} timed out`));
-      }, 15_000);
-    });
-
+function eventHandler(call) {
   async function onMessagePosted(event) {
     const { conversation, message, author, text } = event.data;
     if (!text?.trim() || !allowReply(`${event.installation}:${conversation}`)) return;
@@ -594,47 +578,23 @@ function serve(socket) {
     }
   }
 
-  socket.on("message", (data) => {
-    let message;
-    try {
-      message = JSON.parse(String(data));
-    } catch {
-      return;
-    }
-    if (message.method === "event") {
-      const event = message.params;
-      // Acknowledge every event, as the protocol asks.
-      send({ jsonrpc: "2.0", method: "ack", params: { installation: event.installation, seq: event.seq } });
-      // An installation added after `welcome` (a new install) is served here too.
-      controls.set(event.installation, call);
-      if (event.type === "message.posted") void onMessagePosted(event);
-      else if (event.type === "copilot.asked") {
-        void onAsked(event).catch((error) => log(`question failed: ${error.message}`));
-      } else if (event.type === "owner.captured") {
-        const resolve = captures.get(event.data.request);
-        if (resolve) {
-          captures.delete(event.data.request);
-          resolve(event.data);
-        }
-      } else if (event.type === "copilot.seated" || event.type === "copilot.ended") {
-        log(event.type === "copilot.seated" ? "now its owner's copilot" : "no longer the copilot: standing by");
-      } else if (event.type === "meeting.owner_joined") {
-        // As the copilot (audio channel on), NextOffy brings the bot in.
-        log("owner joined a meeting");
-      } else log(`event ${event.type}`);
-    } else if (message.method === "welcome") {
-      log(`welcome: ${message.params.installations.length} installation(s)`);
-      // Media sessions of these installations send their cards through here.
-      for (const { id } of message.params.installations) controls.set(id, call);
-    } else if (message.method === "goodbye") {
-      log(`goodbye: ${message.params?.reason ?? ""}`);
-    } else if (message.id !== undefined && pending.has(message.id)) {
-      const { resolve, reject } = pending.get(message.id);
-      pending.delete(message.id);
-      if (message.error) reject(new Error(message.error.message));
-      else resolve(message.result);
-    }
-  });
+  return (event) => {
+    if (event.type === "message.posted") void onMessagePosted(event);
+    else if (event.type === "copilot.asked") {
+      void onAsked(event).catch((error) => log(`question failed: ${error.message}`));
+    } else if (event.type === "owner.captured") {
+      const resolve = captures.get(event.data.request);
+      if (resolve) {
+        captures.delete(event.data.request);
+        resolve(event.data);
+      }
+    } else if (event.type === "copilot.seated" || event.type === "copilot.ended") {
+      log(event.type === "copilot.seated" ? "now its owner's copilot" : "no longer the copilot: standing by");
+    } else if (event.type === "meeting.owner_joined") {
+      // As the copilot (audio channel on), NextOffy brings the bot in.
+      log("owner joined a meeting");
+    } else log(`event ${event.type}`);
+  };
 }
 
 /** The settings page (manifest `settings_url`), when SETTINGS_KEY is set. */
@@ -643,23 +603,33 @@ const settingsRoutes = settings
       store: settings,
       appId: process.env.BOT_APP_ID ?? "",
       secret: SECRET,
-      nextoffyUrl: process.env.NEXTOFFY_URL ?? "http://localhost:53080",
+      nextoffyUrl: process.env.NEXTOFFY_URL ?? "http://localhost:53173",
       log,
     })
   : null;
 
+const appId = process.env.BOT_APP_ID;
+const privateKeyPath = process.env.BOT_PRIVATE_KEY_FILE;
+const privateKey = privateKeyPath ? readFileSync(privateKeyPath) : undefined;
+const { command: call } = botClient({
+  appId, secret: SECRET, privateKey, origin: process.env.NEXTOFFY_URL ?? "http://localhost:53173",
+});
+const receiveEvent = webhookHandler({
+  appId,
+  verify: (signature, body) => verifySignature(SECRET, signature, body),
+  onEvent: eventHandler(call),
+  onError: (error) => log(`event handler failed: ${error.message}`),
+});
+
 const server = createServer(async (request, response) => {
+  if (await receiveEvent(request, response)) return;
   if (settingsRoutes && (await settingsRoutes(request, response))) return;
   // The picture on the bot ball (manifest `icon_url`).
   if (request.url === "/icon.svg") {
     response.writeHead(200, { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400" }).end(ICON);
     return;
   }
-  response.writeHead(426).end("WebSocket only\n");
-});
-const sockets = new WebSocketServer({
-  noServer: true,
-  handleProtocols: (protocols) => (protocols.has("nextoffy.bot.1") ? "nextoffy.bot.1" : false),
+  response.writeHead(404).end("Not found\n");
 });
 const mediaSockets = new WebSocketServer({
   noServer: true,
@@ -679,27 +649,11 @@ server.on("upgrade", (request, socket, head) => {
     mediaSockets.handleUpgrade(request, socket, head, (ws) => coach(ws));
     return;
   }
-  if (!verifySignature(SECRET, request.headers["x-nextoffy-signature"], installations)) {
-    socket.end("HTTP/1.1 401 Unauthorized\r\n\r\n");
-    log("refused a connection with a bad signature");
-    return;
-  }
-  sockets.handleUpgrade(request, socket, head, (ws) => {
-    const ids = installations.split(",").filter(Boolean);
-    log(`NextOffy connected (${ids.length} installation(s))`);
-    ws.send(
-      JSON.stringify({
-        jsonrpc: "2.0",
-        method: "hello",
-        params: { protocol: "nextoffy.bot/1", installations: ids.map((id) => ({ id })) },
-      }),
-    );
-    serve(ws);
-  });
+  socket.end("HTTP/1.1 404 Not Found\r\n\r\n");
 });
 
 server.listen(PORT, "127.0.0.1", () => {
-  log(`Haiku assistant on ws://127.0.0.1:${PORT}/nextoffy (model ${MODEL})`);
+  log(`Haiku assistant on http://127.0.0.1:${PORT}/events (model ${MODEL})`);
   if (settings) log(`settings page on http://127.0.0.1:${PORT}/settings`);
   else log("SETTINGS_KEY is not set: no settings page; everyone uses the server's key and model");
 });

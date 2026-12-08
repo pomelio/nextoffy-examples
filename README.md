@@ -5,11 +5,12 @@ for the JavaScript examples. The bots each have their own dependencies.
 
 | Example | What it shows |
 | --- | --- |
+| [Sample Assistant](examples/sample-assistant) | Turn a chat event into a draft with Webhooks and GraphQL without a model provider |
 | [Haiku Assistant](examples/haiku-assistant) | Draft chat replies, answer Bot Ball questions, and work with shared meeting media |
 | [Voice Bot](examples/voice-bot) | Transcribe questions and answer with cards, snapshots, or clips |
 | [GraphQL](examples/graphql) | Run account queries and create, edit, and remove a private test reminder |
 | [MCP](examples/mcp) | Discover tools, read reminders, and write a test reminder as a delegated bot |
-| [Bot HTTPS API](examples/bot-api) | Exchange app credentials for an installation token, inspect the installation, and see how to declare delegated capabilities |
+| [Bot GraphQL](examples/bot-graphql) | Exchange app credentials for an installation token, inspect the installation, and see how to declare delegated capabilities |
 
 Use a private test account for writes. Keep credentials in the process
 environment or a git-ignored `.env` file.

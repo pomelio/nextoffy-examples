@@ -2,7 +2,7 @@
 
 Set `NEXTOFFY_MCP_TOKEN` in the process environment. Use a [personal OAuth
 access token](https://developer.nextoffy.com/docs/mcp-reference#oauth-for-personal-clients)
-with Calendar selected, or a [Bot installation token](../bot-api) with
+with Calendar selected, or a [Bot installation token](../bot-graphql) with
 `calendar.read` for the read example.
 
 ```sh

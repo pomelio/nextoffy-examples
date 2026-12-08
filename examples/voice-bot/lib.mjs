@@ -3,24 +3,10 @@
 // decodes a recording, understanding a question without Claude, and the
 // Markdown of its cards.
 
-import { createHmac, timingSafeEqual } from "node:crypto";
+export { verifySignature } from "../bot-graphql/webhook.mjs";
 
 /** The cheapest Claude Haiku. */
 export const MODEL = "claude-haiku-5-5";
-
-/** NextOffy's signature header: `t=<unix>,v1=<hex HMAC-SHA256(secret, t + "." + payload)>`. */
-export function verifySignature(secret, header, payload, nowSeconds = Date.now() / 1000, windowSeconds = 300) {
-  const parts = Object.fromEntries(
-    String(header ?? "")
-      .split(",")
-      .map((part) => part.trim().split("=")),
-  );
-  const t = Number(parts.t);
-  if (!Number.isFinite(t) || !parts.v1 || Math.abs(nowSeconds - t) > windowSeconds) return false;
-  const expected = createHmac("sha256", secret).update(`${t}.${payload}`).digest();
-  const given = Buffer.from(parts.v1, "hex");
-  return given.length === expected.length && timingSafeEqual(given, expected);
-}
 
 /** The speech-to-text provider from the environment (the vendor's choice). */
 export function sttConfig(env) {

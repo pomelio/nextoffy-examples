@@ -97,16 +97,16 @@ test("the code is redeemed with the app's id and secret", async () => {
   let seen;
   const fetch = async (url, init) => {
     seen = { url, init };
-    return new Response(JSON.stringify({ installation: INSTALLATION, app: APP, user: { id: "u1", name: "Jay" }, issued_at: 1 }), { status: 200 });
+    return new Response(JSON.stringify({ data: { redeemBotSettings: { installation: INSTALLATION, app: APP, userId: "u1", name: "Jay" } } }), { status: 200 });
   };
   const visitor = await redeemCode({ code: "nosc_x", nextoffyUrl: "https://nextoffy.com/", appId: APP, secret: "nobs_s", fetch });
   assert.equal(visitor.user.name, "Jay");
-  assert.equal(seen.url, "https://nextoffy.com/bots/settings/redeem");
-  assert.equal(seen.init.headers.authorization, `Basic ${Buffer.from(`${APP}:nobs_s`).toString("base64")}`);
-  assert.deepEqual(JSON.parse(seen.init.body), { code: "nosc_x" });
-  const refused = async () => new Response(JSON.stringify({ error: { code: "invalid_code" } }), { status: 400 });
+  assert.equal(seen.url, "https://nextoffy.com/graphql");
+  assert.equal(seen.init.headers.Authorization, `Basic ${Buffer.from(`${APP}:nobs_s`).toString("base64")}`);
+  assert.deepEqual(JSON.parse(seen.init.body).variables, { code: "nosc_x" });
+  const refused = async () => Response.json({ errors: [{ message: "invalid_code" }] });
   await assert.rejects(redeemCode({ code: "x", nextoffyUrl: "https://n", appId: APP, secret: "s", fetch: refused }), /invalid_code/);
-  const otherApp = async () => new Response(JSON.stringify({ installation: INSTALLATION, app: "other", user: { id: "u" } }), { status: 200 });
+  const otherApp = async () => Response.json({ data: { redeemBotSettings: { installation: INSTALLATION, app: "other", userId: "u" } } });
   await assert.rejects(redeemCode({ code: "x", nextoffyUrl: "https://n", appId: APP, secret: "s", fetch: otherApp }));
 });
 
@@ -135,7 +135,7 @@ test("open with a code, get a session, save with the CSRF token", async () => {
   const dir = await mkdtemp(join(tmpdir(), "haiku-settings-"));
   try {
     const store = new SettingsStore({ dir, key: randomBytes(32) });
-    const fetch = async () => new Response(JSON.stringify({ installation: INSTALLATION, app: APP, user: { id: "u1", name: "Jay" } }), { status: 200 });
+    const fetch = async () => new Response(JSON.stringify({ data: { redeemBotSettings: { installation: INSTALLATION, app: APP, userId: "u1", name: "Jay" } } }), { status: 200 });
     const handle = settingsHandler({ store, appId: APP, secret: "nobs_s", nextoffyUrl: "https://n", fetch });
 
     const other = exchange("GET", "/icon.svg");

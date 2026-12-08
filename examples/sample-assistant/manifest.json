@@ -1,0 +1,14 @@
+{
+  "name": "Sample Assistant",
+  "description": "Creates a short reply draft when someone messages its owner.",
+  "webhook_url": "http://127.0.0.1:53700/events",
+  "data_retention": "The bot keeps recent event IDs in memory and discards chat content after processing.",
+  "features": [
+    {
+      "id": "draft-replies",
+      "name": "Draft chat replies",
+      "events": ["message.posted"],
+      "commands": ["messages.send"]
+    }
+  ]
+}

@@ -4,7 +4,7 @@
 //
 //   GET /settings?nextoffy_code=…&installation=…
 //
-// This server redeems the code with NextOffy (`POST /bots/settings/redeem`,
+// This server redeems the code with NextOffy (the GraphQL mutation `redeemBotSettings`,
 // the app id and secret) and learns the installation and who came (id and
 // name). It then keeps a signed session cookie (30 minutes, this
 // installation only) and sends the browser on to /settings, so the code
@@ -13,6 +13,7 @@
 // browser, only `••••last4`. Every form carries a CSRF token; every
 // response forbids framing, caching and referrers.
 
+import { appAuthorization, graphql } from "../bot-graphql/client.mjs";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { FIELDS, MODELS, mask } from "./settings-store.mjs";
@@ -79,18 +80,18 @@ export function cookieValue(header, name = COOKIE) {
 
 /** Ask NextOffy who opened the page: `{installation, app, user: {id, name}}`. */
 export async function redeemCode({ code, nextoffyUrl, appId, secret, fetch = globalThis.fetch }) {
-  const response = await fetch(`${nextoffyUrl.replace(/\/$/, "")}/bots/settings/redeem`, {
-    method: "POST",
-    headers: {
-      authorization: `Basic ${Buffer.from(`${appId}:${secret}`).toString("base64")}`,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({ code }),
-  });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body?.error?.code ?? `NextOffy answered ${response.status}`);
-  if (body.app !== appId || !body.installation || !body.user?.id) throw new Error("unexpected answer");
-  return body;
+  const result = await graphql(
+    new URL("/graphql", nextoffyUrl).href,
+    appAuthorization(appId, secret),
+    `mutation RedeemBotSettings($code: String!) {
+      redeemBotSettings(code: $code) { installation app userId name }
+    }`,
+    { code },
+    fetch,
+  );
+  const visitor = result?.redeemBotSettings;
+  if (visitor?.app !== appId || !visitor.installation || !visitor.userId) throw new Error("unexpected answer");
+  return { installation: visitor.installation, app: visitor.app, user: { id: visitor.userId, name: visitor.name } };
 }
 
 const TEXT = {

@@ -1,16 +1,8 @@
 {
   "name": "Voice Bot",
   "description": "A bot you talk to from the bot ball. Wake it, hold the ball (or press record) and say what you need: it understands you, takes photos and clips of the meeting's stage when you ask, and answers with a card. It only hears and sees what you do in a meeting, and only while awake.",
-  "control_url": "ws://127.0.0.1:53720/nextoffy",
   "media_url": "ws://127.0.0.1:53720/media",
   "icon_url": "https://bots.nextoffy.com/voice/icon.svg",
-  "scopes": [
-    "chats.read",
-    "meetings.read",
-    "meetings.join",
-    "meetings.listen",
-    "meetings.video"
-  ],
   "features": [
     {
       "id": "copilot",
@@ -22,6 +14,11 @@
       "commands": [
         "meetings.join",
         "assist.card"
+      ],
+      "scopes": [
+        "meetings.listen",
+        "meetings.video",
+        "chats.read"
       ]
     }
   ],
@@ -44,5 +41,6 @@
       ]
     }
   ],
-  "data_retention": "Your voice is transcribed on the vendor's own machine and not kept. Your questions and the photos you let it take are sent to Anthropic's API to answer you. The bot itself keeps nothing; NextOffy keeps your history until you delete it."
+  "data_retention": "Your voice is transcribed on the vendor's own machine and not kept. Your questions and the photos you let it take are sent to Anthropic's API to answer you. The bot itself keeps nothing; NextOffy keeps your history until you delete it.",
+  "webhook_url": "http://127.0.0.1:53720/events"
 }

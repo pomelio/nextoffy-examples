@@ -15,7 +15,7 @@ Asleep, the bot gets nothing: no events, no audio, no camera. Everything the own
 
 | File | What |
 |---|---|
-| `bot.mjs` | control channel (`nextoffy.bot/1`) and media channel, the question → transcript → intent → photo/answer flow |
+| `bot.mjs` | HTTPS Webhook, GraphQL client and media channel, the question → transcript → intent → photo/answer flow |
 | `stt.mjs` | speech to text: `ffmpeg` → 16 kHz mono, Whisper (`@huggingface/transformers`, ONNX on the CPU) or ElevenLabs |
 | `intent.mjs` | Claude Haiku: intent (structured output) and photo descriptions |
 | `still.mjs` | one JPEG frame of a clip (ffmpeg), for the description |
@@ -27,7 +27,7 @@ Asleep, the bot gets nothing: no events, no audio, no camera. Everything the own
 Needs Node.js 22.12 or later and `ffmpeg` on the PATH.
 
 ```bash
-cp .env.example .env   # BOT_SECRET (from the developer platform), ANTHROPIC_API_KEY, STT_PROVIDER
+cp .env.example .env   # BOT_APP_ID, BOT_SECRET, ANTHROPIC_API_KEY, STT_PROVIDER
 npm ci
 npm test
 npm start
@@ -37,6 +37,9 @@ npm start
 - `STT_PROVIDER=elevenlabs`: `ELEVENLABS_API_KEY` and `ELEVENLABS_MODEL` (default `scribe_v2`).
 
 Register the manifest in the developer platform. For production, set
-`control_url` and `media_url` to your public `wss://` endpoints and use an icon
+`webhook_url` to your public HTTPS `/events` endpoint and `media_url` to `wss://…/media` and use an icon
 you host. Install the draft for yourself, choose it in the bot ball, wake it
 and talk.
+
+The examples keep recent webhook event IDs in memory. Store and deduplicate
+events durably in a production worker before replying to the webhook.

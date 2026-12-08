@@ -69,7 +69,9 @@ if (app.latestState === "draft" || app.latestState === "rejected") {
 }
 
 // Install for the owner with the declared scopes.
-const asked = JSON.parse(manifest).scopes;
+const { botApps } = await gql(dev, NO, "{ botApps { id scopes } }");
+const asked = botApps.find((bot) => bot.id === app.id)?.scopes;
+if (!asked) throw new Error("NextOffy did not list the example bot");
 const { myBots } = await gql(dev, NO, "{ myBots { id scopes app { id } } }");
 const installed = myBots.find((bot) => bot.app.id === app.id);
 let botId = installed?.id;

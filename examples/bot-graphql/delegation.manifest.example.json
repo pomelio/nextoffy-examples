@@ -6,17 +6,18 @@
   "media_url": "wss://bot.example.com/media",
   "privacy_url": "https://bot.example.com/privacy",
   "data_retention": "Replace this text with your bot's actual data retention policy.",
-  "scopes": ["meetings.read", "meetings.join", "meetings.listen", "meetings.video", "calendar.read", "calendar.write"],
   "features": [
     {
       "id": "delegated-calls",
       "name": "Handle calls",
+      "scopes": ["meetings.listen", "meetings.video"],
       "events": ["call.ringing", "call.answered"],
       "commands": ["calls.start", "calls.answer", "calls.decline", "calls.leave"]
     },
     {
       "id": "delegated-meetings",
       "name": "Schedule and join meetings",
+      "scopes": ["meetings.listen", "meetings.video"],
       "events": ["meeting.scheduled", "meeting.starting"],
       "commands": ["meetings.schedule", "meetings.update", "meetings.join", "meetings.leave"]
     },

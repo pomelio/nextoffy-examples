@@ -1,16 +1,7 @@
 {
   "name": "Haiku Assistant",
   "description": "Your bot: drafts chat replies with Claude Haiku, answers what you ask about what your camera or the meeting shows, and turns shared screens into notes only you see. It listens beside you; it is never a participant.",
-  "control_url": "ws://127.0.0.1:53710/nextoffy",
   "settings_url": "http://127.0.0.1:53710/settings",
-  "scopes": [
-    "chats.read",
-    "chats.write",
-    "meetings.read",
-    "meetings.join",
-    "meetings.listen",
-    "meetings.video"
-  ],
   "features": [
     {
       "id": "draft-replies",
@@ -35,6 +26,10 @@
         "meetings.join",
         "meetings.leave",
         "assist.card"
+      ],
+      "scopes": [
+        "meetings.listen",
+        "meetings.video"
       ]
     }
   ],
@@ -66,5 +61,6 @@
         "What should I answer?"
       ]
     }
-  ]
+  ],
+  "webhook_url": "http://127.0.0.1:53710/events"
 }

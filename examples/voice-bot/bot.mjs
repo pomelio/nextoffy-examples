@@ -18,6 +18,8 @@
 //   cp .env.example .env    # BOT_SECRET, ANTHROPIC_API_KEY, STT_PROVIDER
 //   npm install && npm start
 
+import { botClient } from "../bot-graphql/client.mjs";
+import { webhookHandler } from "../bot-graphql/webhook.mjs";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 
@@ -42,21 +44,7 @@ const captures = new Map();
 /** Cards with "Take another" / "Record another", by card id: what to do again. */
 const captureCards = new Map();
 
-/** One control channel from NextOffy. */
-function serve(socket) {
-  let nextId = 1;
-  const pending = new Map();
-  const send = (message) => socket.send(JSON.stringify(message));
-  const call = (method, params) =>
-    new Promise((resolve, reject) => {
-      const id = nextId++;
-      pending.set(id, { resolve, reject });
-      send({ jsonrpc: "2.0", id, method, params });
-      setTimeout(() => {
-        if (pending.delete(id)) reject(new Error(`${method} timed out`));
-      }, 20_000);
-    });
-
+function eventHandler(call) {
   /** A file the owner shared with the bot (its recording, a photo). */
   async function download(installation, file) {
     const { url } = await call("files.download", { installation, file });
@@ -153,38 +141,19 @@ function serve(socket) {
     await card(installation, intent.markdown, where).catch((error) => log(`the answer was not shown: ${error.message}`));
   }
 
-  socket.on("message", (data) => {
-    let message;
-    try {
-      message = JSON.parse(String(data));
-    } catch {
-      return;
-    }
-    if (message.method === "event") {
-      const event = message.params;
-      send({ jsonrpc: "2.0", method: "ack", params: { installation: event.installation, seq: event.seq } });
-      if (event.type === "copilot.asked") void onAsked(event).catch((error) => log(`question failed: ${error.message}`));
-      else if (event.type === "owner.captured") {
-        const resolve = captures.get(event.data.request);
-        if (resolve) {
-          captures.delete(event.data.request);
-          resolve(event.data);
-        }
-      } else if (event.type === "card.submitted") {
-        const again = captureCards.get(event.data.card);
-        if (again && event.data.action === "again") void capture(again.installation, again.where, again.language, again.shot);
-      } else log(`event ${event.type}`);
-    } else if (message.method === "welcome") {
-      log(`welcome: ${message.params.installations.length} installation(s)`);
-    } else if (message.method === "goodbye") {
-      log(`goodbye: ${message.params?.reason ?? ""}`);
-    } else if (message.id !== undefined && pending.has(message.id)) {
-      const { resolve, reject } = pending.get(message.id);
-      pending.delete(message.id);
-      if (message.error) reject(new Error(message.error.message));
-      else resolve(message.result);
-    }
-  });
+  return (event) => {
+    if (event.type === "copilot.asked") void onAsked(event).catch((error) => log(`question failed: ${error.message}`));
+    else if (event.type === "owner.captured") {
+      const resolve = captures.get(event.data.request);
+      if (resolve) {
+        captures.delete(event.data.request);
+        resolve(event.data);
+      }
+    } else if (event.type === "card.submitted") {
+      const again = captureCards.get(event.data.card);
+      if (again && event.data.action === "again") void capture(again.installation, again.where, again.language, again.shot);
+    } else log(`event ${event.type}`);
+  };
 }
 
 /** The media channel beside the owner in a meeting: the bot only listens. */
@@ -205,14 +174,27 @@ function listen(socket) {
   });
 }
 
-const server = createServer((request, response) => {
+const appId = process.env.BOT_APP_ID;
+const privateKeyPath = process.env.BOT_PRIVATE_KEY_FILE;
+const privateKey = privateKeyPath ? readFileSync(privateKeyPath) : undefined;
+const { command: call } = botClient({
+  appId, secret: SECRET, privateKey, origin: process.env.NEXTOFFY_URL ?? "http://localhost:53173",
+});
+const receiveEvent = webhookHandler({
+  appId,
+  verify: (signature, body) => verifySignature(SECRET, signature, body),
+  onEvent: eventHandler(call),
+  onError: (error) => log(`event handler failed: ${error.message}`),
+});
+
+const server = createServer(async (request, response) => {
+  if (await receiveEvent(request, response)) return;
   if (request.url === "/icon.svg" || request.url === "/voice/icon.svg") {
     response.writeHead(200, { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400" }).end(ICON);
     return;
   }
-  response.writeHead(426).end("WebSocket only\n");
+  response.writeHead(404).end("Not found\n");
 });
-const control = new WebSocketServer({ noServer: true, handleProtocols: (protocols) => (protocols.has("nextoffy.bot.1") ? "nextoffy.bot.1" : false) });
 const media = new WebSocketServer({ noServer: true, handleProtocols: (protocols) => (protocols.has("nextoffy.media.1") ? "nextoffy.media.1" : false) });
 
 server.on("upgrade", (request, socket, head) => {
@@ -226,19 +208,9 @@ server.on("upgrade", (request, socket, head) => {
     media.handleUpgrade(request, socket, head, listen);
     return;
   }
-  if (!verifySignature(SECRET, request.headers["x-nextoffy-signature"], installations)) {
-    socket.end("HTTP/1.1 401 Unauthorized\r\n\r\n");
-    log("refused a connection with a bad signature");
-    return;
-  }
-  control.handleUpgrade(request, socket, head, (ws) => {
-    const ids = installations.split(",").filter(Boolean);
-    log(`NextOffy connected (${ids.length} installation(s))`);
-    ws.send(JSON.stringify({ jsonrpc: "2.0", method: "hello", params: { protocol: "nextoffy.bot/1", installations: ids.map((id) => ({ id })) } }));
-    serve(ws);
-  });
+  socket.end("HTTP/1.1 404 Not Found\r\n\r\n");
 });
 
 server.listen(PORT, "127.0.0.1", () => {
-  log(`voice bot on ws://127.0.0.1:${PORT}/nextoffy (speech to text: ${process.env.STT_PROVIDER ?? "local"})`);
+  log(`voice bot on http://127.0.0.1:${PORT}/events (speech to text: ${process.env.STT_PROVIDER ?? "local"})`);
 });

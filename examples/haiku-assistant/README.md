@@ -25,7 +25,7 @@ figures, a question to ask) that the bot shows its owner only
 
 | File | |
 |---|---|
-| `bot.mjs` | the control and media channels and the Claude calls (official `@anthropic-ai/sdk`, images as base64 JPEG) |
+| `bot.mjs` | the Webhook, GraphQL and media connections, and the Claude calls (official `@anthropic-ai/sdk`, images as base64 JPEG) |
 | `lib.mjs` | signature check, prompts, reply and note clean-up, picture frames, photo/clip requests and their cards |
 | `video.mjs` | parsing the live H.264 stage frames |
 | `clip.mjs` | recording clips from the media channel: frames since the last keyframe, the room's sound, the MP4 (ffmpeg) |
@@ -78,5 +78,10 @@ for the separate capabilities protocol.
 npm test
 ```
 
-The examples keep recent webhook event IDs in memory. Store and deduplicate
-events durably in a production worker before replying to the webhook.
+Set `BOT_PRIVATE_KEY_FILE` and `BOT_WEBHOOK_DB` in production. Haiku uses
+Ed25519 assertions for GraphQL, stores pending Webhook events encrypted before
+acknowledging them, and retains only delivery IDs after processing. Its
+`suggestions.create` call creates a draft and never sends a chat message.
+
+Build the container from the examples repository root with
+`docker build -f examples/haiku-assistant/Dockerfile -t haiku-assistant .`.

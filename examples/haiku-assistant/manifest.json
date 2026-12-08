@@ -11,7 +11,7 @@
         "message.posted"
       ],
       "commands": [
-        "messages.send"
+        "suggestions.create"
       ]
     },
     {
@@ -34,7 +34,7 @@
     }
   ],
   "privacy_url": null,
-  "data_retention": "Each message, the recent conversation, and in meetings pictures and short clips of what the stage shows are sent to Anthropic's API (under your own key if you set one). Voice questions and spoken answers go to ElevenLabs only if you add your own ElevenLabs keys. Photos and clips you ask for go to your NextOffy bot history; the bot keeps no content, only operational logs without content for up to 30 days, and, if you add them on its settings page, your own keys, model and voice, encrypted, until you remove them.",
+  "data_retention": "Each message, the recent conversation, and in meetings pictures and short clips of what the stage shows are sent to Anthropic's API (under your own key if you set one). Voice questions and spoken answers go to ElevenLabs only if you add your own ElevenLabs keys. Photos and clips you ask for go to your NextOffy bot history; pending Webhook events are encrypted until processed or expire after 30 minutes, then only delivery IDs remain for up to seven days; the bot keeps operational logs for up to 30 days, and, if you add them on its settings page, your own keys, model and voice, encrypted, until you remove them.",
   "media_url": "ws://127.0.0.1:53710/media",
   "icon_url": "https://haiku.nextoffy.com/icon.svg",
   "copilot": [

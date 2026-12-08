@@ -12,8 +12,8 @@ export function verifySignature(secret, header, payload, nowSeconds = Date.now()
   return timingSafeEqual(Buffer.from(signature[2], "hex"), expected);
 }
 
-/** A single-process example. Persist events before acknowledging them in a production worker. */
-export function webhookHandler({ appId, verify, onEvent, onError = () => {} }) {
+/** By default dispatch in memory. An accept callback can persist an event before it is acknowledged. */
+export function webhookHandler({ appId, verify, onEvent, accept, onError = () => {} }) {
   const seen = new Map();
   const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
@@ -50,7 +50,15 @@ export function webhookHandler({ appId, verify, onEvent, onError = () => {} }) {
         return true;
       }
       const key = `${event.installation}:${event.id}`;
-      if (!seen.has(key)) {
+      if (accept) {
+        try {
+          await accept(event);
+        } catch (error) {
+          onError(error);
+          reply(503);
+          return true;
+        }
+      } else if (!seen.has(key)) {
         if (seen.size >= MAX_RECENT_EVENTS) seen.delete(seen.keys().next().value);
         seen.set(key, true);
         void Promise.resolve().then(() => onEvent(event)).catch(onError);

@@ -4,7 +4,7 @@
 // NextOffy sends signed HTTP events to this bot. For each `message.posted`
 // the bot reads the
 // recent conversation, asks Claude Haiku for a reply, and sends it with
-// `messages.send`. NextOffy returns a draft for the owner to review.
+// `suggestions.create`. NextOffy returns a draft for the owner to review.
 //
 // Meeting coach (feature "Coach me in meetings", scope `meetings.video`):
 // when its owner joins a meeting it joins beside them as a silent coach.
@@ -75,6 +75,9 @@ import { parseVideoFrame } from "./video.mjs";
 const PORT = Number(process.env.BOT_PORT ?? 53710);
 const SECRET = process.env.BOT_SECRET;
 if (!SECRET) throw new Error("Set BOT_SECRET to the app signing secret");
+if (process.env.BOT_WEBHOOK_DB && !process.env.BOT_PRIVATE_KEY_FILE) {
+  throw new Error("The production webhook worker requires an Ed25519 key");
+}
 // Reads ANTHROPIC_API_KEY (or an `ant auth login` profile).
 const anthropic = new Anthropic();
 /** Each owner's own settings (keys, model) from the settings page, when
@@ -363,10 +366,10 @@ function coach(socket) {
 }
 
 function eventHandler(call) {
-  async function onMessagePosted(event) {
+  async function onMessagePosted(event, markDraftRequested) {
     const { conversation, message, author, text } = event.data;
     if (!text?.trim() || !allowReply(`${event.installation}:${conversation}`)) return;
-    log(`message from ${author.name}: ${text.slice(0, 80)}`);
+    log("message.posted received", event.id);
     let transcript = "";
     try {
       const read = await call("conversations.read", {
@@ -384,13 +387,16 @@ function eventHandler(call) {
       return;
     }
     try {
-      const result = await call("messages.send", {
+      markDraftRequested();
+      const result = await call("suggestions.create", {
+        kind: "message",
         installation: event.installation,
         conversation,
         reply_to: message,
         text: reply,
       });
-      log(result.suggestion ? `suggested: ${reply}` : `sent: ${reply}`);
+      if (!result.suggestion?.id) throw new Error("expected a draft");
+      log("GraphQL suggestion created", event.id);
     } catch (error) {
       log(`sending was refused: ${error.message}`);
     }
@@ -578,10 +584,10 @@ function eventHandler(call) {
     }
   }
 
-  return (event) => {
-    if (event.type === "message.posted") void onMessagePosted(event);
+  return async (event, markDraftRequested = () => {}) => {
+    if (event.type === "message.posted") await onMessagePosted(event, markDraftRequested);
     else if (event.type === "copilot.asked") {
-      void onAsked(event).catch((error) => log(`question failed: ${error.message}`));
+      await onAsked(event).catch((error) => log(`question failed: ${error.message}`));
     } else if (event.type === "owner.captured") {
       const resolve = captures.get(event.data.request);
       if (resolve) {
@@ -614,16 +620,26 @@ const privateKey = privateKeyPath ? readFileSync(privateKeyPath) : undefined;
 const { command: call } = botClient({
   appId, secret: SECRET, privateKey, origin: process.env.NEXTOFFY_URL ?? "http://localhost:53173",
 });
+const handleEvent = eventHandler(call);
+const inbox = process.env.BOT_WEBHOOK_DB
+  ? (await import("./webhook-inbox.mjs")).webhookInbox({ file: process.env.BOT_WEBHOOK_DB, secret: SECRET, handleEvent,
+      onError: () => log("webhook inbox operation failed") })
+  : null;
 const receiveEvent = webhookHandler({
   appId,
   verify: (signature, body) => verifySignature(SECRET, signature, body),
-  onEvent: eventHandler(call),
-  onError: (error) => log(`event handler failed: ${error.message}`),
+  onEvent: handleEvent,
+  accept: inbox?.accept,
+  onError: () => log("webhook event intake failed"),
 });
 
 const server = createServer(async (request, response) => {
   if (await receiveEvent(request, response)) return;
   if (settingsRoutes && (await settingsRoutes(request, response))) return;
+  if (request.url === "/healthz") {
+    response.writeHead(200, { "cache-control": "no-store" }).end("ready\n");
+    return;
+  }
   // The picture on the bot ball (manifest `icon_url`).
   if (request.url === "/icon.svg") {
     response.writeHead(200, { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400" }).end(ICON);
@@ -638,10 +654,12 @@ const mediaSockets = new WebSocketServer({
 
 server.on("upgrade", (request, socket, head) => {
   const installations = String(request.headers["x-nextoffy-installations"] ?? "");
-  if ((request.url ?? "").startsWith("/media")) {
+  if (request.url === "/media") {
     // The media signature also covers the session.
     const session = String(request.headers["x-nextoffy-session"] ?? "");
-    if (!verifySignature(SECRET, request.headers["x-nextoffy-signature"], `${installations}.${session}`)) {
+    if (request.headers["x-nextoffy-app"] !== appId ||
+        !request.headers["sec-websocket-protocol"]?.split(",").some((p) => p.trim() === "nextoffy.media.1") ||
+        !verifySignature(SECRET, request.headers["x-nextoffy-signature"], `${installations}.${session}`)) {
       socket.end("HTTP/1.1 401 Unauthorized\r\n\r\n");
       log("refused a media connection with a bad signature");
       return;

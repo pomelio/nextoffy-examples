@@ -1,0 +1,10 @@
+query Reminders($from: String!, $until: String!) {
+  calendar(from: $from, until: $until, kinds: [REMINDER]) {
+    id
+    occurrence
+    title
+    startsAt
+    timeZone
+    completed
+  }
+}

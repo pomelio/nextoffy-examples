@@ -1,0 +1,197 @@
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { EventEmitter } from "node:events";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Readable } from "node:stream";
+import { test } from "node:test";
+
+import {
+  SECURITY_HEADERS,
+  changesFrom,
+  cookieValue,
+  csrfToken,
+  readSession,
+  redeemCode,
+  renderPage,
+  sessionKey,
+  settingsHandler,
+  signSession,
+} from "../settings.mjs";
+import { SettingsStore, mask, open, seal, settingsKey } from "../settings-store.mjs";
+import { speak, spokenText, transcribe } from "../speech.mjs";
+
+const INSTALLATION = "0193f2c5-0b1e-7f00-8c61-2d4e9a7b3c10";
+const OTHER = "0193f2c5-0b1e-7f00-8c61-2d4e9a7b3c11";
+const APP = "01a21d44-5dad-74ab-8d28-51bb47b49060";
+
+test("sealed values open only for their installation and field", () => {
+  const key = randomBytes(32);
+  const sealed = seal(key, INSTALLATION, "anthropic_key", "sk-ant-secret");
+  assert.equal(open(key, INSTALLATION, "anthropic_key", sealed), "sk-ant-secret");
+  assert.throws(() => open(key, OTHER, "anthropic_key", sealed));
+  assert.throws(() => open(key, INSTALLATION, "stt_key", sealed));
+  assert.throws(() => open(randomBytes(32), INSTALLATION, "anthropic_key", sealed));
+  assert.notEqual(seal(key, INSTALLATION, "x", "same").iv, seal(key, INSTALLATION, "x", "same").iv);
+  assert.throws(() => settingsKey("short"));
+});
+
+test("the store keeps sealed files and never the plain key", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "haiku-settings-"));
+  try {
+    const key = randomBytes(32);
+    const store = new SettingsStore({ dir, key });
+    await store.update(INSTALLATION, { anthropic_key: "sk-ant-secret-1234", model: "claude-sonnet-5-5", bogus: "x" });
+    const file = await readFile(join(dir, `${INSTALLATION}.json`), "utf8");
+    assert.ok(!file.includes("sk-ant") && !file.includes("bogus"));
+    const fresh = new SettingsStore({ dir, key });
+    assert.deepEqual(await fresh.get(INSTALLATION), { anthropic_key: "sk-ant-secret-1234", model: "claude-sonnet-5-5" });
+    assert.deepEqual(await fresh.update(INSTALLATION, { anthropic_key: null }), { model: "claude-sonnet-5-5" });
+    await assert.rejects(store.get("../etc/passwd"));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("keys show only their last four characters", () => {
+  assert.equal(mask("sk-ant-abcdefgh1234"), "••••1234");
+  assert.equal(mask("short"), "••••");
+  assert.equal(mask(""), "");
+});
+
+test("sessions are signed and expire", () => {
+  const key = sessionKey("nobs_secret");
+  const value = signSession(key, { installation: INSTALLATION, user: "u1", name: "Jay" }, 1000);
+  assert.equal(readSession(key, value, 1001).installation, INSTALLATION);
+  assert.equal(readSession(key, value, 1000 + 30 * 60), null);
+  assert.equal(readSession(sessionKey("other"), value, 1001), null);
+  const [body, tag] = value.split(".");
+  const forged = Buffer.from(JSON.stringify({ i: OTHER, u: "u1", n: "Jay", e: 99999 })).toString("base64url");
+  assert.equal(readSession(key, `${forged}.${tag}`, 1001), null);
+  assert.equal(readSession(key, `${body}.${tag}.x`, 1001), null);
+  assert.equal(cookieValue(`a=1; haiku_settings=${value}; b=2`), value);
+  const session = readSession(key, value, 1001);
+  assert.notEqual(csrfToken(key, session), csrfToken(key, { value: "other" }));
+});
+
+test("a form changes only what was filled in", () => {
+  assert.deepEqual(changesFrom(new URLSearchParams("anthropic_key=&stt_key=+el-key+&model=claude-opus-5-5&tts_voice=")), {
+    stt_key: "el-key",
+    model: "claude-opus-5-5",
+    tts_voice: null,
+  });
+  assert.deepEqual(changesFrom(new URLSearchParams("model=gpt-9&tts_voice=<script>")), {});
+  assert.deepEqual(changesFrom(new URLSearchParams("remove=stt_key&stt_key=new")), { stt_key: null });
+  assert.deepEqual(changesFrom(new URLSearchParams("remove=model")), {});
+});
+
+test("the page shows masked keys and escapes what it prints", () => {
+  const html = renderPage({ session: { name: "<Jay>" }, csrf: "tok", values: { anthropic_key: "sk-ant-abcdefgh9876" } });
+  assert.ok(html.includes("••••9876") && !html.includes("sk-ant-abcdefgh9876"));
+  assert.ok(html.includes("&lt;Jay&gt;") && !html.includes("<Jay>"));
+  assert.ok(html.includes('name="csrf" value="tok"'));
+});
+
+test("the code is redeemed with the app's id and secret", async () => {
+  let seen;
+  const fetch = async (url, init) => {
+    seen = { url, init };
+    return new Response(JSON.stringify({ installation: INSTALLATION, app: APP, user: { id: "u1", name: "Jay" }, issued_at: 1 }), { status: 200 });
+  };
+  const visitor = await redeemCode({ code: "nosc_x", nextoffyUrl: "https://nextoffy.com/", appId: APP, secret: "nobs_s", fetch });
+  assert.equal(visitor.user.name, "Jay");
+  assert.equal(seen.url, "https://nextoffy.com/bots/settings/redeem");
+  assert.equal(seen.init.headers.authorization, `Basic ${Buffer.from(`${APP}:nobs_s`).toString("base64")}`);
+  assert.deepEqual(JSON.parse(seen.init.body), { code: "nosc_x" });
+  const refused = async () => new Response(JSON.stringify({ error: { code: "invalid_code" } }), { status: 400 });
+  await assert.rejects(redeemCode({ code: "x", nextoffyUrl: "https://n", appId: APP, secret: "s", fetch: refused }), /invalid_code/);
+  const otherApp = async () => new Response(JSON.stringify({ installation: INSTALLATION, app: "other", user: { id: "u" } }), { status: 200 });
+  await assert.rejects(redeemCode({ code: "x", nextoffyUrl: "https://n", appId: APP, secret: "s", fetch: otherApp }));
+});
+
+/** A request/response pair for the handler. */
+function exchange(method, url, { headers = {}, body = "" } = {}) {
+  const request = Readable.from(body ? [Buffer.from(body)] : []);
+  Object.assign(request, { method, url, headers });
+  const response = new EventEmitter();
+  Object.assign(response, {
+    status: 0,
+    headers: {},
+    body: "",
+    writeHead(status, headers) {
+      this.status = status;
+      this.headers = headers;
+      return this;
+    },
+    end(text = "") {
+      this.body = String(text);
+    },
+  });
+  return { request, response };
+}
+
+test("open with a code, get a session, save with the CSRF token", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "haiku-settings-"));
+  try {
+    const store = new SettingsStore({ dir, key: randomBytes(32) });
+    const fetch = async () => new Response(JSON.stringify({ installation: INSTALLATION, app: APP, user: { id: "u1", name: "Jay" } }), { status: 200 });
+    const handle = settingsHandler({ store, appId: APP, secret: "nobs_s", nextoffyUrl: "https://n", fetch });
+
+    const other = exchange("GET", "/icon.svg");
+    assert.equal(await handle(other.request, other.response), false);
+
+    const opened = exchange("GET", `/settings?nextoffy_code=nosc_x&installation=${INSTALLATION}`);
+    assert.equal(await handle(opened.request, opened.response), true);
+    assert.equal(opened.response.status, 303);
+    assert.equal(opened.response.headers.location, "/settings");
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) assert.equal(opened.response.headers[name], value);
+    const setCookie = opened.response.headers["set-cookie"];
+    assert.match(setCookie, /HttpOnly; Secure; SameSite=Lax/);
+    const cookie = setCookie.split(";")[0];
+
+    const nobody = exchange("GET", "/settings");
+    await handle(nobody.request, nobody.response);
+    assert.equal(nobody.response.status, 401);
+
+    const page = exchange("GET", "/settings", { headers: { cookie } });
+    await handle(page.request, page.response);
+    assert.equal(page.response.status, 200);
+    const csrf = /name="csrf" value="([^"]+)"/.exec(page.response.body)[1];
+
+    const forged = exchange("POST", "/settings", { headers: { cookie }, body: "csrf=wrong&anthropic_key=sk-evil" });
+    await handle(forged.request, forged.response);
+    assert.equal(forged.response.status, 403);
+    assert.deepEqual(await store.get(INSTALLATION), {});
+
+    const saved = exchange("POST", "/settings", { headers: { cookie }, body: `csrf=${csrf}&anthropic_key=sk-ant-mine-4321&model=claude-sonnet-5-5` });
+    await handle(saved.request, saved.response);
+    assert.equal(saved.response.status, 200);
+    assert.ok(saved.response.body.includes("••••4321") && !saved.response.body.includes("sk-ant-mine"));
+    assert.equal((await store.get(INSTALLATION)).model, "claude-sonnet-5-5");
+
+    const refused = settingsHandler({ store, appId: APP, secret: "nobs_s", nextoffyUrl: "https://n", fetch: async () => new Response("{}", { status: 400 }) });
+    const bad = exchange("GET", "/settings?nextoffy_code=used");
+    await refused(bad.request, bad.response);
+    assert.equal(bad.response.status, 403);
+    assert.equal(bad.response.headers["set-cookie"], undefined);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("speech uses the owner's ElevenLabs key", async () => {
+  const calls = [];
+  const fetch = async (url, init) => {
+    calls.push({ url, init });
+    return url.includes("speech-to-text")
+      ? new Response(JSON.stringify({ text: " hello " }), { status: 200 })
+      : new Response(Buffer.from([1, 2, 3]), { status: 200 });
+  };
+  assert.equal(await transcribe({ key: "el", bytes: Buffer.from([0]), contentType: "audio/mp4", fetch }), "hello");
+  const mp3 = await speak({ key: "el", voice: "bad/voice", text: "Hi", fetch });
+  assert.deepEqual([...mp3], [1, 2, 3]);
+  assert.equal(calls[0].init.headers["xi-api-key"], "el");
+  assert.match(calls[1].url, /text-to-speech\/21m00Tcm4TlvDq8ikWAM\?/);
+  assert.equal(spokenText("# Title\n\n- **one** [link](https://x)\n![pic](attachment:1)"), "Title\none link");
+});

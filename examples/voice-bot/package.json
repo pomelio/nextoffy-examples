@@ -1,0 +1,19 @@
+{
+  "name": "nextoffy-voice-bot",
+  "private": true,
+  "version": "0.1.0",
+  "description": "A NextOffy bot you talk to from the bot ball: it transcribes your voice, takes photos and clips of the meeting stage and answers with Markdown cards",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "start": "node --env-file=.env bot.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.16.0",
+    "@huggingface/transformers": "4.3.2",
+    "ws": "8.23.1"
+  }
+}

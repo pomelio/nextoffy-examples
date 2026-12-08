@@ -1,0 +1,13 @@
+mutation SaveReminder(
+  $input: CalendarEntryInput!
+  $id: ID
+  $occurrence: String
+  $scope: CalendarEditScope
+) {
+  saveCalendarEntry(input: $input, id: $id, occurrence: $occurrence, scope: $scope) {
+    id
+    occurrence
+    title
+    startsAt
+  }
+}

@@ -1,0 +1,11 @@
+query AccountAndWorkspaces {
+  me {
+    id
+    displayName
+    timeZone
+  }
+  workspaces {
+    id
+    name
+  }
+}

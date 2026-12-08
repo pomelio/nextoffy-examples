@@ -1,0 +1,48 @@
+{
+  "name": "Voice Bot",
+  "description": "A bot you talk to from the bot ball. Wake it, hold the ball (or press record) and say what you need: it understands you, takes photos and clips of the meeting's stage when you ask, and answers with a card. It only hears and sees what you do in a meeting, and only while awake.",
+  "control_url": "ws://127.0.0.1:53720/nextoffy",
+  "media_url": "ws://127.0.0.1:53720/media",
+  "icon_url": "https://bots.nextoffy.com/voice/icon.svg",
+  "scopes": [
+    "chats.read",
+    "meetings.read",
+    "meetings.join",
+    "meetings.listen",
+    "meetings.video"
+  ],
+  "features": [
+    {
+      "id": "copilot",
+      "name": "Help me from the bot ball",
+      "description": "Answers what you ask by voice or text with a card, takes photos and clips of the meeting's stage when you ask, and sits beside you in meetings while awake.",
+      "events": [
+        "meeting.owner_joined"
+      ],
+      "commands": [
+        "meetings.join",
+        "assist.card"
+      ]
+    }
+  ],
+  "copilot": [
+    {
+      "context": "anywhere",
+      "pitch": "Talk to me: I answer, and in meetings I take photos and clips of the stage",
+      "examples": [
+        "拍摄一张照片",
+        "请录制三秒视频",
+        "What do you see?"
+      ]
+    },
+    {
+      "context": "meeting.camera",
+      "pitch": "Ask about what is on the meeting's stage",
+      "examples": [
+        "拍摄一张照片",
+        "What do you see?"
+      ]
+    }
+  ],
+  "data_retention": "Your voice is transcribed on the vendor's own machine and not kept. Your questions and the photos you let it take are sent to Anthropic's API to answer you. The bot itself keeps nothing; NextOffy keeps your history until you delete it."
+}

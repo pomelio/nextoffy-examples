@@ -1,0 +1,10 @@
+{
+  "input": {
+    "kind": "REMINDER",
+    "title": "GraphQL test reminder",
+    "startsLocal": "2027-01-04T09:30",
+    "timeZone": "Australia/Sydney",
+    "alerts": [],
+    "invitees": []
+  }
+}

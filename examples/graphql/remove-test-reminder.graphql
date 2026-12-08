@@ -1,0 +1,3 @@
+mutation RemoveTestReminder($id: ID!, $occurrence: String!) {
+  cancelCalendarEntry(id: $id, occurrence: $occurrence, scope: ALL)
+}

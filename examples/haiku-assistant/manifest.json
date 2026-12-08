@@ -1,0 +1,70 @@
+{
+  "name": "Haiku Assistant",
+  "description": "Your bot: drafts chat replies with Claude Haiku, answers what you ask about what your camera or the meeting shows, and turns shared screens into notes only you see. It listens beside you; it is never a participant.",
+  "control_url": "ws://127.0.0.1:53710/nextoffy",
+  "settings_url": "http://127.0.0.1:53710/settings",
+  "scopes": [
+    "chats.read",
+    "chats.write",
+    "meetings.read",
+    "meetings.join",
+    "meetings.listen",
+    "meetings.video"
+  ],
+  "features": [
+    {
+      "id": "draft-replies",
+      "name": "Draft chat replies",
+      "description": "Prepares a reply to each message with Claude Haiku; you send, edit or discard it.",
+      "events": [
+        "message.posted"
+      ],
+      "commands": [
+        "messages.send"
+      ]
+    },
+    {
+      "id": "meeting-coach",
+      "name": "Be my bot in meetings",
+      "description": "Joins beside you while it is your bot, answers your questions about what your camera or the meeting shows, and turns shared screens and slides into short notes only you see.",
+      "events": [
+        "meeting.owner_joined",
+        "meeting.owner_left"
+      ],
+      "commands": [
+        "meetings.join",
+        "meetings.leave",
+        "assist.card"
+      ]
+    }
+  ],
+  "privacy_url": null,
+  "data_retention": "Each message, the recent conversation, and in meetings pictures and short clips of what the stage shows are sent to Anthropic's API (under your own key if you set one). Voice questions and spoken answers go to ElevenLabs only if you add your own ElevenLabs keys. Photos and clips you ask for go to your NextOffy bot history; the bot keeps no content, only operational logs without content for up to 30 days, and, if you add them on its settings page, your own keys, model and voice, encrypted, until you remove them.",
+  "media_url": "ws://127.0.0.1:53710/media",
+  "icon_url": "https://haiku.nextoffy.com/icon.svg",
+  "copilot": [
+    {
+      "context": "meeting.camera",
+      "pitch": "Ask about what your camera sees",
+      "examples": [
+        "What building is this?",
+        "Read this sign for me",
+        "What am I looking at?"
+      ]
+    },
+    {
+      "context": "meeting",
+      "pitch": "Notes on shared screens; ask about what the meeting shows",
+      "examples": [
+        "Summarise this slide"
+      ]
+    },
+    {
+      "context": "chat",
+      "pitch": "Drafts your replies in this chat",
+      "examples": [
+        "What should I answer?"
+      ]
+    }
+  ]
+}

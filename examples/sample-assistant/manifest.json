@@ -1,14 +1,26 @@
 {
   "name": "Sample Assistant",
-  "description": "Creates a short reply draft when someone messages its owner.",
+  "description": "Drafts chat replies, answers Bot Ball questions with a card, and counts meeting audio frames.",
   "webhook_url": "http://127.0.0.1:53700/events",
-  "data_retention": "The bot keeps recent event IDs in memory and discards chat content after processing.",
+  "media_url": "ws://127.0.0.1:53700/media",
+  "data_retention": "The bot keeps recent event IDs in memory and discards message content after processing. It counts meeting audio frames without recording them.",
   "features": [
     {
       "id": "draft-replies",
       "name": "Draft chat replies",
       "events": ["message.posted"],
       "commands": ["messages.send"]
+    },
+    {
+      "id": "meeting-audio",
+      "name": "Receive meeting audio",
+      "scopes": ["meetings.read", "meetings.join", "meetings.listen"],
+      "events": ["meeting.owner_joined"],
+      "commands": ["meetings.join", "meetings.leave", "assist.card", "assist.card_update"]
     }
+  ],
+  "copilot": [
+    {"context": "meeting", "pitch": "Receives audio and answers with a card", "examples": ["Are you there?"]},
+    {"context": "chat", "pitch": "Drafts a short reply"}
   ]
 }

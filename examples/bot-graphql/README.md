@@ -29,3 +29,8 @@ meetings and private calendar writes. Replace the example endpoints and
 privacy policy URL with your own. Implement the bidirectional media
 protocol before offering calls or joins. The owner enables each area
 separately. See [Delegation](https://developer.nextoffy.com/docs/delegation).
+
+New manifests require an HTTPS `webhook_url`. Use `media_url` to receive or
+send real-time meeting or call media. Return HTTP 2xx after accepting a
+signed event and deduplicate retries by installation and event ID.
+[Webhook events and command reference](https://developer.nextoffy.com/docs/webhooks)

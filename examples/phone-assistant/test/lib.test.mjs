@@ -172,3 +172,9 @@ test("the call confirms the request and asks for anything else before goodbye", 
   assert.match(prompt, /Anything else\?/);
   assert.match(prompt, /When they say that's all/);
 });
+
+test("a short misheard reply doesn't switch the call's language", () => {
+  const prompt = callPrompt({ ownerName: "Jay", callerName: "Bo", greeted: "Hi" });
+  assert.match(prompt, /Switch only when they say a whole sentence in another language/);
+  assert.match(prompt, /or just thank you \(even if it's partly misheard\)/);
+});

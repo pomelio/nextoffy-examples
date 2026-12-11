@@ -96,6 +96,16 @@ test("a call: greet, listen, answer, hang up and tell the owner", async () => {
   assert.equal(call.transcript[2].text, "Sure, I'll tell him. Goodbye!");
 });
 
+test("without a summary the note passes on what the caller said", async () => {
+  const { ws, call, commands } = phone();
+  call.write = async () => "";
+  await call.begin();
+  callerSays(ws);
+  await wait(400);
+  await call.done;
+  assert.match(commands.at(-1).params.text, /They said: Please tell Jay I'll be late\. Bye!/);
+});
+
 test("the caller hanging up ends the call and still notes it", async () => {
   const { ws, call, commands } = phone();
   await call.begin();

@@ -147,8 +147,10 @@ async function onMedia(ws) {
       }
     },
     async write(prompt) {
-      const reply = await client.messages.create({ model, max_tokens: 300, messages: [{ role: "user", content: prompt }] });
-      return reply.content.filter((block) => block.type === "text").map((block) => block.text).join("");
+      const reply = await client.messages.create({ model, max_tokens: 1024, messages: [{ role: "user", content: prompt }] });
+      const text = reply.content.filter((block) => block.type === "text").map((block) => block.text).join("");
+      if (!text.trim()) log(`the note came back empty (stop_reason ${reply.stop_reason}, blocks ${reply.content.map((block) => block.type).join(",") || "none"})`);
+      return text;
     },
   });
   if (waiting) log(`media ready ${Date.now() - waiting.at} ms after ringing`);

@@ -268,15 +268,15 @@ export class PhoneCall {
   }
 
   async report(seconds) {
-    let note;
-    if (this.transcript.some((turn) => turn.who === "caller")) {
-      note = (await this.write(summaryPrompt({ ownerName: this.ownerName, callerName: this.callerName, transcript: this.transcript, seconds }))).trim();
+    const said = this.transcript.filter((turn) => turn.who === "caller").map((turn) => turn.text);
+    let note = "They hung up without saying anything.";
+    if (said.length) {
+      const summary = (await this.write(summaryPrompt({ ownerName: this.ownerName, callerName: this.callerName, transcript: this.transcript, seconds }))).trim();
+      // Without a summary, pass on what they said.
+      note = summary || `They said: ${said.join(" ").slice(0, 600)}`;
     }
     const title = `📞 ${this.callerName || "Someone"} called (${Math.max(1, Math.round(seconds))} s)`;
-    await this.command("owner.notify", {
-      installation: this.installation,
-      text: `${title}\n\n${note || "They hung up without saying anything."}`,
-    });
+    await this.command("owner.notify", { installation: this.installation, text: `${title}\n\n${note}` });
   }
 }
 

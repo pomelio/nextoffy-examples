@@ -7,8 +7,9 @@
 //    the bot answers (`calls.answer`). NextOffy then opens a WebSocket to
 //    `media_url` (subprotocol `nextoffy.media.2`): the caller's voice comes
 //    in, the bot's voice goes out (call.mjs).
-// 3. When the call ends, the bot sends you a note (`owner.notify`): who
-//    called and what they wanted.
+// 3. When the call ends, the bot shows you a summary (`owner.notify`): who
+//    called and what they wanted. It also keeps it in your chats
+//    (`owner.note`), in a group named after the bot with only you in it.
 //
 // Without the keys it does nothing, and your devices ring as usual.
 //
@@ -141,7 +142,7 @@ async function onMedia(ws) {
     transcribe: (pcm, signal) => transcribe({ key: own.elevenlabs_key, pcm, signal }),
     speak: (text, signal) => speak({ key: own.elevenlabs_key, voice: own.voice, text, signal }),
     async *think({ system, messages }, signal) {
-      const stream = client.messages.stream({ model, max_tokens: 400, system, messages }, { signal });
+      const stream = client.messages.stream({ model, max_tokens: 200, system, messages }, { signal });
       for await (const event of stream) {
         if (event.type === "content_block_delta" && event.delta.type === "text_delta") yield event.delta.text;
       }

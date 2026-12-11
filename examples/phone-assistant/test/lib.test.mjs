@@ -122,6 +122,8 @@ test("the greeting and prompts carry the owner, caller and instructions", () => 
   assert.match(prompt, /Back on Monday\./);
   assert.match(prompt, /already said: "Hi!"/);
   assert.match(prompt, /\[\[END\]\]/);
+  assert.match(prompt, /Never repeat yourself/);
+  assert.match(prompt, /under 25 words/);
   assert.doesNotMatch(callPrompt({ ownerName: "Jay" }), /instructions for you/);
   const summary = summaryPrompt({ ownerName: "Jay", callerName: "Ann", seconds: 42, transcript: [{ who: "caller", text: "Tell him I'm late" }] });
   assert.match(summary, /42-second call/);

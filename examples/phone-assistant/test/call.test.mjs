@@ -87,7 +87,8 @@ test("a call: greet, listen, answer, hang up and tell the owner", async () => {
   // Two sentences, 5 frames each, after the greeting.
   assert.equal(ws.sent.length, greetingFrames + 10);
   await call.done;
-  assert.deepEqual(commands.map((c) => c.name), ["calls.leave", "owner.notify"]);
+  assert.deepEqual(commands.map((c) => c.name), ["calls.leave", "owner.notify", "owner.note"]);
+  assert.equal(commands[2].params.text, commands[1].params.text);
   assert.equal(commands[0].params.call, START.meeting);
   assert.match(commands[1].params.text, /Ann called/);
   assert.match(commands[1].params.text, /Ann will be late\./);
@@ -106,12 +107,25 @@ test("without a summary the note passes on what the caller said", async () => {
   assert.match(commands.at(-1).params.text, /They said: Please tell Jay I'll be late\. Bye!/);
 });
 
+test("the note is still kept when the card fails", async () => {
+  const { ws, call, commands } = phone();
+  const send = call.command;
+  call.command = async (name, params) => {
+    if (name === "owner.notify") throw new Error("asleep");
+    return send(name, params);
+  };
+  await call.begin();
+  ws.emit("message", JSON.stringify({ type: "stop", reason: "call_ended" }), false);
+  await call.done;
+  assert.deepEqual(commands.map((c) => c.name), ["owner.note"]);
+});
+
 test("the caller hanging up ends the call and still notes it", async () => {
   const { ws, call, commands } = phone();
   await call.begin();
   ws.emit("message", JSON.stringify({ type: "stop", reason: "call_ended" }), false);
   await call.done;
-  assert.deepEqual(commands.map((c) => c.name), ["owner.notify"]);
+  assert.deepEqual(commands.map((c) => c.name), ["owner.notify", "owner.note"]);
   assert.match(commands[0].params.text, /hung up without saying anything/);
 });
 

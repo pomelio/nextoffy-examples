@@ -35,7 +35,7 @@ caller ──► NextOffy ──call.ringing──► bot (keys saved?) ──ca
 
    If the caller talks over the bot, it stops and listens.
 6. **Hanging up.** When the caller says goodbye, Claude ends its reply with `[[END]]`. The bot says its last words and sends `calls.leave`. It also hangs up after 60 s of silence, or after 10 minutes. A `stop` frame or a closed socket means the caller hung up.
-7. **The note.** Claude summarises the transcript, and the bot sends it with `owner.notify {text}`. It appears as a card beside the owner's bot ball.
+7. **The note.** Claude summarises the transcript. The bot shows it as a card beside the owner's bot ball (`owner.notify {text}`), and keeps it in the owner's chats with `owner.note {text}`: NextOffy posts it in a group named after the bot, with only the owner in it.
 
 ## Files
 

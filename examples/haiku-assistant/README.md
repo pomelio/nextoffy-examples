@@ -65,7 +65,7 @@ Use Node.js 22.12 or later. Install `ffmpeg` on the bot server to try clips.
 
 For local NextOffy and developer platform checkouts, the manifest's loopback
 URLs work with the dev stacks. The optional `scripts/register-local.mjs`
-helper uses Chrome and Playwright from a sibling `next-offic` checkout and
+helper uses Chrome and Playwright from a sibling `nextoffice` checkout and
 requires a local reviewer account. Start with a copy of `.env.example`.
 
 See the [Quickstart](https://developer.nextoffy.com/docs/quickstart) for the

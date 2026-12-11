@@ -1,7 +1,7 @@
 // Register the Haiku Assistant on local development servers, then write
 // its app ID and signing secret to the bot's git-ignored .env file.
 // Needs the NextOffy and developer platform dev stacks, Playwright in the
-// sibling next-offic checkout, and Chrome.
+// sibling nextoffice checkout, and Chrome.
 //
 //   node scripts/register-local.mjs [owner e-mail]
 
@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
-const { chromium } = await import(join(root, "../../../next-offic/web/node_modules/playwright/index.mjs"));
+const { chromium } = await import(join(root, "../../../nextoffice/web/node_modules/playwright/index.mjs"));
 
 const NO = process.env.NEXTOFFY_WEB ?? "http://localhost:53173";
 const DP = process.env.DEVELOPER_WEB ?? "http://localhost:54173";

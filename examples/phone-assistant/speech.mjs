@@ -20,7 +20,7 @@ export async function transcribe({ key, pcm, signal, fetch = globalThis.fetch })
     body: form,
     signal,
   });
-  if (!response.ok) throw new Error(`ElevenLabs speech-to-text answered ${response.status}`);
+  if (!response.ok) throw await failure("speech-to-text", response);
   const body = await response.json();
   return String(body.text ?? "").trim();
 }
@@ -34,7 +34,7 @@ export async function* speak({ key, voice, text, signal, fetch = globalThis.fetc
     body: JSON.stringify({ text, model_id: TTS_MODEL }),
     signal,
   });
-  if (!response.ok || !response.body) throw new Error(`ElevenLabs text-to-speech answered ${response.status}`);
+  if (!response.ok || !response.body) throw await failure("text-to-speech", response);
   let odd = null;
   for await (const chunk of response.body) {
     let bytes = Buffer.from(chunk);
@@ -44,4 +44,16 @@ export async function* speak({ key, voice, text, signal, fetch = globalThis.fetc
     if (odd) bytes = bytes.subarray(0, bytes.length - 1);
     if (bytes.length) yield bytes;
   }
+}
+
+/** ElevenLabs' reason (`detail.status` and `detail.message`), which never holds the key. */
+async function failure(what, response) {
+  let reason = "";
+  try {
+    const detail = (await response.json())?.detail;
+    reason = typeof detail === "string" ? detail : [detail?.status, detail?.message].filter(Boolean).join(": ");
+  } catch {
+    // Not JSON.
+  }
+  return new Error(`ElevenLabs ${what} answered ${response.status}${reason ? ` (${reason.slice(0, 300)})` : ""}`);
 }

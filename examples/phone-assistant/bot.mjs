@@ -68,7 +68,8 @@ const { command } = botClient({
   privateKey: privateKeyPath ? readFileSync(privateKeyPath) : undefined,
   origin: NEXTOFFY_URL,
 });
-const call = (name, params) => command(name, params);
+/** A NextOffy command. Each needs its own `request_id` (NextOffy runs it once). */
+const call = (name, params) => command(name, { request_id: randomUUID(), ...params });
 
 /** Calls the bot answered and is waiting to hear about on the media socket, by call id. */
 const answering = new Map();
@@ -86,7 +87,7 @@ async function onEvent(event) {
     answering.set(data.call, { caller: data.caller?.name ?? "", at: Date.now() });
     setTimeout(() => answering.delete(data.call), ANSWER_WAIT_MS).unref();
     try {
-      await call("calls.answer", { installation: event.installation, call: data.call, request_id: randomUUID() });
+      await call("calls.answer", { installation: event.installation, call: data.call });
       log(`answering a call from ${data.caller?.name || "someone"}`);
     } catch (error) {
       answering.delete(data.call);

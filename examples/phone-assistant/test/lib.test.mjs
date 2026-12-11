@@ -16,6 +16,7 @@ import {
   stripEnd,
   summaryPrompt,
   wav,
+  speechOptions,
 } from "../lib.mjs";
 import { frame } from "./helpers.mjs";
 
@@ -153,4 +154,14 @@ test("Claude gets the caller's turns first and alternating", () => {
     { role: "user", content: "Is Jay there? It's urgent." },
     { role: "assistant", content: "He's away." },
   ]);
+});
+
+test("spoken replies keep thinking as low as each model allows", () => {
+  assert.deepEqual(speechOptions("claude-haiku-5-5").thinking, { type: "disabled" });
+  assert.deepEqual(speechOptions("claude-sonnet-5-5").thinking, { type: "between_tools" });
+  assert.equal(speechOptions("claude-opus-5-5").thinking, undefined);
+  for (const model of ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]) {
+    assert.equal(speechOptions(model).output_config.effort, "low");
+    assert.ok(speechOptions(model).max_tokens >= 1024);
+  }
 });

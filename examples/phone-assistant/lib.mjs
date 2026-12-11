@@ -5,6 +5,18 @@
 export { verifySignature } from "../bot-graphql/webhook.mjs";
 
 export const MODEL = "claude-haiku-5-5";
+
+/**
+ * Request settings for a spoken reply: as little thinking as each model
+ * allows, so the caller isn't kept waiting. With thinking on, a small
+ * max_tokens can be spent on thinking alone, leaving nothing to say.
+ */
+export function speechOptions(model) {
+  const options = { max_tokens: 1024, output_config: { effort: "low" } };
+  if (model === "claude-haiku-5-5") options.thinking = { type: "disabled" };
+  if (model === "claude-sonnet-5-5") options.thinking = { type: "between_tools" };
+  return options; // Claude Opus 5.5 can't turn thinking off; low effort keeps it short.
+}
 /** NextOffy's call audio: PCM16 LE, 24 kHz, mono, 20 ms frames. */
 export const SAMPLE_RATE = 24_000;
 export const FRAME_SAMPLES = 480;

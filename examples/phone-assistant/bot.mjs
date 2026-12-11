@@ -25,7 +25,7 @@ import { WebSocketServer } from "ws";
 import { botClient } from "../bot-graphql/client.mjs";
 import { webhookHandler } from "../bot-graphql/webhook.mjs";
 import { PhoneCall } from "./call.mjs";
-import { MODEL, verifySignature } from "./lib.mjs";
+import { MODEL, speechOptions, verifySignature } from "./lib.mjs";
 import { settingsHandler } from "./settings.mjs";
 import { SettingsStore, settingsKey } from "./settings-store.mjs";
 import { speak, transcribe } from "./speech.mjs";
@@ -141,10 +141,17 @@ async function onMedia(ws) {
     transcribe: (pcm, signal) => transcribe({ key: own.elevenlabs_key, pcm, signal }),
     speak: (text, signal) => speak({ key: own.elevenlabs_key, voice: own.voice, text, signal }),
     async *think({ system, messages }, signal) {
-      const stream = client.messages.stream({ model, max_tokens: 200, system, messages }, { signal });
+      const stream = client.messages.stream({ model, ...speechOptions(model), system, messages }, { signal });
+      let said = false;
+      let stop = "";
       for await (const event of stream) {
-        if (event.type === "content_block_delta" && event.delta.type === "text_delta") yield event.delta.text;
+        if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+          said ||= Boolean(event.delta.text.trim());
+          yield event.delta.text;
+        }
+        if (event.type === "message_delta") stop = event.delta.stop_reason ?? stop;
       }
+      if (!said) log(`[${start.meeting.slice(-6)}] the reply came back empty (stop_reason ${stop || "none"})`);
     },
     async write(prompt) {
       const reply = await client.messages.create({ model, max_tokens: 1024, messages: [{ role: "user", content: prompt }] });

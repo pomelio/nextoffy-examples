@@ -122,7 +122,9 @@ const COACH_GAP_MS = Number(process.env.COACH_GAP_MS ?? 20_000);
 const rooms = new Map();
 /** How long to wait for a fresh picture after asking for one. */
 const PICTURE_WAIT_MS = 3_000;
-const ICON = readFileSync(new URL("./icon.svg", import.meta.url));
+// NextOffy takes PNG, JPEG, WebP or GIF icons (icon.svg is the source;
+// icon.png is it rendered at 256 × 256).
+const ICON = readFileSync(new URL("./icon.png", import.meta.url));
 /** How long the owner's app has to take a photo (a clip: plus its length and the upload). */
 const CAPTURE_WAIT_MS = 25_000;
 /** Photo and clip requests waiting for `owner.captured`, by request id. */
@@ -641,8 +643,8 @@ const server = createServer(async (request, response) => {
     return;
   }
   // The picture on the bot ball (manifest `icon_url`).
-  if (request.url === "/icon.svg") {
-    response.writeHead(200, { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400" }).end(ICON);
+  if (request.url === "/icon.png") {
+    response.writeHead(200, { "content-type": "image/png", "cache-control": "public, max-age=86400" }).end(ICON);
     return;
   }
   response.writeHead(404).end("Not found\n");

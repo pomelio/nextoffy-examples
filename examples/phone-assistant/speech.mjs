@@ -1,6 +1,9 @@
 // Speech with the owner's own ElevenLabs key: the caller's words to text,
 // and the assistant's replies to the call's audio format (PCM16, 24 kHz).
 
+import { createHash } from "node:crypto";
+import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { SAMPLE_RATE, wav } from "./lib.mjs";
 // Sarah, one of ElevenLabs' default voices (free plans may use it): the
 // voice when the key may not list voices.
@@ -68,4 +71,56 @@ async function failure(what, response) {
     // Not JSON.
   }
   return new Error(`ElevenLabs ${what} answered ${response.status}${reason ? ` (${reason.slice(0, 300)})` : ""}`);
+}
+
+/**
+ * Speech that is said again and again (the greeting), kept on disk per
+ * installation: the same voice and text play from the file, with no
+ * ElevenLabs request. Only the latest one is kept for each installation.
+ */
+export class SpeechCache {
+  constructor({ dir, speak: say = speak }) {
+    Object.assign(this, { dir, say });
+  }
+
+  folder(installation) {
+    if (!/^[A-Za-z0-9-]{1,64}$/.test(installation)) throw new Error("bad installation id");
+    return join(this.dir, "greetings", installation);
+  }
+
+  static name({ voice, text }) {
+    const id = isVoiceId(voice) ? voice : DEFAULT_VOICE;
+    return `${createHash("sha256").update(JSON.stringify([id, TTS_MODEL, SAMPLE_RATE, text])).digest("hex").slice(0, 32)}.pcm`;
+  }
+
+  /** Yields the audio of `text`: from the file if there is one, else from ElevenLabs (and keeps it). */
+  async *speak({ installation, key, voice, text, signal }) {
+    const folder = this.folder(installation);
+    const file = join(folder, SpeechCache.name({ voice, text }));
+    const kept = await readFile(file).catch(() => null);
+    if (kept) {
+      for (let at = 0; at < kept.length; at += 9600) yield kept.subarray(at, at + 9600);
+      return;
+    }
+    const parts = [];
+    for await (const pcm of this.say({ key, voice, text, signal })) {
+      parts.push(pcm);
+      yield pcm;
+    }
+    if (!signal?.aborted && parts.length) await this.keep(folder, file, Buffer.concat(parts));
+  }
+
+  /** Make the audio ahead of time (after the owner saves their settings). */
+  async prepare(options) {
+    for await (const _ of this.speak(options));
+  }
+
+  async keep(folder, file, audio) {
+    await mkdir(folder, { recursive: true });
+    await writeFile(`${file}.tmp`, audio);
+    await rename(`${file}.tmp`, file);
+    for (const name of await readdir(folder)) {
+      if (join(folder, name) !== file) await rm(join(folder, name), { force: true });
+    }
+  }
 }

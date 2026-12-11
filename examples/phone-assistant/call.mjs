@@ -94,10 +94,11 @@ export class PhoneCall {
    * @param {(prompt: string) => Promise<string>} options.write one short answer from Claude
    * @param {(pcm: Buffer, signal: AbortSignal) => Promise<string>} options.transcribe
    * @param {(text: string, signal: AbortSignal) => AsyncIterable<Buffer>} options.speak
+   * @param {(text: string, signal: AbortSignal) => AsyncIterable<Buffer>} [options.greet] speaks the greeting (from a cache), else `speak`
    * @param {(name: string, params: object) => Promise<unknown>} options.command a NextOffy bot command
    */
-  constructor({ ws, start, callerName, own, think, write, transcribe, speak, command, log = () => {} }) {
-    Object.assign(this, { ws, own, think, write, transcribe, speak, command, log });
+  constructor({ ws, start, callerName, own, think, write, transcribe, speak, greet, command, log = () => {} }) {
+    Object.assign(this, { ws, own, think, write, transcribe, speak, greet: greet ?? speak, command, log });
     this.installation = start.installation;
     this.call = start.meeting;
     this.ownerName = start.owner?.name ?? "";
@@ -127,7 +128,7 @@ export class PhoneCall {
     this.transcript.push({ who: "assistant", text: hello });
     this.turn = new AbortController();
     try {
-      await this.say(hello, this.turn.signal);
+      await this.say(hello, this.turn.signal, this.greet);
     } catch (error) {
       if (!this.turn.signal.aborted) this.log(`greeting failed: ${error.message}`);
     }
@@ -225,9 +226,9 @@ export class PhoneCall {
   }
 
   /** Speak a sentence into the call. */
-  async say(text, signal) {
+  async say(text, signal, voice = this.speak) {
     const framer = new Framer();
-    for await (const pcm of this.speak(text, signal)) {
+    for await (const pcm of voice(text, signal)) {
       if (signal.aborted) return;
       this.player.enqueue(framer.push(pcm));
     }

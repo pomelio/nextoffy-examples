@@ -292,7 +292,7 @@ async function readForm(request) {
 }
 
 /** The settings routes; returns false for a request that is not one. */
-export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = globalThis.fetch, now = () => Date.now(), log = () => {} }) {
+export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = globalThis.fetch, now = () => Date.now(), log = () => {}, saved }) {
   const key = sessionKey(secret);
   return async (request, response) => {
     const url = new URL(request.url ?? "/", "http://bot.local");
@@ -347,6 +347,7 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
         }
         const values = await store.update(session.installation, changesFrom(form));
         log(`settings: saved for installation ${session.installation}`);
+        saved?.(session.installation, values, session.name);
         send(200, renderPage({ lang, session, csrf: csrfToken(key, session), values, notice: TEXT[lang].saved }));
         return true;
       }

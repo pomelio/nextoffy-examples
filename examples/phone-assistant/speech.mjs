@@ -4,8 +4,28 @@
 import { SAMPLE_RATE, wav } from "./lib.mjs";
 
 const ELEVENLABS = "https://api.elevenlabs.io/v1";
-/** A clear, multilingual default voice. */
+/** The last resort when the owner's account lists no voice (Rachel: a library voice, paid plans only). */
 export const DEFAULT_VOICE = "21m00Tcm4TlvDq8ikWAM";
+const VOICE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** The voice found for each key, while the bot runs. */
+const voices = new Map();
+
+/**
+ * The voice to speak with: the owner's choice, or else one their own
+ * account may use. Free ElevenLabs plans cannot use library voices through
+ * the API, so without a choice the bot takes the first of the account's
+ * default ("premade") voices, else any voice the account lists.
+ */
+export async function voiceFor({ key, voice, signal, fetch = globalThis.fetch }) {
+  if (VOICE_ID.test(voice ?? "")) return voice;
+  if (voices.has(key)) return voices.get(key);
+  const response = await fetch(`${ELEVENLABS}/voices`, { headers: { "xi-api-key": key }, signal });
+  if (!response.ok) throw await failure("voices", response);
+  const listed = ((await response.json()).voices ?? []).filter((v) => VOICE_ID.test(v?.voice_id ?? ""));
+  const found = (listed.find((v) => v.category === "premade") ?? listed[0])?.voice_id ?? DEFAULT_VOICE;
+  voices.set(key, found);
+  return found;
+}
 /** ElevenLabs' fastest multilingual voice model. */
 const TTS_MODEL = "eleven_flash_v2_5";
 
@@ -27,7 +47,7 @@ export async function transcribe({ key, pcm, signal, fetch = globalThis.fetch })
 
 /** Speak `text`: yields PCM16 LE chunks at 24 kHz as ElevenLabs streams them. */
 export async function* speak({ key, voice, text, signal, fetch = globalThis.fetch }) {
-  const id = /^[A-Za-z0-9_-]{1,64}$/.test(voice ?? "") ? voice : DEFAULT_VOICE;
+  const id = await voiceFor({ key, voice, signal, fetch });
   const response = await fetch(`${ELEVENLABS}/text-to-speech/${id}/stream?output_format=pcm_${SAMPLE_RATE}`, {
     method: "POST",
     headers: { "xi-api-key": key, "content-type": "application/json" },

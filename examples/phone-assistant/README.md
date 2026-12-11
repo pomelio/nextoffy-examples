@@ -31,7 +31,7 @@ caller ──► NextOffy ──call.ringing──► bot (keys saved?) ──ca
    - an energy-based voice detector cuts out what the caller said (it ends after 0.7 s of silence);
    - ElevenLabs turns it into text (`scribe_v2`);
    - Claude streams a short reply;
-   - each finished sentence goes to ElevenLabs text to speech (`pcm_24000`, `eleven_flash_v2_5`) and straight into the call.
+   - each finished sentence goes to ElevenLabs text to speech (`pcm_24000`, `eleven_flash_v2_5`) and straight into the call. The voice is the owner's choice, or else the first default voice their account lists (free ElevenLabs plans can't use library voices through the API).
 
    If the caller talks over the bot, it stops and listens.
 6. **Hanging up.** When the caller says goodbye, Claude ends its reply with `[[END]]`. The bot says its last words and sends `calls.leave`. It also hangs up after 60 s of silence, or after 10 minutes. A `stop` frame or a closed socket means the caller hung up.

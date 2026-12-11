@@ -1,0 +1,120 @@
+import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
+import { test } from "node:test";
+
+import { PhoneCall } from "../call.mjs";
+import { FRAME_BYTES, encodeAudio, parseFrame } from "../lib.mjs";
+import { frame } from "./helpers.mjs";
+
+/** A stand-in for the media socket NextOffy opens. */
+class FakeSocket extends EventEmitter {
+  constructor() {
+    super();
+    this.readyState = 1;
+    this.sent = [];
+  }
+
+  send(bytes) {
+    this.sent.push(parseFrame(bytes));
+  }
+
+  close() {
+    if (this.readyState !== 1) return;
+    this.readyState = 3;
+    this.emit("close");
+  }
+}
+
+const START = {
+  type: "start",
+  protocol: "nextoffy.media/2",
+  installation: "0193f2c5-0b1e-7f00-8c61-2d4e9a7b3c10",
+  meeting: "0193f2c5-0b1e-7f00-8c61-2d4e9a7b3c99",
+  owner: { id: "u1", name: "Jay", participant: null },
+  participant: "p-bot",
+  streams: [
+    { id: 1, kind: "audio", direction: "from_meeting", source: "mix_minus" },
+    { id: 4, kind: "audio", direction: "to_meeting" },
+  ],
+};
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** The caller speaks: 400 ms of speech, then a pause that ends it. */
+function callerSays(ws, seq = { n: 0 }) {
+  for (let i = 0; i < 20; i += 1) ws.emit("message", encodeAudio(seq.n++, frame(6000), 1), true);
+  for (let i = 0; i < 40; i += 1) ws.emit("message", encodeAudio(seq.n++, frame(20), 1), true);
+}
+
+function phone({ reply = ["Sure, I'll tell him. ", "Goodbye! [[END]]"] } = {}) {
+  const ws = new FakeSocket();
+  const commands = [];
+  const prompts = [];
+  const call = new PhoneCall({
+    ws,
+    start: START,
+    callerName: "Ann",
+    own: { instructions: "Back on Monday." },
+    command: async (name, params) => commands.push({ name, params }),
+    transcribe: async () => "Please tell Jay I'll be late. Bye!",
+    // 100 ms of sound per sentence spoken.
+    async *speak() {
+      yield Buffer.alloc(FRAME_BYTES * 5, 1);
+    },
+    async *think(prompt) {
+      prompts.push(prompt);
+      for (const part of reply) yield part;
+    },
+    write: async () => "Ann will be late.",
+  });
+  return { ws, call, commands, prompts };
+}
+
+test("a call: greet, listen, answer, hang up and tell the owner", async () => {
+  const { ws, call, commands, prompts } = phone();
+  await call.begin();
+  await call.player.drained();
+  const greetingFrames = ws.sent.length;
+  assert.equal(greetingFrames, 5);
+  assert.ok(ws.sent.every((f) => f.stream === 4 && f.kind === 0 && f.payload.length === FRAME_BYTES));
+  assert.deepEqual(ws.sent.map((f) => f.seq), [0, 1, 2, 3, 4]);
+
+  callerSays(ws);
+  await wait(400);
+  assert.equal(prompts.length, 1);
+  assert.match(prompts[0].system, /Back on Monday\./);
+  assert.deepEqual(prompts[0].messages, [{ role: "user", content: "Please tell Jay I'll be late. Bye!" }]);
+  // Two sentences, 5 frames each, after the greeting.
+  assert.equal(ws.sent.length, greetingFrames + 10);
+  await call.done;
+  assert.deepEqual(commands.map((c) => c.name), ["calls.leave", "owner.notify"]);
+  assert.equal(commands[0].params.call, START.meeting);
+  assert.match(commands[1].params.text, /Ann called/);
+  assert.match(commands[1].params.text, /Ann will be late\./);
+  assert.equal(ws.readyState, 3);
+  assert.deepEqual(call.transcript.map((t) => t.who), ["assistant", "caller", "assistant"]);
+  assert.equal(call.transcript[2].text, "Sure, I'll tell him. Goodbye!");
+});
+
+test("the caller hanging up ends the call and still notes it", async () => {
+  const { ws, call, commands } = phone();
+  await call.begin();
+  ws.emit("message", JSON.stringify({ type: "stop", reason: "call_ended" }), false);
+  await call.done;
+  assert.deepEqual(commands.map((c) => c.name), ["owner.notify"]);
+  assert.match(commands[0].params.text, /hung up without saying anything/);
+});
+
+test("talking over the bot stops it", async () => {
+  const { ws, call } = phone();
+  // A long greeting: 2 s of sound.
+  call.speak = async function* () {
+    yield Buffer.alloc(FRAME_BYTES * 100, 1);
+  };
+  await call.begin();
+  assert.ok(call.player.busy);
+  for (let i = 0; i < 5; i += 1) ws.emit("message", encodeAudio(i, frame(6000), 1), true);
+  assert.ok(!call.player.busy);
+  call.finish("test");
+  await call.done;
+});

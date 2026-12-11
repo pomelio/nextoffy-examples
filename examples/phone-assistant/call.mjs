@@ -1,0 +1,275 @@
+// One call the assistant answered: the `nextoffy.media.2` socket NextOffy
+// opened to the bot after `calls.answer`.
+//
+//   the caller's voice ─► VoiceDetector ─► speech to text ─► Claude ─┐
+//   the call ◄── 20 ms frames on stream 4 ◄── text to speech ◄───────┘
+//
+// NextOffy sends the call's sound without the bot's own voice (mix-minus),
+// so the bot never hears itself. When the caller talks over the bot, the
+// bot stops speaking and listens (barge-in).
+
+import {
+  FRAME_MS,
+  Framer,
+  KIND_AUDIO,
+  SentenceSplitter,
+  STREAM_FROM_CALL,
+  STREAM_TO_CALL,
+  VoiceDetector,
+  callPrompt,
+  encodeAudio,
+  greeting,
+  messagesFrom,
+  parseFrame,
+  stripEnd,
+  summaryPrompt,
+} from "./lib.mjs";
+
+/** Speech shorter than this is a cough or a click, not a turn. */
+const MIN_SPEECH_MS = 300;
+/** Hang up after this long without hearing the caller. */
+const SILENCE_MS = 60_000;
+/** The longest call the assistant holds. */
+const MAX_CALL_MS = 10 * 60_000;
+/** How far ahead of real time frames are sent (NextOffy buffers a little). */
+const LEAD_MS = 60;
+
+/** Sends queued 20 ms frames into the call in real time. */
+export class Player {
+  constructor(send, stream = STREAM_TO_CALL) {
+    this.send = send;
+    this.stream = stream;
+    this.queue = [];
+    this.seq = 0;
+    this.next = 0;
+    this.waiting = [];
+    this.timer = setInterval(() => this.tick(), 10);
+  }
+
+  get busy() {
+    return this.queue.length > 0;
+  }
+
+  enqueue(frames) {
+    if (!this.queue.length) this.next = Math.max(this.next, performance.now());
+    this.queue.push(...frames);
+  }
+
+  tick() {
+    const now = performance.now();
+    while (this.queue.length && this.next <= now + LEAD_MS) {
+      this.send(encodeAudio(this.seq++, this.queue.shift(), this.stream));
+      this.next += FRAME_MS;
+    }
+    if (!this.queue.length) {
+      for (const resolve of this.waiting.splice(0)) resolve();
+    }
+  }
+
+  /** Drop what has not been said yet. */
+  clear() {
+    this.queue = [];
+  }
+
+  /** Resolves once everything queued has been sent. */
+  drained() {
+    return this.queue.length ? new Promise((resolve) => this.waiting.push(resolve)) : Promise.resolve();
+  }
+
+  stop() {
+    clearInterval(this.timer);
+    this.clear();
+    for (const resolve of this.waiting.splice(0)) resolve();
+  }
+}
+
+export class PhoneCall {
+  /**
+   * @param {object} options
+   * @param {import("ws").WebSocket} options.ws the media socket
+   * @param {object} options.start its start frame
+   * @param {string} [options.callerName] from `call.ringing`
+   * @param {object} options.own the owner's settings (keys, model, voice, greeting, instructions)
+   * @param {(text: string, signal: AbortSignal) => AsyncIterable<string>} options.think streams Claude's reply
+   * @param {(prompt: string) => Promise<string>} options.write one short answer from Claude
+   * @param {(pcm: Buffer, signal: AbortSignal) => Promise<string>} options.transcribe
+   * @param {(text: string, signal: AbortSignal) => AsyncIterable<Buffer>} options.speak
+   * @param {(name: string, params: object) => Promise<unknown>} options.command a NextOffy bot command
+   */
+  constructor({ ws, start, callerName, own, think, write, transcribe, speak, command, log = () => {} }) {
+    Object.assign(this, { ws, own, think, write, transcribe, speak, command, log });
+    this.installation = start.installation;
+    this.call = start.meeting;
+    this.ownerName = start.owner?.name ?? "";
+    this.callerName = callerName ?? "";
+    const streams = Array.isArray(start.streams) ? start.streams : [];
+    this.from = streams.find((s) => s.kind === "audio" && s.direction === "from_meeting")?.id ?? STREAM_FROM_CALL;
+    const to = streams.find((s) => s.kind === "audio" && s.direction === "to_meeting")?.id ?? STREAM_TO_CALL;
+    this.player = new Player((frame) => this.ws.readyState === 1 && this.ws.send(frame), to);
+    this.detector = new VoiceDetector();
+    this.transcript = [];
+    this.startedAt = Date.now();
+    this.heardAt = Date.now();
+    this.turn = null;
+    this.ended = false;
+    this.leaving = false;
+    this.timer = setInterval(() => this.watch(), 1_000);
+    ws.on("message", (data, isBinary) => (isBinary ? this.onAudio(data) : this.onText(data)));
+    ws.on("close", () => this.finish("closed"));
+    ws.on("error", (error) => this.log(`media socket: ${error.message}`));
+  }
+
+  /** Pick up: say hello. */
+  async begin() {
+    const hello = greeting({ ownerName: this.ownerName, custom: this.own.greeting });
+    this.greeted = hello;
+    this.log(`answered a call from ${this.callerName || "someone"}`);
+    this.transcript.push({ who: "assistant", text: hello });
+    this.turn = new AbortController();
+    try {
+      await this.say(hello, this.turn.signal);
+    } catch (error) {
+      if (!this.turn.signal.aborted) this.log(`greeting failed: ${error.message}`);
+    }
+  }
+
+  onText(data) {
+    let message;
+    try {
+      message = JSON.parse(String(data));
+    } catch {
+      return;
+    }
+    if (message.type === "stop") this.finish(message.reason ?? "stopped");
+  }
+
+  onAudio(data) {
+    if (this.ended) return;
+    const frame = parseFrame(data);
+    if (!frame || frame.stream !== this.from || frame.kind !== KIND_AUDIO) return;
+    const found = this.detector.push(frame.payload);
+    if (!found) return;
+    this.heardAt = Date.now();
+    if (found.type === "start") {
+      // Barge-in: stop talking and listen.
+      if (this.player.busy && !this.leaving) {
+        this.turn?.abort();
+        this.player.clear();
+      }
+      return;
+    }
+    if (found.pcm.length / 2 / 24 < MIN_SPEECH_MS || this.leaving) return;
+    this.answer(found.pcm).catch((error) => this.log(`turn failed: ${error.message}`));
+  }
+
+  /** One turn: understand the caller, think, and speak the reply. */
+  async answer(pcm) {
+    this.turn?.abort();
+    const turn = new AbortController();
+    this.turn = turn;
+    const { signal } = turn;
+    const heard = Date.now();
+    const text = await this.transcribe(pcm, signal).catch((error) => {
+      if (!signal.aborted) this.log(`speech to text failed: ${error.message}`);
+      return "";
+    });
+    if (signal.aborted || !text) return;
+    this.transcript.push({ who: "caller", text });
+    this.log(`caller (${Date.now() - heard} ms to text): ${text}`);
+    const splitter = new SentenceSplitter();
+    let spoken = "";
+    let end = false;
+    let speaking = Promise.resolve();
+    let firstAt = 0;
+    const queue = (sentence) => {
+      const part = stripEnd(sentence);
+      end ||= part.end;
+      if (!part.text) return;
+      speaking = speaking.then(async () => {
+        if (signal.aborted) return;
+        if (!firstAt) firstAt = Date.now();
+        await this.say(part.text, signal);
+        spoken += `${spoken ? " " : ""}${part.text}`;
+      });
+    };
+    try {
+      for await (const chunk of this.think(this.prompt(), signal)) {
+        for (const sentence of splitter.push(chunk)) queue(sentence);
+      }
+      for (const sentence of splitter.flush()) queue(sentence);
+      await speaking;
+    } catch (error) {
+      if (!signal.aborted) this.log(`reply failed: ${error.message}`);
+    }
+    if (spoken) this.transcript.push({ who: "assistant", text: spoken });
+    if (signal.aborted) return;
+    this.log(`assistant (${firstAt ? firstAt - heard : "?"} ms to first words): ${spoken}${end ? " [end]" : ""}`);
+    if (end) {
+      await this.player.drained();
+      await this.leave("goodbye");
+    }
+  }
+
+  prompt() {
+    return {
+      system: callPrompt({ ownerName: this.ownerName, callerName: this.callerName, instructions: this.own.instructions, greeted: this.greeted }),
+      messages: messagesFrom(this.transcript),
+    };
+  }
+
+  /** Speak a sentence into the call. */
+  async say(text, signal) {
+    const framer = new Framer();
+    for await (const pcm of this.speak(text, signal)) {
+      if (signal.aborted) return;
+      this.player.enqueue(framer.push(pcm));
+    }
+    if (!signal.aborted) this.player.enqueue(framer.flush());
+  }
+
+  watch() {
+    if (this.ended || this.leaving) return;
+    const now = Date.now();
+    if (now - this.startedAt > MAX_CALL_MS) this.leave("too_long");
+    else if (now - this.heardAt > SILENCE_MS && !this.player.busy) this.leave("silence");
+  }
+
+  /** Hang up (NextOffy then closes the socket). */
+  async leave(why) {
+    if (this.leaving || this.ended) return;
+    this.leaving = true;
+    this.log(`hanging up (${why})`);
+    try {
+      await this.command("calls.leave", { installation: this.installation, call: this.call });
+    } catch (error) {
+      this.log(`calls.leave failed: ${error.message}`);
+    }
+    this.finish(why);
+  }
+
+  /** The call is over: stop, and tell the owner what happened. */
+  finish(why) {
+    if (this.ended) return;
+    this.ended = true;
+    clearInterval(this.timer);
+    this.turn?.abort();
+    this.player.stop();
+    if (this.ws.readyState === 1) this.ws.close(1000);
+    const seconds = (Date.now() - this.startedAt) / 1000;
+    this.log(`call ended (${why}) after ${Math.round(seconds)} s`);
+    this.done = this.report(seconds).catch((error) => this.log(`note to the owner failed: ${error.message}`));
+  }
+
+  async report(seconds) {
+    let note;
+    if (this.transcript.some((turn) => turn.who === "caller")) {
+      note = (await this.write(summaryPrompt({ ownerName: this.ownerName, callerName: this.callerName, transcript: this.transcript, seconds }))).trim();
+    }
+    const title = `📞 ${this.callerName || "Someone"} called (${Math.max(1, Math.round(seconds))} s)`;
+    await this.command("owner.notify", {
+      installation: this.installation,
+      text: `${title}\n\n${note || "They hung up without saying anything."}`,
+    });
+  }
+}
+

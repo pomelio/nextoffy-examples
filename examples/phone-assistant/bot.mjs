@@ -1,0 +1,208 @@
+// Phone Assistant: a NextOffy bot that answers your calls while you are
+// away, and talks with the caller (delegated calls, docs: /docs/delegation).
+//
+// 1. Someone calls you. With Calls delegation on, NextOffy sends this bot
+//    `call.ringing` and waits 5 seconds before ringing your devices.
+// 2. If you saved your Claude and ElevenLabs keys on the settings page,
+//    the bot answers (`calls.answer`). NextOffy then opens a WebSocket to
+//    `media_url` (subprotocol `nextoffy.media.2`): the caller's voice comes
+//    in, the bot's voice goes out (call.mjs).
+// 3. When the call ends, the bot sends you a note (`owner.notify`): who
+//    called and what they wanted.
+//
+// Without the keys it does nothing, and your devices ring as usual.
+//
+//   cp .env.example .env    # BOT_APP_ID, BOT_SECRET, SETTINGS_KEY, NEXTOFFY_URL
+//   npm install && npm start
+
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+
+import Anthropic from "@anthropic-ai/sdk";
+import { WebSocketServer } from "ws";
+
+import { botClient } from "../bot-graphql/client.mjs";
+import { webhookHandler } from "../bot-graphql/webhook.mjs";
+import { PhoneCall } from "./call.mjs";
+import { MODEL, verifySignature } from "./lib.mjs";
+import { settingsHandler } from "./settings.mjs";
+import { SettingsStore, settingsKey } from "./settings-store.mjs";
+import { speak, transcribe } from "./speech.mjs";
+
+const PORT = Number(process.env.BOT_PORT ?? 53730);
+const SECRET = process.env.BOT_SECRET;
+const APP_ID = process.env.BOT_APP_ID;
+if (!SECRET || !APP_ID) throw new Error("Set BOT_APP_ID and BOT_SECRET (developer.nextoffy.com → Your bots)");
+if (!process.env.SETTINGS_KEY) throw new Error("Set SETTINGS_KEY (openssl rand -base64 32): owners' keys are sealed with it");
+const NEXTOFFY_URL = process.env.NEXTOFFY_URL ?? "http://localhost:53173";
+const MEDIA_PROTOCOL = "nextoffy.media.2";
+
+const log = (...parts) => console.log(new Date().toISOString().slice(11, 19), ...parts);
+
+/** Each owner's own keys and choices (settings.mjs, settings-store.mjs). */
+const settings = new SettingsStore({ dir: process.env.SETTINGS_DIR ?? "./data", key: settingsKey(process.env.SETTINGS_KEY) });
+
+async function ownSettings(installation) {
+  try {
+    return await settings.get(installation);
+  } catch (error) {
+    log(`settings for ${installation} could not be read: ${error.message}`);
+    return {};
+  }
+}
+
+const ready = (own) => Boolean(own.anthropic_key && own.elevenlabs_key);
+
+/** Claude clients for owners' keys, by key. */
+const claudes = new Map();
+function claude(key) {
+  if (!claudes.has(key)) claudes.set(key, new Anthropic({ apiKey: key }));
+  return claudes.get(key);
+}
+
+const privateKeyPath = process.env.BOT_PRIVATE_KEY_FILE;
+const { command } = botClient({
+  appId: APP_ID,
+  secret: SECRET,
+  privateKey: privateKeyPath ? readFileSync(privateKeyPath) : undefined,
+  origin: NEXTOFFY_URL,
+});
+const call = (name, params) => command(name, params);
+
+/** Calls the bot answered and is waiting to hear about on the media socket, by call id. */
+const answering = new Map();
+const ANSWER_WAIT_MS = 30_000;
+
+async function onEvent(event) {
+  const data = event.data ?? {};
+  if (event.type === "call.ringing") {
+    const own = await ownSettings(event.installation);
+    if (!ready(own)) {
+      log("a call rings, but no Claude or ElevenLabs key is saved: letting it ring");
+      return;
+    }
+    if (data.video) log("a video call: answering with voice only");
+    answering.set(data.call, { caller: data.caller?.name ?? "", at: Date.now() });
+    setTimeout(() => answering.delete(data.call), ANSWER_WAIT_MS).unref();
+    try {
+      await call("calls.answer", { installation: event.installation, call: data.call, request_id: randomUUID() });
+      log(`answering a call from ${data.caller?.name || "someone"}`);
+    } catch (error) {
+      answering.delete(data.call);
+      log(`calls.answer failed: ${error.message}`);
+    }
+  } else if (event.type === "call.answered") {
+    // `by`: this_bot, owner (they picked up first), other_bot or nobody.
+    log(`call ${data.state} by ${data.by}`);
+  } else if (event.type === "installation.changed") {
+    log(`installation changed: delegation ${JSON.stringify(data.delegation ?? [])}`);
+  } else {
+    log(`event ${event.type}`);
+  }
+}
+
+/** A media socket NextOffy opened after `calls.answer`. */
+async function onMedia(ws) {
+  const start = await new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), 10_000);
+    ws.once("message", (data, isBinary) => {
+      clearTimeout(timer);
+      try {
+        resolve(isBinary ? null : JSON.parse(String(data)));
+      } catch {
+        resolve(null);
+      }
+    });
+  });
+  if (start?.type !== "start" || !start.installation || !start.meeting) {
+    ws.close(1008);
+    return;
+  }
+  const own = await ownSettings(start.installation);
+  if (!ready(own)) {
+    log("media socket opened, but the keys are gone: hanging up");
+    await call("calls.leave", { installation: start.installation, call: start.meeting }).catch(() => {});
+    ws.close(1000);
+    return;
+  }
+  const waiting = answering.get(start.meeting);
+  answering.delete(start.meeting);
+  const client = claude(own.anthropic_key);
+  const model = own.model || MODEL;
+  const phone = new PhoneCall({
+    ws,
+    start,
+    callerName: waiting?.caller,
+    own,
+    log: (...parts) => log(`[${start.meeting.slice(-6)}]`, ...parts),
+    command: call,
+    transcribe: (pcm, signal) => transcribe({ key: own.elevenlabs_key, pcm, signal }),
+    speak: (text, signal) => speak({ key: own.elevenlabs_key, voice: own.voice, text, signal }),
+    async *think({ system, messages }, signal) {
+      const stream = client.messages.stream({ model, max_tokens: 400, system, messages }, { signal });
+      for await (const event of stream) {
+        if (event.type === "content_block_delta" && event.delta.type === "text_delta") yield event.delta.text;
+      }
+    },
+    async write(prompt) {
+      const reply = await client.messages.create({ model, max_tokens: 300, messages: [{ role: "user", content: prompt }] });
+      return reply.content.filter((block) => block.type === "text").map((block) => block.text).join("");
+    },
+  });
+  if (waiting) log(`media ready ${Date.now() - waiting.at} ms after ringing`);
+  await phone.begin();
+}
+
+const receiveEvent = webhookHandler({
+  appId: APP_ID,
+  verify: (signature, body) => verifySignature(SECRET, signature, body),
+  onEvent: (event) => onEvent(event).catch((error) => log(`event ${event.type} failed: ${error.message}`)),
+  onError: () => log("webhook event intake failed"),
+});
+const settingsRoutes = settingsHandler({ store: settings, appId: APP_ID, secret: SECRET, nextoffyUrl: NEXTOFFY_URL, log });
+const ICON = readFileSync(new URL("./icon.png", import.meta.url));
+
+const server = createServer(async (request, response) => {
+  if (await receiveEvent(request, response)) return;
+  if (await settingsRoutes(request, response)) return;
+  if (request.url === "/healthz") {
+    response.writeHead(200, { "cache-control": "no-store" }).end("ready\n");
+    return;
+  }
+  if (request.url === "/icon.png") {
+    response.writeHead(200, { "content-type": "image/png", "cache-control": "public, max-age=86400" }).end(ICON);
+    return;
+  }
+  response.writeHead(404).end("Not found\n");
+});
+
+const mediaSockets = new WebSocketServer({
+  noServer: true,
+  handleProtocols: (protocols) => (protocols.has(MEDIA_PROTOCOL) ? MEDIA_PROTOCOL : false),
+});
+
+server.on("upgrade", (request, socket, head) => {
+  if (request.url !== "/media") {
+    socket.end("HTTP/1.1 404 Not Found\r\n\r\n");
+    return;
+  }
+  // The signature covers the installation and the media session.
+  const installation = String(request.headers["x-nextoffy-installations"] ?? "");
+  const session = String(request.headers["x-nextoffy-session"] ?? "");
+  if (request.headers["x-nextoffy-app"] !== APP_ID ||
+      !request.headers["sec-websocket-protocol"]?.split(",").some((p) => p.trim() === MEDIA_PROTOCOL) ||
+      !verifySignature(SECRET, request.headers["x-nextoffy-signature"], `${installation}.${session}`)) {
+    socket.end("HTTP/1.1 401 Unauthorized\r\n\r\n");
+    log("refused a media connection with a bad signature");
+    return;
+  }
+  mediaSockets.handleUpgrade(request, socket, head, (ws) => onMedia(ws).catch((error) => {
+    log(`call failed: ${error.message}`);
+    ws.close(1011);
+  }));
+});
+
+server.listen(PORT, "127.0.0.1", () => {
+  log(`Phone Assistant on http://127.0.0.1:${PORT} (/events, /media, /settings)`);
+});

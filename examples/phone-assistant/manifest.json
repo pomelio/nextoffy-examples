@@ -1,0 +1,29 @@
+{
+  "name": "Phone Assistant",
+  "description": "Answers your calls while you are away. It talks with the caller in their language, follows your instructions, and sends you a short note after each call. It uses your own Claude and ElevenLabs keys, which you add on its settings page. Turn on Calls delegation in the bot ball to let it answer.",
+  "abilities": ["llm", "stt", "tts"],
+  "delegation_version": 1,
+  "webhook_url": "https://phone.nextoffy.com/events",
+  "media_url": "wss://phone.nextoffy.com/media",
+  "settings_url": "https://phone.nextoffy.com/settings",
+  "privacy_url": "https://phone.nextoffy.com/privacy",
+  "icon_url": "https://phone.nextoffy.com/icon.png",
+  "data_retention": "During a call it answers, the caller's voice goes to ElevenLabs (speech to text), the conversation to Anthropic (Claude), and its replies to ElevenLabs (text to speech), all under your own keys. Audio is handled in memory and never stored. After the call it sends you a note in NextOffy. It keeps your keys, voice, greeting and instructions, encrypted, until you remove them, and operational logs (including what was said) for up to 30 days.",
+  "features": [
+    {
+      "id": "answer-calls",
+      "name": "Answer my calls",
+      "description": "When Calls delegation is on and your keys are saved, it picks up calls to you, talks with the caller and hangs up when they are done. Then it sends you a note.",
+      "events": ["call.ringing", "call.answered"],
+      "commands": ["calls.answer", "calls.leave", "owner.notify"],
+      "scopes": ["meetings.listen"]
+    }
+  ],
+  "copilot": [
+    {
+      "context": "anywhere",
+      "pitch": "Answers your calls while you are away",
+      "examples": []
+    }
+  ]
+}

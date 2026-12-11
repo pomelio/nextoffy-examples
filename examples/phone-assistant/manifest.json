@@ -13,7 +13,7 @@
     {
       "id": "answer-calls",
       "name": "Answer my calls",
-      "description": "When Calls delegation is on and your keys are saved, it picks up calls to you, talks with the caller and hangs up when they are done. Then it sends you a note.",
+      "description": "When Calls delegation is on and your keys are saved, it picks up calls to you, talks with the caller and hangs up when they are done. Then it shows you a summary and keeps it in a chat of your own.",
       "events": ["call.ringing", "call.answered"],
       "commands": ["calls.answer", "calls.leave", "owner.notify", "owner.note"],
       "scopes": ["meetings.listen"]

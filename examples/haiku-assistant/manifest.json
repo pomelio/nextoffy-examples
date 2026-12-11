@@ -1,6 +1,9 @@
 {
   "name": "Haiku Assistant",
   "description": "Your bot: drafts chat replies with Claude Haiku, answers what you ask about what your camera or the meeting shows, and turns shared screens into notes only you see. It listens beside you; it is never a participant.",
+  "abilities": [
+    "llm"
+  ],
   "settings_url": "http://127.0.0.1:53710/settings",
   "features": [
     {

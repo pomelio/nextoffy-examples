@@ -1,6 +1,10 @@
 {
   "name": "Voice Bot",
   "description": "A bot you talk to from the bot ball. Wake it, hold the ball (or press record) and say what you need: it understands you, takes photos and clips of the meeting's stage when you ask, and answers with a card. It only hears and sees what you do in a meeting, and only while awake.",
+  "abilities": [
+    "llm",
+    "stt"
+  ],
   "media_url": "ws://127.0.0.1:53720/media",
   "icon_url": "https://haiku.nextoffy.com/icon.png",
   "features": [

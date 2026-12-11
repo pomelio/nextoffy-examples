@@ -38,7 +38,7 @@ npm start
 
 Register the manifest in the developer platform. For production, set
 `webhook_url` to your public HTTPS `/events` endpoint and `media_url` to `wss://…/media` and use an icon
-you host. Install the draft for yourself, choose it in the bot ball, wake it
+you host (PNG, JPEG, WebP or GIF; NextOffy refuses SVG). Install the draft for yourself, choose it in the bot ball, wake it
 and talk.
 
 The examples keep recent webhook event IDs in memory. Store and deduplicate

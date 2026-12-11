@@ -35,7 +35,9 @@ const SECRET = process.env.BOT_SECRET;
 if (!SECRET) throw new Error("Set BOT_SECRET to the app signing secret");
 /** How long to wait for the owner's camera. */
 const CAPTURE_WAIT_MS = 25_000;
-const ICON = readFileSync(new URL("./icon.svg", import.meta.url));
+// NextOffy takes PNG, JPEG, WebP or GIF icons (icon.svg is the source;
+// icon.png is it rendered at 256 × 256).
+const ICON = readFileSync(new URL("./icon.png", import.meta.url));
 
 const log = (...parts) => console.log(new Date().toISOString().slice(11, 19), ...parts);
 
@@ -189,8 +191,8 @@ const receiveEvent = webhookHandler({
 
 const server = createServer(async (request, response) => {
   if (await receiveEvent(request, response)) return;
-  if (request.url === "/icon.svg" || request.url === "/voice/icon.svg") {
-    response.writeHead(200, { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400" }).end(ICON);
+  if (request.url === "/icon.png" || request.url === "/voice/icon.png") {
+    response.writeHead(200, { "content-type": "image/png", "cache-control": "public, max-age=86400" }).end(ICON);
     return;
   }
   response.writeHead(404).end("Not found\n");

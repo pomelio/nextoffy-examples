@@ -114,7 +114,8 @@ test("the end marker hangs up and is never spoken", () => {
 });
 
 test("the greeting and prompts carry the owner, caller and instructions", () => {
-  assert.match(greeting({ ownerName: "Jay" }), /Jay's assistant/);
+  assert.equal(greeting({ ownerName: "Jay" }), "Hi, this is Jay's assistant. Jay has just stepped away — what's this about?");
+  assert.doesNotMatch(greeting({ ownerName: "Jay" }), /message/i);
   assert.equal(greeting({ ownerName: "Jay", custom: " 你好，我是 Jay 的助理。 " }), "你好，我是 Jay 的助理。");
   const prompt = callPrompt({ ownerName: "Jay", callerName: "Ann", instructions: "Back on Monday.", greeted: "Hi!", now: new Date("2026-12-11T09:00:00Z") });
   assert.match(prompt, /Jay's phone assistant/);
@@ -124,9 +125,20 @@ test("the greeting and prompts carry the owner, caller and instructions", () => 
   assert.match(prompt, /\[\[END\]\]/);
   assert.match(prompt, /Never repeat yourself/);
   assert.match(prompt, /under 25 words/);
+  // The agenda: why they call, the kinds of call, steering back, no promises.
+  for (const kind of ["Work or a project", "A friend catching up", "Family or school", "A delivery or an appointment", "Sales or a stranger", "Urgent"]) {
+    assert.match(prompt, new RegExp(`- ${kind}:`));
+  }
+  assert.match(prompt, /Never say "leave a message"/);
+  assert.match(prompt, /Never promise that Jay will call back/);
+  assert.match(prompt, /bring them back kindly/);
+  assert.match(prompt, /Never share Jay's phone number, address/);
+  assert.match(prompt, /where they differ from the steps above, they win/);
   assert.doesNotMatch(callPrompt({ ownerName: "Jay" }), /instructions for you/);
   const summary = summaryPrompt({ ownerName: "Jay", callerName: "Ann", seconds: 42, transcript: [{ who: "caller", text: "Tell him I'm late" }] });
   assert.match(summary, /42-second call/);
+  assert.match(summary, /🔴 Urgent · Family — …/);
+  assert.match(summary, /never invent promises/);
   assert.match(summary, /Ann: Tell him I'm late/);
 });
 

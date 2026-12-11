@@ -17,6 +17,7 @@ import { appAuthorization, graphql } from "../bot-graphql/client.mjs";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { FIELDS, MODELS, mask } from "./settings-store.mjs";
+import { VOICES, isVoiceId, voiceById } from "./voices.mjs";
 
 export const PATH = "/settings";
 const COOKIE = "phone_settings";
@@ -106,11 +107,22 @@ const TEXT = {
     model: "Model",
     elevenlabs: "ElevenLabs API key",
     elevenlabsHint: "Your own key for speech to text (understanding callers) and text to speech (talking to them).",
-    voice: "ElevenLabs voice id (optional; otherwise one of your account's default voices)",
+    voice: "Voice",
+    voiceHint: "ElevenLabs' default voices, which every plan may use. Each speaks the caller's language.",
+    voiceDefault: "Default: Sarah (female, young, American: mature, reassuring, confident)",
+    voiceOwn: "Your own voice id…",
+    voiceOwnLabel: "Your own voice id",
+    voiceOwnHint: "Only used when \"Your own voice id…\" is chosen above: a cloned or library voice (library voices need a paid ElevenLabs plan).",
+    voicesAbout: "About the voices",
+    genders: { female: "Female", male: "Male", neutral: "Neutral" },
+    ages: { young: "young", middle_aged: "middle-aged", old: "older" },
+    accents: { American: "American", British: "British", Australian: "Australian" },
     greeting: "Greeting (optional)",
-    greetingHint: "What it says when it picks up. Default: \"Hi, this is <your name>'s assistant. They can't take your call right now. How can I help?\"",
+    greetingHint: "What it says when it picks up, in any language. Default: \"Hi, this is <your name>'s assistant. <your name> has just stepped away — what's this about?\"",
     instructions: "Instructions (optional)",
-    instructionsHint: "What callers may be told, for example: \"I'm travelling until Monday. For anything urgent, ask them to email me.\"",
+    instructionsHint: "What the assistant should know about you and may tell callers. It already asks why they're calling and knows how to handle work, friends, family, deliveries, sales and urgent calls; where your instructions differ, they win.",
+    template: "Start from the template",
+    templated: "The template is in the instructions box. Fill it in, then Save.",
     keep: "Leave empty to keep the current key",
     none: "Not set",
     save: "Save",
@@ -128,11 +140,22 @@ const TEXT = {
     model: "模型",
     elevenlabs: "ElevenLabs API key",
     elevenlabsHint: "你自己的 key，用于语音转文字（听懂来电者）和文字转语音（对来电者说话）。",
-    voice: "ElevenLabs 声音 id（可选；不填就用你账户里的一个默认声音）",
+    voice: "声音",
+    voiceHint: "ElevenLabs 的默认声音，所有套餐都能用。每个声音都会用来电者的语言说话。",
+    voiceDefault: "默认：Sarah（女声，年轻，美式：成熟、让人安心、自信）",
+    voiceOwn: "自己的声音 id…",
+    voiceOwnLabel: "自己的声音 id",
+    voiceOwnHint: "只有在上面选了「自己的声音 id…」时才用：克隆的声音或声音库里的声音（声音库需要 ElevenLabs 付费套餐）。",
+    voicesAbout: "声音介绍",
+    genders: { female: "女声", male: "男声", neutral: "中性" },
+    ages: { young: "年轻", middle_aged: "中年", old: "年长" },
+    accents: { American: "美式", British: "英式", Australian: "澳式" },
     greeting: "开场白（可选）",
-    greetingHint: "接起电话时说的话。默认是英文：\"Hi, this is <你的名字>'s assistant…\"。可以写成中文。",
+    greetingHint: "接起电话时说的话，可以用任何语言。默认是英文：\"Hi, this is <你的名字>'s assistant. <你的名字> has just stepped away — what's this about?\"",
     instructions: "指示（可选）",
-    instructionsHint: "可以告诉来电者什么，例如：「我周一前在出差，急事请发邮件给我。」",
+    instructionsHint: "助理需要知道的、可以告诉来电者的关于你的事。它本来就会先问对方为什么打来，也知道怎么处理工作、朋友、家里、快递预约、推销和急事；你的指示和它不同时，以你的为准。",
+    template: "用模板开始",
+    templated: "模板已经放进「指示」里了。填好后点保存。",
     keep: "留空就保留现在的 key",
     none: "未设置",
     save: "保存",
@@ -141,6 +164,20 @@ const TEXT = {
     expired: "这个页面不是从 NextOffy 打开的，或已过期。请在 NextOffy 里重新打开 bot 的「服务商设置」。",
     failed: "NextOffy 没有确认是谁打开了这个页面（链接只能用一次，一分钟内有效）。请在 NextOffy 里重新打开「服务商设置」。",
   },
+};
+
+/** A starting point for the owner's instructions. */
+export const TEMPLATE = {
+  en: `About me: I'm usually … (what callers may be told, e.g. "in meetings until 6 pm on weekdays").
+Urgent means: … (e.g. a family emergency, a production outage).
+For urgent calls, tell them: … (e.g. "Jay will see this within the hour").
+Important people: … (names to treat as urgent, or to help a little more).
+Never tell callers: … (things to keep private).`,
+  zh: `关于我：我通常……（可以告诉来电者的，例如「工作日 6 点前都在开会」）。
+什么算急事：……（例如家人急事、线上故障）。
+急事时告诉对方：……（例如「他一小时内会看到」）。
+重要的人：……（名字；他们的来电按急事处理，或多帮一点）。
+不要告诉来电者：……（需要保密的事）。`,
 };
 
 export function language(acceptLanguage) {
@@ -155,7 +192,31 @@ h1{font-size:22px}label{display:block;font-weight:600;margin-top:18px}small{disp
 input,select,textarea{width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid #c7c7cc;border-radius:10px;margin-top:6px}
 .row{display:flex;gap:8px;align-items:center}.row input{flex:1}.current{color:#6e6e73;font-size:14px}
 button{font:inherit;padding:10px 16px;border-radius:10px;border:0;background:#5b5bd6;color:#fff;margin-top:20px}
-button.link{background:none;color:#d70015;padding:4px;margin:0}.note{background:#eef6ee;padding:10px;border-radius:10px}`;
+button.link{background:none;color:#d70015;padding:4px;margin:0}.note{background:#eef6ee;padding:10px;border-radius:10px}
+button.plain{background:#e8e8ed;color:#1d1d1f;margin-top:8px}details{margin-top:8px;font-size:14px}table{border-collapse:collapse}td{padding:4px 6px;vertical-align:top;border-top:1px solid #e5e5ea}`;
+
+/** The voice picker: ElevenLabs' default voices by gender, then the owner's own id. */
+function voiceField(t, current) {
+  const listed = current ? voiceById(current) : null;
+  const own = current && !listed ? current : "";
+  const describe = (voice) => `${voice.name} — ${t.ages[voice.age]}, ${t.accents[voice.accent] ?? voice.accent}: ${voice.title}`;
+  // Voices made for conversation first.
+  const order = (voice) => (voice.use === "conversational" ? 0 : 1);
+  const groups = ["female", "male", "neutral"].map((gender) => {
+    const voices = VOICES.filter((voice) => voice.gender === gender).sort((a, b) => order(a) - order(b));
+    return `<optgroup label="${escape(t.genders[gender])}">${voices
+      .map((voice) => `<option value="${voice.id}"${voice.id === current ? " selected" : ""}>${escape(describe(voice))}</option>`)
+      .join("")}</optgroup>`;
+  });
+  const about = VOICES.map(
+    (voice) => `<tr><td><b>${escape(voice.name)}</b></td><td>${escape(`${t.genders[voice.gender]}, ${t.ages[voice.age]}, ${t.accents[voice.accent] ?? voice.accent}`)}</td><td>${escape(voice.description)}</td></tr>`,
+  ).join("");
+  return `<label for="voice">${escape(t.voice)}</label><small>${escape(t.voiceHint)}</small>
+<select id="voice" name="voice"><option value=""${current ? "" : " selected"}>${escape(t.voiceDefault)}</option>${groups.join("")}<option value="custom"${own ? " selected" : ""}>${escape(t.voiceOwn)}</option></select>
+<details><summary>${escape(t.voicesAbout)}</summary><table>${about}</table></details>
+<label for="voice_custom">${escape(t.voiceOwnLabel)}</label><small>${escape(t.voiceOwnHint)}</small>
+<input id="voice_custom" name="voice_custom" autocomplete="off" value="${escape(own)}">`;
+}
 
 /** The settings page (or a message page when `message` alone is given). */
 export function renderPage({ lang = "en", session, csrf, values = {}, notice, message }) {
@@ -169,16 +230,17 @@ export function renderPage({ lang = "en", session, csrf, values = {}, notice, me
 ${current ? `<span class="current">${escape(mask(current))}</span><button class="link" name="remove" value="${field}" type="submit">${escape(t.remove)}</button>` : ""}</div>`;
   };
   const model = values.model && MODELS.includes(values.model) ? values.model : MODELS[0];
-  const text = (field, label, hint, max) => `<label for="${field}">${escape(label)}</label><small>${escape(hint)}</small>
-<textarea id="${field}" name="${field}" rows="3" maxlength="${max}">${escape(values[field] ?? "")}</textarea>`;
+  const text = (field, label, hint, max, { rows = 3, placeholder = "" } = {}) => `<label for="${field}">${escape(label)}</label><small>${escape(hint)}</small>
+<textarea id="${field}" name="${field}" rows="${rows}" maxlength="${max}" placeholder="${escape(placeholder).replace(/\n/g, "&#10;")}">${escape(values[field] ?? "")}</textarea>`;
   return `${head}<p>${escape(t.intro(session.name))}</p><p>${escape(t.how)}</p>${notice ? `<p class="note">${escape(notice)}</p>` : ""}
 <form method="post" action="${PATH}"><input type="hidden" name="csrf" value="${escape(csrf)}">
 ${secretField("anthropic_key", t.anthropic, t.anthropicHint)}
 <label for="model">${escape(t.model)}</label><select id="model" name="model">${MODELS.map((name) => `<option${name === model ? " selected" : ""}>${escape(name)}</option>`).join("")}</select>
 ${secretField("elevenlabs_key", t.elevenlabs, t.elevenlabsHint)}
-<label for="voice">${escape(t.voice)}</label><input id="voice" name="voice" autocomplete="off" value="${escape(values.voice ?? "")}">
+${voiceField(t, values.voice)}
 ${text("greeting", t.greeting, t.greetingHint, MAX_GREETING)}
-${text("instructions", t.instructions, t.instructionsHint, MAX_INSTRUCTIONS)}
+${text("instructions", t.instructions, t.instructionsHint, MAX_INSTRUCTIONS, { rows: 7, placeholder: TEMPLATE[lang] })}
+<button class="plain" name="template" value="1" type="submit">${escape(t.template)}</button>
 <button name="save" value="1" type="submit">${escape(t.save)}</button></form></body></html>`;
 }
 
@@ -197,8 +259,13 @@ export function changesFrom(form) {
   const model = form.get("model");
   if (MODELS.includes(model)) changes.model = model;
   if (form.has("voice")) {
-    const voice = form.get("voice").trim();
-    if (/^[A-Za-z0-9_-]{0,64}$/.test(voice)) changes.voice = voice || null;
+    // Empty: the default voice. "custom": the id typed below, if it is one.
+    const choice = form.get("voice");
+    const own = (form.get("voice_custom") ?? "").trim();
+    if (choice === "") changes.voice = null;
+    else if (choice === "custom") {
+      if (isVoiceId(own)) changes.voice = own;
+    } else if (voiceById(choice)) changes.voice = choice;
   }
   for (const [field, max] of [["greeting", MAX_GREETING], ["instructions", MAX_INSTRUCTIONS]]) {
     if (form.has(field)) changes[field] = form.get(field).trim().slice(0, max) || null;
@@ -259,6 +326,15 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
         const form = await readForm(request);
         if (!same(form.get("csrf") ?? "", csrfToken(key, session))) {
           send(403, renderPage({ lang, message: TEXT[lang].expired }));
+          return true;
+        }
+        if (form.get("template")) {
+          // Show the template in the box without saving anything: the owner
+          // fills it in and saves. What they typed elsewhere stays on the page
+          // (keys excepted: those are never sent back).
+          const { anthropic_key: _a, elevenlabs_key: _e, ...typed } = changesFrom(form);
+          const values = { ...(await store.get(session.installation)), ...typed, instructions: TEMPLATE[lang] };
+          send(200, renderPage({ lang, session, csrf: csrfToken(key, session), values, notice: TEXT[lang].templated }));
           return true;
         }
         const values = await store.update(session.installation, changesFrom(form));

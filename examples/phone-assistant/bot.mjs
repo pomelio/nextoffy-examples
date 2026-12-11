@@ -7,9 +7,8 @@
 //    the bot answers (`calls.answer`). NextOffy then opens a WebSocket to
 //    `media_url` (subprotocol `nextoffy.media.2`): the caller's voice comes
 //    in, the bot's voice goes out (call.mjs).
-// 3. When the call ends, the bot shows you a summary (`owner.notify`): who
-//    called and what they wanted. It also keeps it in your chats
-//    (`owner.note`), in a group named after the bot with only you in it.
+// 3. When the call ends, the bot sends you a note (`owner.notify`): who
+//    called, why, and how urgent it is. It stays in the bot's history.
 //
 // Without the keys it does nothing, and your devices ring as usual.
 //

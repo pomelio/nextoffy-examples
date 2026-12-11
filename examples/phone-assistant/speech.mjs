@@ -2,38 +2,22 @@
 // and the assistant's replies to the call's audio format (PCM16, 24 kHz).
 
 import { SAMPLE_RATE, wav } from "./lib.mjs";
+// Sarah, one of ElevenLabs' default voices (free plans may use it): the
+// voice when the key may not list voices.
+import { DEFAULT_VOICE, isVoiceId } from "./voices.mjs";
+
+export { DEFAULT_VOICE };
 
 const ELEVENLABS = "https://api.elevenlabs.io/v1";
 /**
- * Sarah, one of ElevenLabs' default voices (premade, not a library voice,
- * so free plans may use it): the voice when the key may not list voices.
+ * The voice to speak with: the owner's choice (one of ElevenLabs' default
+ * voices from the settings page, or their own id), else Sarah. Default
+ * voices work on every plan and need no voices_read permission.
  */
-export const DEFAULT_VOICE = "EXAVITQu4vr4xnSDxMaL";
-const VOICE_ID = /^[A-Za-z0-9_-]{1,64}$/;
-/** The voice found for each key, while the bot runs. */
-const voices = new Map();
-
-/**
- * The voice to speak with: the owner's choice, or else one their own
- * account may use. Free ElevenLabs plans cannot use library voices through
- * the API, so without a choice the bot takes the first of the account's
- * default ("premade") voices, else any voice the account lists, else (a
- * key without the voices_read permission) DEFAULT_VOICE.
- */
-export async function voiceFor({ key, voice, signal, fetch = globalThis.fetch }) {
-  if (VOICE_ID.test(voice ?? "")) return voice;
-  if (voices.has(key)) return voices.get(key);
-  const response = await fetch(`${ELEVENLABS}/voices`, { headers: { "xi-api-key": key }, signal });
-  if (!response.ok) {
-    // A key restricted to speech (no voices_read) still may use a default voice.
-    voices.set(key, DEFAULT_VOICE);
-    return DEFAULT_VOICE;
-  }
-  const listed = ((await response.json()).voices ?? []).filter((v) => VOICE_ID.test(v?.voice_id ?? ""));
-  const found = (listed.find((v) => v.category === "premade") ?? listed[0])?.voice_id ?? DEFAULT_VOICE;
-  voices.set(key, found);
-  return found;
+export async function voiceFor({ voice }) {
+  return isVoiceId(voice) ? voice : DEFAULT_VOICE;
 }
+
 /** ElevenLabs' fastest multilingual voice model. */
 const TTS_MODEL = "eleven_flash_v2_5";
 

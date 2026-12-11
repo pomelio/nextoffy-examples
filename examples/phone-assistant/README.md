@@ -27,15 +27,22 @@ caller ──► NextOffy ──call.ringing──► bot (keys saved?) ──ca
    - `{id: 1, kind: "audio", direction: "from_meeting", source: "mix_minus"}`: everyone but the bot, so it never hears itself;
    - `{id: 4, kind: "audio", direction: "to_meeting"}`: the bot's voice.
 4. **Audio** is PCM16 LE, 24 kHz, mono, in 20 ms frames of 480 samples: `[stream u8][kind u8 = 0][seq u32 BE][960 bytes]`. The bot sends its voice on stream 4 **in real time**: one frame every 20 ms, a few frames ahead at most (`Player` in `call.mjs`).
-5. **A turn:**
+5. **The greeting and the agenda.** It picks up like a person, not voicemail: "Hi, this is Jay's assistant. Jay has just stepped away — what's this about?" (the owner may write their own, in any language). Claude then follows an agenda (`callPrompt` in `lib.mjs`):
+   - find out why they're calling, and recognise the kind of call: work, a friend, family or school, a delivery or appointment, sales, or something urgent;
+   - get only what that kind needs, one question at a time, briefly and without repeating itself;
+   - steer back politely when the caller drifts; never promise a callback or a time, never share private details;
+   - once it has what it needs, say the key point back once and say goodbye.
+
+   The owner's instructions come last and win where they differ.
+6. **A turn:**
    - an energy-based voice detector cuts out what the caller said (it ends after 0.7 s of silence);
    - ElevenLabs turns it into text (`scribe_v2`);
    - Claude streams a short reply;
-   - each finished sentence goes to ElevenLabs text to speech (`pcm_24000`, `eleven_flash_v2_5`) and straight into the call. The voice is the owner's choice, or else the first default voice their account lists (free ElevenLabs plans can't use library voices through the API).
+   - each finished sentence goes to ElevenLabs text to speech (`pcm_24000`, `eleven_flash_v2_5`) and straight into the call. The owner picks the voice from ElevenLabs' default voices (`voices.mjs`, with ElevenLabs' descriptions: gender, age, accent, character), which every plan may use, or types their own voice id. Without a choice it uses Sarah.
 
    If the caller talks over the bot, it stops and listens.
-6. **Hanging up.** When the caller says goodbye, Claude ends its reply with `[[END]]`. The bot says its last words and sends `calls.leave`. It also hangs up after 60 s of silence, or after 10 minutes. A `stop` frame or a closed socket means the caller hung up.
-7. **The note.** Claude summarises the transcript. The bot shows it as a card beside the owner's bot ball (`owner.notify {text}`), and keeps it in the owner's chats with `owner.note {text}`: NextOffy posts it in a group named after the bot, with only the owner in it.
+7. **Hanging up.** When the caller says goodbye, Claude ends its reply with `[[END]]`. The bot says its last words and sends `calls.leave`. It also hangs up after 60 s of silence, or after 10 minutes. A `stop` frame or a closed socket means the caller hung up.
+8. **The note.** Claude summarises the transcript, starting with why they called and how urgent it is. The bot sends it with `owner.notify {text}`: it appears as a card beside the owner's bot ball and stays in the bot's history.
 
 ## Files
 
@@ -44,7 +51,8 @@ caller ──► NextOffy ──call.ringing──► bot (keys saved?) ──ca
 | `bot.mjs` | the Webhook, answering, the signed media upgrade, the settings page and the icon |
 | `call.mjs` | one answered call: the voice detector, speech to text, Claude, text to speech, barge-in, hanging up and the note (`PhoneCall`, `Player`) |
 | `speech.mjs` | ElevenLabs speech to text and streamed text to speech in the call's format |
-| `lib.mjs` | the pure parts: media frames, voice detector, WAV, sentence splitting, prompts (unit-tested) |
+| `lib.mjs` | the pure parts: media frames, voice detector, WAV, sentence splitting, the greeting, the call's agenda and the note's prompt (unit-tested) |
+| `voices.mjs` | ElevenLabs' default voices with their descriptions, for the settings page |
 | `settings.mjs`, `settings-store.mjs` | the provider settings page (from the Haiku Assistant example): keys sealed on disk with AES-256-GCM |
 | `manifest.json` | the manifest: `abilities`, `delegation_version`, the "Answer my calls" feature |
 
@@ -60,7 +68,7 @@ npm start
 ```
 
 1. Register the bot on [developer.nextoffy.com](https://developer.nextoffy.com) with `manifest.json`. Point its URLs at where this server is reachable (HTTPS and WSS in production).
-2. Install it in NextOffy, choose it in the bot ball, and open **Provider settings** to save your Anthropic and ElevenLabs keys. You can also set a voice, a greeting and instructions, for example "I'm travelling until Monday; for anything urgent, ask them to email me."
+2. Install it in NextOffy, choose it in the bot ball, and open **Provider settings** to save your Anthropic and ElevenLabs keys. You can also pick a voice from the list, write a greeting, and give instructions. **Start from the template** puts a starting point in the instructions box: what callers may be told about you, what counts as urgent, what to tell urgent callers, important people, and what never to say.
 3. In the bot ball panel, under **Delegation**, turn on **Calls** and choose **Enable delegation**. Delegation must be available to your account.
 4. Have someone call you. The bot answers within 5 seconds, and your devices don't ring.
 

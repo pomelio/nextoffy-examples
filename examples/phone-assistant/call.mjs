@@ -276,16 +276,7 @@ export class PhoneCall {
       note = summary || `They said: ${said.join(" ").slice(0, 600)}`;
     }
     const title = `📞 ${this.callerName || "Someone"} called (${Math.max(1, Math.round(seconds))} s)`;
-    const text = `${title}\n\n${note}`;
-    // A card beside the bot ball now, and a message kept in the owner's own
-    // group named after the bot (`owner.note`). One failing doesn't stop the other.
-    for (const name of ["owner.notify", "owner.note"]) {
-      try {
-        await this.command(name, { installation: this.installation, text });
-      } catch (error) {
-        this.log(`${name} failed: ${error.message}`);
-      }
-    }
+    await this.command("owner.notify", { installation: this.installation, text: `${title}\n\n${note}` });
   }
 }
 

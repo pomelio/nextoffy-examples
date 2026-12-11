@@ -118,3 +118,30 @@ test("talking over the bot stops it", async () => {
   call.finish("test");
   await call.done;
 });
+
+test("a voice that fails does not bring the bot down", async () => {
+  const { ws, call } = phone({ reply: ["One. ", "Two. ", "Three."] });
+  const logged = [];
+  call.log = (line) => logged.push(line);
+  let thinking = 0;
+  call.speak = async function* () {
+    throw new Error("ElevenLabs text-to-speech answered 401");
+  };
+  // Slow replies, so the caller cuts in while sentences wait to be spoken.
+  call.think = async function* () {
+    thinking += 1;
+    yield "One. ";
+    await wait(50);
+    yield "Two. ";
+  };
+  await call.begin();
+  const seq = { n: 0 };
+  callerSays(ws, seq);
+  await wait(20);
+  callerSays(ws, seq);
+  await wait(400);
+  assert.equal(thinking, 2);
+  assert.ok(logged.some((line) => line.includes("speaking failed")), logged.join("\n"));
+  call.finish("test");
+  await call.done;
+});

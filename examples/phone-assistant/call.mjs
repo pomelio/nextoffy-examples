@@ -181,15 +181,22 @@ export class PhoneCall {
     let end = false;
     let speaking = Promise.resolve();
     let firstAt = 0;
+    let unspoken = false;
     const queue = (sentence) => {
       const part = stripEnd(sentence);
       end ||= part.end;
       if (!part.text) return;
+      // Never rejects: a turn cut short by the caller is not awaited.
       speaking = speaking.then(async () => {
-        if (signal.aborted) return;
+        if (signal.aborted || unspoken) return;
         if (!firstAt) firstAt = Date.now();
-        await this.say(part.text, signal);
-        spoken += `${spoken ? " " : ""}${part.text}`;
+        try {
+          await this.say(part.text, signal);
+          spoken += `${spoken ? " " : ""}${part.text}`;
+        } catch (error) {
+          unspoken = true;
+          if (!signal.aborted) this.log(`speaking failed: ${error.message}`);
+        }
       });
     };
     try {

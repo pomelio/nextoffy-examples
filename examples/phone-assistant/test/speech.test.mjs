@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { speak, voiceFor } from "../speech.mjs";
+import { DEFAULT_VOICE, speak, voiceFor } from "../speech.mjs";
 
 const listing = (voices) => async (url) => {
   assert.match(String(url), /\/v1\/voices$/);
@@ -18,6 +18,9 @@ test("the owner's voice wins; otherwise one their account may use", async () => 
   // Found once per key.
   assert.equal(await voiceFor({ key: "k1", fetch: () => assert.fail("cached") }), "premade1");
   assert.equal(await voiceFor({ key: "k2", fetch: listing([{ voice_id: "mine", category: "generated" }]) }), "mine");
+  // A key without voices_read gets a default voice.
+  const refused = async () => new Response(JSON.stringify({ detail: { status: "missing_permissions" } }), { status: 401 });
+  assert.equal(await voiceFor({ key: "k4", fetch: refused }), DEFAULT_VOICE);
 });
 
 test("a refusal says ElevenLabs' reason", async () => {

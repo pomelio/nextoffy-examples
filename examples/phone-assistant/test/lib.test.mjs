@@ -165,3 +165,10 @@ test("spoken replies keep thinking as low as each model allows", () => {
     assert.ok(speechOptions(model).max_tokens >= 1024);
   }
 });
+
+test("the call confirms the request and asks for anything else before goodbye", () => {
+  const prompt = callPrompt({ ownerName: "Jay", callerName: "Bo", greeted: "Hi" });
+  assert.match(prompt, /say the key point back/);
+  assert.match(prompt, /Anything else\?/);
+  assert.match(prompt, /When they say that's all/);
+});

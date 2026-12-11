@@ -17,6 +17,7 @@ import { appAuthorization, graphql } from "../bot-graphql/client.mjs";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { FIELDS, MODELS, mask } from "./settings-store.mjs";
+import { greeting as defaultGreeting } from "./lib.mjs";
 import { VOICES, isVoiceId, voiceById } from "./voices.mjs";
 
 export const PATH = "/settings";
@@ -122,7 +123,7 @@ const TEXT = {
     instructions: "Instructions (optional)",
     instructionsHint: "What the assistant should know about you and may tell callers. It already asks why they're calling and knows how to handle work, friends, family, deliveries, sales and urgent calls; where your instructions differ, they win.",
     template: "Start from the template",
-    templated: "The template is in the instructions box. Fill it in, then Save.",
+    templated: "The templates are in the greeting and instructions boxes (a greeting you already had stays). Fill them in, then Save.",
     keep: "Leave empty to keep the current key",
     none: "Not set",
     save: "Save",
@@ -155,7 +156,7 @@ const TEXT = {
     instructions: "指示（可选）",
     instructionsHint: "助理需要知道的、可以告诉来电者的关于你的事。它本来就会先问对方为什么打来，也知道怎么处理工作、朋友、家里、快递预约、推销和急事；你的指示和它不同时，以你的为准。",
     template: "用模板开始",
-    templated: "模板已经放进「指示」里了。填好后点保存。",
+    templated: "模板已经放进「开场白」和「指示」里了（已有的开场白不变）。填好后点保存。",
     keep: "留空就保留现在的 key",
     none: "未设置",
     save: "保存",
@@ -179,6 +180,12 @@ Never tell callers: … (things to keep private).`,
 重要的人：……（名字；他们的来电按急事处理，或多帮一点）。
 不要告诉来电者：……（需要保密的事）。`,
 };
+
+/** A greeting to start from, in the page's language, with the owner's name. */
+export function greetingTemplate(lang, name) {
+  if (lang === "zh") return `你好，我是 ${name || "TA"} 的助理。${name || "TA"} 刚好走开了——请问有什么事？`;
+  return defaultGreeting({ ownerName: name });
+}
 
 export function language(acceptLanguage) {
   return /^\s*zh/i.test(String(acceptLanguage ?? "")) ? "zh" : "en";
@@ -238,7 +245,7 @@ ${secretField("anthropic_key", t.anthropic, t.anthropicHint)}
 <label for="model">${escape(t.model)}</label><select id="model" name="model">${MODELS.map((name) => `<option${name === model ? " selected" : ""}>${escape(name)}</option>`).join("")}</select>
 ${secretField("elevenlabs_key", t.elevenlabs, t.elevenlabsHint)}
 ${voiceField(t, values.voice)}
-${text("greeting", t.greeting, t.greetingHint, MAX_GREETING)}
+${text("greeting", t.greeting, t.greetingHint, MAX_GREETING, { placeholder: greetingTemplate(lang, session.name) })}
 ${text("instructions", t.instructions, t.instructionsHint, MAX_INSTRUCTIONS, { rows: 7, placeholder: TEMPLATE[lang] })}
 <button class="plain" name="template" value="1" type="submit">${escape(t.template)}</button>
 <button name="save" value="1" type="submit">${escape(t.save)}</button></form></body></html>`;
@@ -334,6 +341,7 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
           // (keys excepted: those are never sent back).
           const { anthropic_key: _a, elevenlabs_key: _e, ...typed } = changesFrom(form);
           const values = { ...(await store.get(session.installation)), ...typed, instructions: TEMPLATE[lang] };
+          if (!values.greeting) values.greeting = greetingTemplate(lang, session.name);
           send(200, renderPage({ lang, session, csrf: csrfToken(key, session), values, notice: TEXT[lang].templated }));
           return true;
         }

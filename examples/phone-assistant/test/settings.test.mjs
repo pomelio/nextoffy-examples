@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { TEMPLATE, changesFrom, cookieValue, csrfToken, readSession, renderPage, sessionKey, settingsHandler, signSession } from "../settings.mjs";
+import { TEMPLATE, changesFrom, greetingTemplate, cookieValue, csrfToken, readSession, renderPage, sessionKey, settingsHandler, signSession } from "../settings.mjs";
 import { VOICES } from "../voices.mjs";
 import { SettingsStore } from "../settings-store.mjs";
 
@@ -84,7 +84,15 @@ test("the template button fills the instructions without saving", async () => {
   assert.match(box, /Never tell callers:/);
   assert.match(TEMPLATE.zh, /什么算急事/);
   assert.match(html, /<option value="SAz9YHcvj6GT2YYXdXww" selected>/);
-  assert.match(html, /The template is in the instructions box/);
+  assert.match(html, /The templates are in the greeting and instructions boxes/);
+  // A greeting they already had stays; an empty one gets the template.
+  assert.match(html, /<textarea id="greeting"[^>]*>Hello<\/textarea>/);
+  const empty = settingsHandler({ store: { get: async () => ({}), update: async () => assert.fail("saved") }, appId: "a", secret: "secret", nextoffyUrl: "https://nextoffy.test", now: () => 1000_000 });
+  let filled = "";
+  const again = Object.assign([Buffer.from(body)], { url: "/settings", method: "POST", headers: { cookie: `phone_settings=${cookie}`, "accept-language": "zh-CN" } });
+  await empty(again, { writeHead: () => {}, end: (text) => (filled = text) });
+  assert.match(filled, /<textarea id="greeting"[^>]*>你好，我是 Jay 的助理。Jay 刚好走开了——请问有什么事？<\/textarea>/);
+  assert.match(greetingTemplate("en", "Jay"), /^Hi, this is Jay's assistant\. Jay has just stepped away/);
   assert.doesNotMatch(html, /sk-typed/);
   assert.equal(cookieValue(`phone_settings=${cookie}`), cookie);
 });

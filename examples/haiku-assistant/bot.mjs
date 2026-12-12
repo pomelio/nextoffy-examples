@@ -9,7 +9,7 @@
 // Meeting coach (feature "Coach me in meetings", scope `meetings.video`):
 // when its owner joins a meeting it joins beside them as a silent coach.
 // NextOffy's media node sends the live H.264 stage plus optional sampled JPEG
-// pictures over `nextoffy.media/1`. The bot shows Claude Haiku the JPEG; for
+// pictures over `nextoffy.media.1`. The bot shows Claude Haiku the JPEG; for
 // a shared screen, slide or document it gets a short note and shows it to its
 // owner only (`assist.card`). Plain camera views are skipped. The bot keeps
 // nothing.
@@ -17,7 +17,7 @@
 // Copilot: when it is its owner's copilot, NextOffy brings it into the
 // meetings they join (with its audio channel on), and the owner asks it
 // questions from the bot ball (`copilot.asked`). In a meeting it asks its
-// media channel for a fresh picture (`picture_now`) and shows Claude Haiku
+// media channel for a fresh keyframe and shows Claude Haiku
 // the picture with the question ("What building is this?"); in a chat it
 // reads the conversation. The answer is a card only the owner sees, linked
 // to the question (`reply_to`), with the picture it looked at: the bot
@@ -27,7 +27,7 @@
 // Photos and clips: "take a picture" / "拍一张照片" or "record a 3 second
 // video" / "请录制三秒视频" in a meeting. Awake beside its owner, the bot
 // already gets the stage's live H.264 and the room's sound on its media
-// channel, so it takes the photo (`picture_now`) or records the clip itself
+// channel, so it takes a photo from a fresh keyframe or records the clip itself
 // (clip.mjs: the stage's H.264 copied into an MP4 with the room's sound, by
 // ffmpeg), uploads it (`files.upload`) and answers with a card showing the
 // photo or playing the clip, described by Claude Haiku (a clip from one
@@ -43,6 +43,7 @@ import { botClient } from "../bot-graphql/client.mjs";
 import { webhookHandler } from "../bot-graphql/webhook.mjs";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { setTimeout as pause } from "node:timers/promises";
 
 import Anthropic from "@anthropic-ai/sdk";
 import { WebSocketServer } from "ws";
@@ -51,6 +52,7 @@ import {
   COACH_PROMPT,
   COPILOT_PROMPT,
   MODEL,
+  asksAboutStage,
   buildAskPrompt,
   SYSTEM_PROMPT,
   captureCard,
@@ -69,6 +71,7 @@ import { StageRecorder, clipToMp4, parseAudioFrame } from "./clip.mjs";
 import { settingsHandler } from "./settings.mjs";
 import { speak, spokenText, transcribe } from "./speech.mjs";
 import { SettingsStore, settingsKey } from "./settings-store.mjs";
+import { StageSnapshots } from "./stage.mjs";
 import { stillOf } from "./still.mjs";
 import { parseVideoFrame } from "./video.mjs";
 
@@ -118,10 +121,19 @@ const allowReply = rateLimiter(15_000);
 const PICTURE_INTERVAL_S = Math.min(10, Math.max(0.2, Number(process.env.PICTURE_INTERVAL_S ?? 10)));
 /** Look at a picture of the same speaker at most this often (a new speaker: at once). */
 const COACH_GAP_MS = Number(process.env.COACH_GAP_MS ?? 20_000);
-/** Meetings the bot is in, by meeting id: a fresh picture on request. */
+/** Media belongs to an installation, including when two owners share a room. */
 const rooms = new Map();
-/** How long to wait for a fresh picture after asking for one. */
-const PICTURE_WAIT_MS = 3_000;
+const roomKey = (installation, meeting) => `${installation}:${meeting}`;
+
+async function waitForStage(key) {
+  const deadline = Date.now() + 3000;
+  do {
+    const room = rooms.get(key);
+    if (room?.seesVideo) return room;
+    await pause(100);
+  } while (Date.now() < deadline);
+  return null;
+}
 // NextOffy takes PNG, JPEG, WebP or GIF icons (icon.svg is the source;
 // icon.png is it rendered at 256 × 256).
 const ICON = readFileSync(new URL("./icon.png", import.meta.url));
@@ -236,7 +248,7 @@ async function answerQuestion({ question, jpeg, context, transcript, ownerName, 
 }
 
 /** One media channel: a meeting the bot coaches in. */
-function coach(socket) {
+function coach(socket, signedInstallation) {
   let meeting = null;
   let installation = null;
   let ownerName = "you";
@@ -248,26 +260,17 @@ function coach(socket) {
   let previousNote = null;
   let incomingVideoFrames = 0;
   let incomingVideoWindow = Date.now();
-  let latest = null;
-  let waiting = [];
-  let seesVideo = false;
+  let room = null;
   const recorder = new StageRecorder();
+  const requestKeyframe = () => socket.send(JSON.stringify({ type: "keyframe" }));
+  const snapshots = new StageSnapshots(requestKeyframe);
 
-  /** A picture taken now (or the latest from the last 15 s), or `null`. */
-  function freshPicture() {
-    if (!seesVideo) return Promise.resolve(null);
-    socket.send(JSON.stringify({ type: "picture_now" }));
-    return new Promise((resolve) => {
-      const timer = setTimeout(() => {
-        waiting = waiting.filter((entry) => entry !== done);
-        resolve(latest && Date.now() - latest.at < 15_000 ? latest.jpeg : null);
-      }, PICTURE_WAIT_MS);
-      const done = (jpeg) => {
-        clearTimeout(timer);
-        resolve(jpeg);
-      };
-      waiting.push(done);
-    });
+  function stop() {
+    snapshots.close();
+    recorder.close();
+    const key = roomKey(installation, meeting);
+    if (room && rooms.get(key) === room) rooms.delete(key);
+    room = null;
   }
 
   async function look(picture, info) {
@@ -298,7 +301,9 @@ function coach(socket) {
     if (isBinary) {
       const video = parseVideoFrame(data);
       if (video) {
+        if (!room?.seesVideo) return;
         recorder.video(video);
+        snapshots.offer(video.accessUnit);
         incomingVideoFrames += 1;
         const now = Date.now();
         if (now - incomingVideoWindow >= 1_000) {
@@ -314,13 +319,7 @@ function coach(socket) {
         return;
       }
       const picture = parsePicture(data);
-      if (picture) {
-        latest = { jpeg: picture.jpeg, at: Date.now() };
-        const ready = waiting;
-        waiting = [];
-        for (const done of ready) done(picture.jpeg);
-      }
-      if (picture && described?.seq === picture.seq) void look(picture, described);
+      if (room?.seesVideo && picture && described?.seq === picture.seq) void look(picture, described);
       return;
     }
     let message;
@@ -330,25 +329,27 @@ function coach(socket) {
       return;
     }
     if (message.type === "start") {
+      if (installation || !message.meeting || message.installation !== signedInstallation) {
+        socket.close(1008);
+        return;
+      }
       meeting = message.meeting;
       installation = message.installation;
       ownerName = message.owner?.name || "you";
       title = message.title ?? "";
-      seesVideo = Boolean(message.video?.receive);
-      rooms.set(meeting, {
+      room = {
         ownerName,
-        freshPicture,
+        seesVideo: Boolean(message.video?.receive),
+        freshPicture: () => snapshots.capture(),
         // Records from the stage stream (null when the bot gets no video).
         recordClip: (seconds) => {
-          if (!seesVideo) return Promise.resolve(null);
+          if (!room?.seesVideo) return Promise.resolve(null);
           // No keyframe to start from yet: ask for one (NextOffy rate-limits it).
-          if (!recorder.ready) socket.send(JSON.stringify({ type: "keyframe" }));
+          if (!recorder.ready) requestKeyframe();
           return recorder.record(seconds);
         },
-        get seesVideo() {
-          return seesVideo;
-        },
-      });
+      };
+      rooms.set(roomKey(installation, meeting), room);
       log(`beside ${ownerName} in "${title}"; stage video: ${message.video?.receive ? "yes" : "no"}`);
       if (message.video?.receive) {
         socket.send(JSON.stringify({ type: "pictures", fps: 1 / PICTURE_INTERVAL_S, max_width: 1280 }));
@@ -356,15 +357,11 @@ function coach(socket) {
     } else if (message.type === "picture") {
       described = message;
     } else if (message.type === "stop") {
-      recorder.close();
-      if (rooms.get(meeting)?.freshPicture === freshPicture) rooms.delete(meeting);
+      stop();
       log(`left the meeting (${message.reason ?? ""})`);
     }
   });
-  socket.on("close", () => {
-    recorder.close();
-    if (meeting && rooms.get(meeting)?.freshPicture === freshPicture) rooms.delete(meeting);
-  });
+  socket.on("close", stop);
 }
 
 function eventHandler(call) {
@@ -437,7 +434,7 @@ function eventHandler(call) {
         log(`the card was not shown: ${error.message}`),
       );
     const video = shot.kind === "video";
-    const room = meeting ? rooms.get(meeting) : null;
+    const room = meeting ? rooms.get(roomKey(installation, meeting)) : null;
     if (room?.seesVideo) {
       // From the stage stream the bot already gets.
       const stamp = new Date().toISOString().replace(/[:.]/g, "-");
@@ -497,7 +494,7 @@ function eventHandler(call) {
       const describe = chinese
         ? `你已经按我的要求（「${text}」）${video ? "录好了一段会议视频，这是其中一帧" : "拍好了这张会议照片"}。用一句标题和一两句话说说画面里有什么。`
         : `You already did what I asked ("${text}"): this is ${video ? "a frame of the clip of the meeting you just recorded" : "the photo of the meeting you just took"}. Give a short title and one or two sentences on what it shows.`;
-      if (jpeg) answer = await answerQuestion({ question: describe, jpeg, context, transcript: "", ownerName: rooms.get(meeting)?.ownerName ?? "you", installation });
+      if (jpeg) answer = await answerQuestion({ question: describe, jpeg, context, transcript: "", ownerName: rooms.get(roomKey(installation, meeting))?.ownerName ?? "you", installation });
     } catch (error) {
       log(`could not look at the ${kind}: ${error.message}`);
     }
@@ -543,11 +540,20 @@ function eventHandler(call) {
       }
     }
     if (!text) return;
-    log(`question (${context}): ${text.slice(0, 80)}`);
-    const shot = captureIntent(text);
+    log(`question (${context})`);
+    const stageQuestion = Boolean(meeting) && asksAboutStage(text);
+    const shot = stageQuestion ? null : captureIntent(text);
     if (shot) return captureAndAnswer({ ...event, data: { ...event.data, text } }, shot);
-    const room = meeting ? rooms.get(meeting) : null;
-    const jpeg = picture && room ? await room.freshPicture() : null;
+    const key = roomKey(event.installation, meeting);
+    let room = picture && meeting ? rooms.get(key) : null;
+    if (picture && stageQuestion && !room?.seesVideo) room = await waitForStage(key);
+    const jpeg = room?.seesVideo ? await room.freshPicture() : null;
+    if (stageQuestion && !jpeg) {
+      const markdown = isChinese(text)
+        ? "# 暂时看不到舞台\n\n请打开 Bot Ball 的 Audio 和 Video，把想识别的画面放到舞台上，然后再问我。"
+        : "# No stage picture\n\nTurn on Audio and Video in the Bot Ball, put what you want identified on the stage, and ask again.";
+      return call("assist.card", { installation: event.installation, markdown, ...where });
+    }
     let transcript = "";
     if (conversation) {
       try {
@@ -560,9 +566,13 @@ function eventHandler(call) {
       title: "No answer right now",
       body: "I could not answer that just now. Please ask again in a moment.",
     };
-    const shown = jpeg ? await uploadFile(event.installation, jpeg) : null;
+    const shown = jpeg ? await uploadFile(event.installation, jpeg, "meeting-stage.jpg") : null;
     // The card is one Markdown document: the answer, then the picture.
-    const lines = [`# ${answer.title}`, "", answer.body, ...(shown ? ["", `![What I looked at](attachment:${shown})`] : [])];
+    const lines = [`# ${answer.title}`, "", answer.body];
+    if (shown) {
+      const caption = isChinese(text) ? "会议舞台截图" : "Meeting stage screenshot";
+      lines.push("", `![${caption}](attachment:${shown})`);
+    }
     // With the owner's own text-to-speech key: the answer, spoken, on the card.
     if (own.tts_key) {
       try {
@@ -580,7 +590,7 @@ function eventHandler(call) {
         markdown,
         ...where,
       });
-      log(`answered${jpeg ? " (with a picture)" : ""}: ${answer.title}`);
+      log(jpeg ? "answered with a stage screenshot" : "answered a question");
     } catch (error) {
       log(`the answer was not shown: ${error.message}`);
     }
@@ -655,25 +665,26 @@ const mediaSockets = new WebSocketServer({
 });
 
 server.on("upgrade", (request, socket, head) => {
-  const installations = String(request.headers["x-nextoffy-installations"] ?? "");
+  const installation = String(request.headers["x-nextoffy-installations"] ?? "");
   if (request.url === "/media") {
     // The media signature also covers the session.
     const session = String(request.headers["x-nextoffy-session"] ?? "");
     if (request.headers["x-nextoffy-app"] !== appId ||
         !request.headers["sec-websocket-protocol"]?.split(",").some((p) => p.trim() === "nextoffy.media.1") ||
-        !verifySignature(SECRET, request.headers["x-nextoffy-signature"], `${installations}.${session}`)) {
+        !verifySignature(SECRET, request.headers["x-nextoffy-signature"], `${installation}.${session}`)) {
       socket.end("HTTP/1.1 401 Unauthorized\r\n\r\n");
       log("refused a media connection with a bad signature");
       return;
     }
-    mediaSockets.handleUpgrade(request, socket, head, (ws) => coach(ws));
+    mediaSockets.handleUpgrade(request, socket, head, (ws) => coach(ws, installation));
     return;
   }
   socket.end("HTTP/1.1 404 Not Found\r\n\r\n");
 });
 
 server.listen(PORT, "127.0.0.1", () => {
-  log(`Haiku assistant on http://127.0.0.1:${PORT}/events (model ${MODEL})`);
-  if (settings) log(`settings page on http://127.0.0.1:${PORT}/settings`);
+  const port = server.address().port;
+  log(`Haiku assistant on http://127.0.0.1:${port}/events (model ${MODEL})`);
+  if (settings) log(`settings page on http://127.0.0.1:${port}/settings`);
   else log("SETTINGS_KEY is not set: no settings page; everyone uses the server's key and model");
 });

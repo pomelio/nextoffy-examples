@@ -90,7 +90,7 @@ test("notes have a title and a body; SKIP shows nothing", () => {
 test("copilot questions say where the owner is and keep the question apart", async () => {
   const { buildAskPrompt } = await import("../lib.mjs");
   const camera = buildAskPrompt({ ownerName: "Jay", question: "What building is this?", context: "meeting.camera", hasPicture: true });
-  assert.match(camera, /the picture is what their camera/);
+  assert.match(camera, /screenshot is from the shared meeting stage/);
   assert.match(camera, /<question from="Jay">\nWhat building is this\?\n<\/question>/);
   const blind = buildAskPrompt({ ownerName: "Jay", question: "Hi", context: "meeting", hasPicture: false });
   assert.match(blind, /no picture is available/);
@@ -100,7 +100,7 @@ test("copilot questions say where the owner is and keep the question apart", asy
 });
 
 test("photos and clips are told apart from questions", async () => {
-  const { captureIntent, clipSeconds } = await import("../lib.mjs");
+  const { asksAboutStage, captureIntent, clipSeconds } = await import("../lib.mjs");
   assert.deepEqual(captureIntent("take a picture"), { kind: "photo" });
   assert.deepEqual(captureIntent("Snap a photo of this slide"), { kind: "photo" });
   assert.deepEqual(captureIntent("拍一张照片"), { kind: "photo" });
@@ -111,6 +111,10 @@ test("photos and clips are told apart from questions", async () => {
   assert.equal(captureIntent("What building is this?"), null);
   assert.equal(captureIntent("What is in this picture?"), null);
   assert.equal(captureIntent(""), null);
+  for (const question of ["这是哪里？", "台上的是什么？", "视频里是什么？", "Where is this?", "What building is this?"]) {
+    assert.equal(asksAboutStage(question), true, question);
+  }
+  assert.equal(asksAboutStage("请录制三秒视频"), false);
   assert.equal(clipSeconds("record 90 seconds"), 30);
   assert.equal(clipSeconds("二十秒"), 20);
   assert.equal(clipSeconds("二十五秒"), 25);

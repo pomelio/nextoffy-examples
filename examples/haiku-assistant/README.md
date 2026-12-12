@@ -6,12 +6,12 @@ A small Node.js bot that drafts chat replies and coaches you in meetings with **
 NextOffy delivers signed events to the bot's Webhook. The bot runs commands through GraphQL. For each
 message someone sends to the person who installed it, the bot reads the
 recent conversation (`conversations.read`), asks Claude for a short reply
-(`low` effort; `SKIP` when no reply is needed) and sends it with
-`messages.send`. NextOffy returns a draft for the owner to send, edit or discard.
+(`low` effort; `SKIP` when no reply is needed) and creates a draft with
+`suggestions.create` for the owner to send, edit or discard.
 
 **Coach me in meetings** (scope `meetings.video`): when its owner joins a
 meeting and shares its media, NextOffy opens the bot's media channel
-(`nextoffy.media/1`, `/media`) and sends it the live H.264 stage video plus
+(`nextoffy.media.1`, `/media`) and sends it the live H.264 stage video plus
 optional sampled JPEG pictures. The bot asks for a JPEG every
 `PICTURE_INTERVAL_S` seconds (10), and NextOffy sends one at once when
 someone else is on stage. The bot shows Claude a new speaker's picture at
@@ -21,13 +21,22 @@ figures, a question to ask) that the bot shows its owner only
 (`assist.card`); camera views are skipped (`SKIP`). One look costs about
 600 input and 120 output tokens.
 
-**Bot in the bot ball** (scopes `meetings.join`, `meetings.listen`, `meetings.video`): when it is the bot in its owner's bot ball, NextOffy lets it listen and watch beside them in meetings. It is never a participant: it hears the room's mix and sees the stage through its owner, and answers only with cards. Questions from the owner's bot ball (`copilot.asked`) are answered with a fresh picture shown to Claude Haiku. "Take a picture" / "拍一张照片" and "record a 3 second video" / "请录制三秒视频" take a photo or clip of the meeting's stage (1–30 s, default 5). Awake beside its owner the bot already gets the stage's live H.264 and the room's sound, so it records them itself (`clip.mjs`: the H.264 copied into an MP4 with the sound, by ffmpeg) and uploads the result; without stage video it asks NextOffy instead (`owner.capture`). It answers with a card showing the photo or playing the clip, described by Claude Haiku (a clip from one frame).
+**Bot in the Bot Ball** (scopes `meetings.join`, `meetings.listen`, `meetings.video`): Haiku listens beside its owner, hears the room's mix and receives the stage video. Its answer cards are private to the owner.
+
+## Ask about the stage
+
+1. Join a video meeting, even one with just you. Open the Bot Ball, select Haiku, and enable **Audio** and **Video**.
+2. To show your surroundings, use the iPhone's **Switch camera** button, then use **Show my camera** in the Bot Ball to put your video on stage. Haiku can also look at another participant or a shared screen already on stage.
+3. Ask **“Where is this?”**, **“What building is this?”**, or **“这是哪里？”** in the Bot Ball. Haiku requests a fresh H.264 keyframe from your installation's media connection, decodes it to JPEG with ffmpeg, and sends that image with your question to Claude. The reply card includes the same screenshot. If the stage has no fresh frame, Haiku asks you to make the stage visible and try again.
+
+Explicit requests such as “Take a picture” or “Record a 3 second video” still take a photo or clip of the stage. Haiku can record the live H.264 and the room's sound with ffmpeg and upload the result. When stage video is unavailable, those capture requests can ask NextOffy through `owner.capture`.
 
 | File | |
 |---|---|
 | `bot.mjs` | the Webhook, GraphQL and media connections, and the Claude calls (official `@anthropic-ai/sdk`, images as base64 JPEG) |
 | `lib.mjs` | signature check, prompts, reply and note clean-up, picture frames, photo/clip requests and their cards |
 | `video.mjs` | parsing the live H.264 stage frames |
+| `stage.mjs` | decoding a fresh H.264 keyframe into the screenshot used for a question and its card |
 | `clip.mjs` | recording clips from the media channel: frames since the last keyframe, the room's sound, the MP4 (ffmpeg) |
 | `still.mjs` | one JPEG frame of a clip (ffmpeg on the PATH) |
 | `settings.mjs` | the provider settings page: redeems NextOffy's one-time code, a signed session cookie, CSRF, security headers, the form |
@@ -50,7 +59,7 @@ Set `BOT_APP_ID`, `SETTINGS_KEY` and `NEXTOFFY_URL` (see `.env.example`). In pro
 
 ## Run it
 
-Use Node.js 22.12 or later. Install `ffmpeg` on the bot server to try clips.
+Use Node.js 22.12 or later. Install `ffmpeg` on the bot server for stage screenshots and clips.
 
 1. Create a draft in [Your bots](https://developer.nextoffy.com/bots) using
    `manifest.json`. Point `webhook_url` at your public HTTPS `/events` endpoint and

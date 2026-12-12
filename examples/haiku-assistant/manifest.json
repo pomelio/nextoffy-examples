@@ -4,6 +4,14 @@
   "abilities": [
     "llm"
   ],
+  "scopes": [
+    "chats.read",
+    "chats.write",
+    "meetings.read",
+    "meetings.join",
+    "meetings.listen",
+    "meetings.video"
+  ],
   "settings_url": "http://127.0.0.1:53710/settings",
   "features": [
     {

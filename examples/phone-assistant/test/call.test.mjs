@@ -66,6 +66,7 @@ function phone({ reply = ["Sure, I'll tell him. ", "Goodbye! [[END]]"] } = {}) {
       for (const part of reply) yield part;
     },
     write: async () => "Ann will be late.",
+    pickup: { wait: 0, lead: 0 },
   });
   return { ws, call, commands, prompts };
 }
@@ -208,6 +209,34 @@ test("the caller asks for another language: the bot switches and keeps it", asyn
   assert.deepEqual(asked, [undefined, "eng", "zh"]);
   // The marker is never spoken.
   assert.ok(call.transcript.every((t) => !t.text.includes("[[LANG")));
+  call.leave("test");
+  await call.done;
+});
+
+test("the greeting waits for the caller's audio, then a moment", async () => {
+  const ws = new FakeSocket();
+  const call = new PhoneCall({
+    ws,
+    start: START,
+    own: {},
+    command: async () => {},
+    transcribe: async () => "",
+    async *speak() {
+      yield Buffer.alloc(FRAME_BYTES, 1);
+    },
+    async *think() {},
+    write: async () => "",
+    pickup: { wait: 1_000, lead: 50 },
+  });
+  const begun = call.begin();
+  await wait(100);
+  assert.equal(ws.sent.length, 0);
+  ws.emit("message", encodeAudio(0, frame(20), 1), true);
+  await wait(20);
+  assert.equal(ws.sent.length, 0);
+  await begun;
+  await call.player.drained();
+  assert.equal(ws.sent.length, 1);
   call.leave("test");
   await call.done;
 });

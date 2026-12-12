@@ -99,8 +99,10 @@ export class PhoneCall {
    * @param {(text: string, signal: AbortSignal) => AsyncIterable<Buffer>} [options.greet] speaks the greeting (from a cache), else `speak`
    * @param {(name: string, params: object) => Promise<unknown>} options.command a NextOffy bot command
    */
-  constructor({ ws, start, callerName, own, think, write, transcribe, speak, greet, command, log = () => {} }) {
-    Object.assign(this, { ws, own, think, write, transcribe, speak, greet: greet ?? speak, command, log });
+  constructor({ ws, start, callerName, own, think, write, transcribe, speak, greet, command, log = () => {}, pickup = { wait: 2_000, lead: 500 } }) {
+    Object.assign(this, { ws, own, think, write, transcribe, speak, greet: greet ?? speak, command, log, pickup });
+    // The caller's audio arriving means their side of the call is connected.
+    this.connected = new Promise((resolve) => (this.onConnected = resolve));
     this.installation = start.installation;
     this.call = start.meeting;
     this.ownerName = start.owner?.name ?? "";
@@ -129,6 +131,13 @@ export class PhoneCall {
     this.log(`answered a call from ${this.callerName || "someone"}`);
     this.transcript.push({ who: "assistant", text: hello });
     this.turn = new AbortController();
+    // Audio sent before the caller's phone is connected is lost (they'd hear
+    // only the end of the greeting), so wait for their audio, then a moment.
+    const asked = Date.now();
+    const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms).unref?.());
+    const heard = await Promise.race([this.connected.then(() => true), pause(this.pickup.wait).then(() => false)]);
+    await pause(this.pickup.lead);
+    this.log(`greeting after ${Date.now() - asked} ms${heard ? "" : " (no audio from the caller yet)"}`);
     try {
       await this.say(hello, this.turn.signal, this.greet);
     } catch (error) {
@@ -150,6 +159,7 @@ export class PhoneCall {
     if (this.ended) return;
     const frame = parseFrame(data);
     if (!frame || frame.stream !== this.from || frame.kind !== KIND_AUDIO) return;
+    this.onConnected();
     const found = this.detector.push(frame.payload);
     if (!found) return;
     this.heardAt = Date.now();

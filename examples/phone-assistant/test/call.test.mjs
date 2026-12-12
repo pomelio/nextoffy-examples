@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { test } from "node:test";
 
-import { PhoneCall } from "../call.mjs";
+import { PhoneCall, fullSentence } from "../call.mjs";
 import { FRAME_BYTES, encodeAudio, parseFrame } from "../lib.mjs";
 import { frame } from "./helpers.mjs";
 
@@ -239,4 +239,12 @@ test("the greeting waits for the caller's audio, then a moment", async () => {
   assert.equal(ws.sent.length, 1);
   call.leave("test");
   await call.done;
+});
+
+test("a full sentence in Chinese sets the language too", () => {
+  assert.equal(fullSentence("我想问他明天能不能来我家。"), true);
+  assert.equal(fullSentence("嗯。"), false);
+  assert.equal(fullSentence("没有了"), false);
+  assert.equal(fullSentence("Please tell Jay"), true);
+  assert.equal(fullSentence("Uh, no"), false);
 });

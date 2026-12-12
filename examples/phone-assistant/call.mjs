@@ -85,6 +85,12 @@ export class Player {
   }
 }
 
+/** Enough to tell the language by: three words, or six Chinese, Japanese or Korean characters. */
+export function fullSentence(text) {
+  const cjk = text.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu)?.length ?? 0;
+  return cjk >= 6 || text.trim().split(/\s+/).length >= 3;
+}
+
 export class PhoneCall {
   /**
    * @param {object} options
@@ -193,7 +199,7 @@ export class PhoneCall {
     const text = typeof result === "string" ? result : result.text;
     if (signal.aborted || !text) return;
     // One language for the whole call: the caller's first full sentence sets it.
-    if (!this.language && result.language && text.split(/\s+/).length >= 3) {
+    if (!this.language && result.language && fullSentence(text)) {
       this.language = result.language;
       this.log(`the call's language: ${this.language}`);
     }

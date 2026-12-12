@@ -41,8 +41,8 @@ const START = {
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** The caller speaks: 400 ms of speech, then a pause that ends it. */
-function callerSays(ws, seq = { n: 0 }) {
-  for (let i = 0; i < 20; i += 1) ws.emit("message", encodeAudio(seq.n++, frame(6000), 1), true);
+function callerSays(ws, seq = { n: 0 }, speech = 20) {
+  for (let i = 0; i < speech; i += 1) ws.emit("message", encodeAudio(seq.n++, frame(6000), 1), true);
   for (let i = 0; i < 40; i += 1) ws.emit("message", encodeAudio(seq.n++, frame(20), 1), true);
 }
 
@@ -247,4 +247,32 @@ test("a full sentence in Chinese sets the language too", () => {
   assert.equal(fullSentence("没有了"), false);
   assert.equal(fullSentence("Please tell Jay"), true);
   assert.equal(fullSentence("Uh, no"), false);
+});
+
+test("the owner's language greets and starts the call; a caller in another language switches it once", async () => {
+  const { ws, call } = phone({ reply: ["好的。"] });
+  call.own = { language: "zh" };
+  const asked = [];
+  const heard = [
+    { text: "嗯", language: "zho" },
+    { text: "Hello, I'd like to speak with Jay please", language: "eng" },
+    { text: "嗯，好的", language: "zho" },
+  ];
+  call.transcribe = async (_pcm, _signal, language) => {
+    asked.push(language);
+    return heard.shift();
+  };
+  call.language = "zh";
+  await call.begin();
+  assert.match(call.greeted, /^你好，我是/);
+  const seq = { n: 0 };
+  for (const speech of [20, 75, 20]) {
+    callerSays(ws, seq, speech);
+    await wait(500);
+  }
+  // Short replies are heard in Chinese until the caller's first full sentence (English) settles it.
+  assert.deepEqual(asked, ["zh", undefined, "eng"]);
+  assert.equal(call.language, "eng");
+  call.leave("test");
+  await call.done;
 });

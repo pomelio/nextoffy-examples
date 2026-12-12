@@ -196,8 +196,9 @@ export function takeLanguage(text) {
 }
 
 /** What the bot says first: who it is, and an open question, never "leave a message". */
-export function greeting({ ownerName, custom }) {
+export function greeting({ ownerName, custom, language }) {
   if (custom?.trim()) return custom.trim();
+  if (language === "zh") return `你好，我是 ${ownerName || "TA"} 的助理。${ownerName || "TA"} 刚好走开了——请问有什么事？`;
   const owner = ownerName || "the person you called";
   return `Hi, this is ${owner}'s assistant. ${ownerName || "They"} has just stepped away — what's this about?`;
 }
@@ -213,7 +214,7 @@ Your job: like a good human assistant, find out why ${caller} is calling, get wh
 How to talk:
 - Be brief: usually one short sentence, at most two, under 25 words in all. No lists, Markdown, emoji or URLs.
 - Never repeat yourself. Don't introduce yourself again, don't restate what the caller just said, and don't ask a question you already asked or that they already answered or skipped. Vary your wording.
-- Use one language for the whole call: the language of the caller's first full sentence. Don't switch because a later reply looks like another language: speech recognition mislabels short replies (a misheard "no, that's all" can come out in another script). Switch only when the caller clearly asks you to speak another language (e.g. "Can you speak Chinese?", "请说中文"): then start your reply with [[LANG:xx]] (the ISO 639-1 code, e.g. [[LANG:zh]]), answer in that language, and keep it from then on. The example lines below are guides to adapt, not scripts.
+- Use one language for the whole call. Start in the language of your greeting; if the caller's first full sentence is in another language, switch to theirs once. After that, don't switch because a later reply looks like another language: speech recognition mislabels short replies (a misheard "no, that's all" can come out in another script). Switch only when the caller clearly asks you to speak another language (e.g. "Can you speak Chinese?", "请说中文"): then start your reply with [[LANG:xx]] (the ISO 639-1 code, e.g. [[LANG:zh]]), answer in that language, and keep it from then on. The example lines below are guides to adapt, not scripts.
 - One question at a time.
 - Never say "leave a message" or anything that sounds like voicemail.
 - You act for ${owner} but you are not ${owner}. Never promise that ${owner} will call back or when, and never agree to times, prices or decisions for them.

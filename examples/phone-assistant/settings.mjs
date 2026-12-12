@@ -183,8 +183,7 @@ Never tell callers: … (things to keep private).`,
 
 /** A greeting to start from, in the page's language, with the owner's name. */
 export function greetingTemplate(lang, name) {
-  if (lang === "zh") return `你好，我是 ${name || "TA"} 的助理。${name || "TA"} 刚好走开了——请问有什么事？`;
-  return defaultGreeting({ ownerName: name });
+  return defaultGreeting({ ownerName: name, language: lang });
 }
 
 export function language(acceptLanguage) {
@@ -345,7 +344,7 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
           send(200, renderPage({ lang, session, csrf: csrfToken(key, session), values, notice: TEXT[lang].templated }));
           return true;
         }
-        const values = await store.update(session.installation, changesFrom(form));
+        const values = await store.update(session.installation, { ...changesFrom(form), language: lang });
         log(`settings: saved for installation ${session.installation}`);
         saved?.(session.installation, values, session.name);
         send(200, renderPage({ lang, session, csrf: csrfToken(key, session), values, notice: TEXT[lang].saved }));

@@ -109,6 +109,9 @@ export class PhoneCall {
     Object.assign(this, { ws, own, think, write, transcribe, speak, greet: greet ?? speak, command, log, pickup });
     // The caller's audio arriving means their side of the call is connected.
     this.connected = new Promise((resolve) => (this.onConnected = resolve));
+    // The greeting's language until the caller's first full sentence settles it.
+    this.language = own.language || "";
+    this.settled = false;
     this.installation = start.installation;
     this.call = start.meeting;
     this.ownerName = start.owner?.name ?? "";
@@ -132,7 +135,7 @@ export class PhoneCall {
 
   /** Pick up: say hello. */
   async begin() {
-    const hello = greeting({ ownerName: this.ownerName, custom: this.own.greeting });
+    const hello = greeting({ ownerName: this.ownerName, custom: this.own.greeting, language: this.own.language });
     this.greeted = hello;
     this.log(`answered a call from ${this.callerName || "someone"}`);
     this.transcript.push({ who: "assistant", text: hello });
@@ -188,18 +191,19 @@ export class PhoneCall {
     this.turn = turn;
     const { signal } = turn;
     const heard = Date.now();
-    // Short replies are where speech recognition mislabels the language, so
+    // Short replies (under 1.2 s) are where speech recognition mislabels the language, so
     // they're heard in the call's language; a full sentence is detected
     // freely, so a caller asking for another language comes through.
-    const short = pcm.length < SAMPLE_RATE * 2 * 2;
-    const result = await this.transcribe(pcm, signal, short ? this.language : undefined).catch((error) => {
+    const short = pcm.length < SAMPLE_RATE * 2 * 1.2;
+    const result = await this.transcribe(pcm, signal, short ? this.language || undefined : undefined).catch((error) => {
       if (!signal.aborted) this.log(`speech to text failed: ${error.message}`);
       return "";
     });
     const text = typeof result === "string" ? result : result.text;
     if (signal.aborted || !text) return;
     // One language for the whole call: the caller's first full sentence sets it.
-    if (!this.language && result.language && fullSentence(text)) {
+    if (!this.settled && result.language && fullSentence(text)) {
+      this.settled = true;
       this.language = result.language;
       this.log(`the call's language: ${this.language}`);
     }

@@ -191,7 +191,7 @@ const settingsRoutes = settingsHandler({
   // Make the greeting's audio now, so the next call plays it at once.
   saved(installation, own, ownerName) {
     if (!ready(own)) return;
-    const text = greeting({ ownerName, custom: own.greeting });
+    const text = greeting({ ownerName, custom: own.greeting, language: own.language });
     voices.prepare({ installation, key: own.elevenlabs_key, voice: own.voice, text, kind: "greeting" }).then(
       () => log(`greeting audio ready for installation ${installation}`),
       (error) => log(`greeting audio for installation ${installation}: ${error.message}`),

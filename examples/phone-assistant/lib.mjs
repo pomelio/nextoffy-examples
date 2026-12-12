@@ -182,6 +182,19 @@ export function stripEnd(text) {
   return { text: text.split(END_MARKER).join("").trim(), end };
 }
 
+/** The marker Claude adds when the caller asks for another language: [[LANG:zh]]. */
+const LANGUAGE_MARKER = /\[\[LANG:([A-Za-z]{2,3})\]\]/g;
+
+/** Text to speak without a language marker, and the language it names (or ""). */
+export function takeLanguage(text) {
+  let language = "";
+  const rest = text.replace(LANGUAGE_MARKER, (_, code) => {
+    language = code.toLowerCase();
+    return "";
+  });
+  return { text: rest.trim(), language };
+}
+
 /** What the bot says first: who it is, and an open question, never "leave a message". */
 export function greeting({ ownerName, custom }) {
   if (custom?.trim()) return custom.trim();
@@ -200,7 +213,7 @@ Your job: like a good human assistant, find out why ${caller} is calling, get wh
 How to talk:
 - Be brief: usually one short sentence, at most two, under 25 words in all. No lists, Markdown, emoji or URLs.
 - Never repeat yourself. Don't introduce yourself again, don't restate what the caller just said, and don't ask a question you already asked or that they already answered or skipped. Vary your wording.
-- Answer in the language the caller speaks. Switch only when they say a whole sentence in another language: speech recognition often mislabels short replies (a misheard "no, that's all" can come out in another script), so keep the call's language for those. The example lines below are guides to adapt, not scripts.
+- Use one language for the whole call: the language of the caller's first full sentence. Don't switch because a later reply looks like another language: speech recognition mislabels short replies (a misheard "no, that's all" can come out in another script). Switch only when the caller clearly asks you to speak another language (e.g. "Can you speak Chinese?", "请说中文"): then start your reply with [[LANG:xx]] (the ISO 639-1 code, e.g. [[LANG:zh]]), answer in that language, and keep it from then on. The example lines below are guides to adapt, not scripts.
 - One question at a time.
 - Never say "leave a message" or anything that sounds like voicemail.
 - You act for ${owner} but you are not ${owner}. Never promise that ${owner} will call back or when, and never agree to times, prices or decisions for them.

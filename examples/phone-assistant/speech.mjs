@@ -2,7 +2,7 @@
 // and the assistant's replies to the call's audio format (PCM16, 24 kHz).
 
 import { createHash } from "node:crypto";
-import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { SAMPLE_RATE, wav } from "./lib.mjs";
 // Sarah, one of ElevenLabs' default voices (free plans may use it): the
@@ -24,10 +24,14 @@ export async function voiceFor({ voice }) {
 /** ElevenLabs' fastest multilingual voice model. */
 const TTS_MODEL = "eleven_flash_v2_5";
 
-/** The text of one utterance (PCM16 LE at 24 kHz). */
-export async function transcribe({ key, pcm, signal, fetch = globalThis.fetch }) {
+/**
+ * The text of one utterance (PCM16 LE at 24 kHz) and its language. Pass the
+ * call's `language` once known, so short replies aren't heard as another one.
+ */
+export async function transcribe({ key, pcm, language, signal, fetch = globalThis.fetch }) {
   const form = new FormData();
   form.append("model_id", "scribe_v2");
+  if (language) form.append("language_code", language);
   form.append("file", new Blob([wav(pcm, SAMPLE_RATE)], { type: "audio/wav" }), "speech.wav");
   const response = await fetch(`${ELEVENLABS}/speech-to-text`, {
     method: "POST",
@@ -37,7 +41,7 @@ export async function transcribe({ key, pcm, signal, fetch = globalThis.fetch })
   });
   if (!response.ok) throw await failure("speech-to-text", response);
   const body = await response.json();
-  return String(body.text ?? "").trim();
+  return { text: String(body.text ?? "").trim(), language: body.language_code || "" };
 }
 
 /** Speak `text`: yields PCM16 LE chunks at 24 kHz as ElevenLabs streams them. */
@@ -73,32 +77,45 @@ async function failure(what, response) {
   return new Error(`ElevenLabs ${what} answered ${response.status}${reason ? ` (${reason.slice(0, 300)})` : ""}`);
 }
 
+/** Text as the cache sees it: no punctuation, symbols, case or extra spaces. */
+export function speechKey(text) {
+  return text.normalize("NFKC").toLowerCase().replace(/[\p{P}\p{S}]+/gu, " ").replace(/\s+/g, " ").trim();
+}
+
 /**
- * Speech that is said again and again (the greeting), kept on disk per
- * installation: the same voice and text play from the file, with no
- * ElevenLabs request. Only the latest one is kept for each installation.
+ * Spoken audio kept on disk per installation, so text said before plays from
+ * the file with no ElevenLabs request. Texts that differ only in punctuation,
+ * case or spacing share one file. The greeting has a slot of its own (only the
+ * latest is kept); other phrases are kept up to `limit`, least recently used
+ * dropped first.
  */
 export class SpeechCache {
-  constructor({ dir, speak: say = speak }) {
-    Object.assign(this, { dir, say });
+  constructor({ dir, speak: say = speak, limit = 300 }) {
+    Object.assign(this, { dir, say, limit });
   }
 
-  folder(installation) {
+  folder(installation, kind) {
     if (!/^[A-Za-z0-9-]{1,64}$/.test(installation)) throw new Error("bad installation id");
-    return join(this.dir, "greetings", installation);
+    return join(this.dir, kind === "greeting" ? "greetings" : "phrases", installation);
   }
 
   static name({ voice, text }) {
     const id = isVoiceId(voice) ? voice : DEFAULT_VOICE;
-    return `${createHash("sha256").update(JSON.stringify([id, TTS_MODEL, SAMPLE_RATE, text])).digest("hex").slice(0, 32)}.pcm`;
+    return `${createHash("sha256").update(JSON.stringify([id, TTS_MODEL, SAMPLE_RATE, speechKey(text)])).digest("hex").slice(0, 32)}.pcm`;
   }
 
   /** Yields the audio of `text`: from the file if there is one, else from ElevenLabs (and keeps it). */
-  async *speak({ installation, key, voice, text, signal }) {
-    const folder = this.folder(installation);
+  async *speak({ installation, key, voice, text, signal, kind = "phrase" }) {
+    if (!speechKey(text)) {
+      yield* this.say({ key, voice, text, signal });
+      return;
+    }
+    const folder = this.folder(installation, kind);
     const file = join(folder, SpeechCache.name({ voice, text }));
     const kept = await readFile(file).catch(() => null);
     if (kept) {
+      const now = new Date();
+      utimes(file, now, now).catch(() => {});
       for (let at = 0; at < kept.length; at += 9600) yield kept.subarray(at, at + 9600);
       return;
     }
@@ -107,20 +124,26 @@ export class SpeechCache {
       parts.push(pcm);
       yield pcm;
     }
-    if (!signal?.aborted && parts.length) await this.keep(folder, file, Buffer.concat(parts));
+    if (!signal?.aborted && parts.length) await this.keep(folder, file, Buffer.concat(parts), kind);
   }
 
-  /** Make the audio ahead of time (after the owner saves their settings). */
+  /** Make the audio ahead of time (the greeting, after the owner saves their settings). */
   async prepare(options) {
     for await (const _ of this.speak(options));
   }
 
-  async keep(folder, file, audio) {
+  async keep(folder, file, audio, kind) {
     await mkdir(folder, { recursive: true });
     await writeFile(`${file}.tmp`, audio);
     await rename(`${file}.tmp`, file);
-    for (const name of await readdir(folder)) {
-      if (join(folder, name) !== file) await rm(join(folder, name), { force: true });
+    const others = (await readdir(folder)).map((name) => join(folder, name)).filter((path) => path !== file);
+    if (kind === "greeting") {
+      for (const path of others) await rm(path, { force: true });
+      return;
     }
+    if (others.length < this.limit) return;
+    const used = await Promise.all(others.map(async (path) => ({ path, at: (await stat(path).catch(() => null))?.mtimeMs ?? 0 })));
+    used.sort((a, b) => a.at - b.at);
+    for (const { path } of used.slice(0, others.length + 1 - this.limit)) await rm(path, { force: true });
   }
 }

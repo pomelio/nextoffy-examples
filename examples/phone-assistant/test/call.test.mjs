@@ -155,3 +155,59 @@ test("a voice that fails does not bring the bot down", async () => {
   call.finish("test");
   await call.done;
 });
+
+test("the first full sentence sets the call's language, and speech to text keeps it", async () => {
+  const { ws, call } = phone({ reply: ["Got it. Anything else?"] });
+  const asked = [];
+  const heard = [
+    { text: "Hi", language: "spa" },
+    { text: "Please tell Jay I'll be late.", language: "eng" },
+    { text: "No, that's all", language: "hin" },
+  ];
+  call.transcribe = async (_pcm, _signal, language) => {
+    asked.push(language);
+    return heard.shift();
+  };
+  await call.begin();
+  const seq = { n: 0 };
+  for (let i = 0; i < 3; i += 1) {
+    callerSays(ws, seq);
+    await wait(400);
+  }
+  // "Hi" is too short to decide; the next sentence sets English for the rest.
+  assert.deepEqual(asked, [undefined, undefined, "eng"]);
+  assert.equal(call.language, "eng");
+  call.leave("test");
+  await call.done;
+});
+
+test("the caller asks for another language: the bot switches and keeps it", async () => {
+  const { ws, call } = phone();
+  let turn = 0;
+  call.think = async function* () {
+    turn += 1;
+    yield turn === 2 ? "[[LANG:zh]]好的，我们说中文。" : "Got it. Anything else?";
+  };
+  const asked = [];
+  const heard = [
+    { text: "Please tell Jay I'll be late.", language: "eng" },
+    { text: "Can you speak Chinese?", language: "eng" },
+    { text: "没有了", language: "zho" },
+  ];
+  call.transcribe = async (_pcm, _signal, language) => {
+    asked.push(language);
+    return heard.shift();
+  };
+  await call.begin();
+  const seq = { n: 0 };
+  for (let i = 0; i < 3; i += 1) {
+    callerSays(ws, seq);
+    await wait(400);
+  }
+  assert.equal(call.language, "zh");
+  assert.deepEqual(asked, [undefined, "eng", "zh"]);
+  // The marker is never spoken.
+  assert.ok(call.transcript.every((t) => !t.text.includes("[[LANG")));
+  call.leave("test");
+  await call.done;
+});

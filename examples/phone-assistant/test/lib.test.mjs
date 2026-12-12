@@ -17,6 +17,7 @@ import {
   summaryPrompt,
   wav,
   speechOptions,
+  takeLanguage,
 } from "../lib.mjs";
 import { frame } from "./helpers.mjs";
 
@@ -175,6 +176,14 @@ test("the call confirms the request and asks for anything else before goodbye", 
 
 test("a short misheard reply doesn't switch the call's language", () => {
   const prompt = callPrompt({ ownerName: "Jay", callerName: "Bo", greeted: "Hi" });
-  assert.match(prompt, /Switch only when they say a whole sentence in another language/);
+  assert.match(prompt, /Use one language for the whole call/);
+  assert.match(prompt, /Don't switch because a later reply looks like another language/);
   assert.match(prompt, /or just thank you \(even if it's partly misheard\)/);
+});
+
+test("the language marker is taken out of the spoken text", () => {
+  assert.deepEqual(takeLanguage("[[LANG:ZH]] 好的。"), { text: "好的。", language: "zh" });
+  assert.deepEqual(takeLanguage("Sure."), { text: "Sure.", language: "" });
+  const prompt = callPrompt({ ownerName: "Jay", callerName: "Bo", greeted: "Hi" });
+  assert.match(prompt, /Switch only when the caller clearly asks you to speak another language/);
 });

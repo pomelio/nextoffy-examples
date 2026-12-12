@@ -28,7 +28,7 @@ import { PhoneCall } from "./call.mjs";
 import { MODEL, greeting, speechOptions, verifySignature } from "./lib.mjs";
 import { settingsHandler } from "./settings.mjs";
 import { SettingsStore, settingsKey } from "./settings-store.mjs";
-import { SpeechCache, speak, transcribe } from "./speech.mjs";
+import { SpeechCache, transcribe } from "./speech.mjs";
 
 const PORT = Number(process.env.BOT_PORT ?? 53730);
 const SECRET = process.env.BOT_SECRET;
@@ -43,8 +43,8 @@ const log = (...parts) => console.log(new Date().toISOString().slice(11, 19), ..
 /** Each owner's own keys and choices (settings.mjs, settings-store.mjs). */
 const settings = new SettingsStore({ dir: process.env.SETTINGS_DIR ?? "./data", key: settingsKey(process.env.SETTINGS_KEY) });
 
-/** The greeting's audio, kept so calls start without a text-to-speech request. */
-const greetings = new SpeechCache({ dir: process.env.SETTINGS_DIR ?? "./data" });
+/** Spoken audio kept per owner, so repeated text needs no text-to-speech request. */
+const voices = new SpeechCache({ dir: process.env.SETTINGS_DIR ?? "./data" });
 
 async function ownSettings(installation) {
   try {
@@ -141,9 +141,9 @@ async function onMedia(ws) {
     own,
     log: (...parts) => log(`[${start.meeting.slice(-6)}]`, ...parts),
     command: call,
-    transcribe: (pcm, signal) => transcribe({ key: own.elevenlabs_key, pcm, signal }),
-    speak: (text, signal) => speak({ key: own.elevenlabs_key, voice: own.voice, text, signal }),
-    greet: (text, signal) => greetings.speak({ installation: start.installation, key: own.elevenlabs_key, voice: own.voice, text, signal }),
+    transcribe: (pcm, signal, language) => transcribe({ key: own.elevenlabs_key, pcm, language, signal }),
+    speak: (text, signal) => voices.speak({ installation: start.installation, key: own.elevenlabs_key, voice: own.voice, text, signal }),
+    greet: (text, signal) => voices.speak({ installation: start.installation, key: own.elevenlabs_key, voice: own.voice, text, signal, kind: "greeting" }),
     async *think({ system, messages }, signal) {
       const stream = client.messages.stream({ model, ...speechOptions(model), system, messages }, { signal });
       let said = false;
@@ -184,7 +184,7 @@ const settingsRoutes = settingsHandler({
   saved(installation, own, ownerName) {
     if (!ready(own)) return;
     const text = greeting({ ownerName, custom: own.greeting });
-    greetings.prepare({ installation, key: own.elevenlabs_key, voice: own.voice, text }).then(
+    voices.prepare({ installation, key: own.elevenlabs_key, voice: own.voice, text, kind: "greeting" }).then(
       () => log(`greeting audio ready for installation ${installation}`),
       (error) => log(`greeting audio for installation ${installation}: ${error.message}`),
     );

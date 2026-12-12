@@ -12,6 +12,7 @@ import {
   FRAME_MS,
   Framer,
   KIND_AUDIO,
+  SAMPLE_RATE,
   SentenceSplitter,
   STREAM_FROM_CALL,
   STREAM_TO_CALL,
@@ -22,6 +23,7 @@ import {
   messagesFrom,
   parseFrame,
   stripEnd,
+  takeLanguage,
   summaryPrompt,
 } from "./lib.mjs";
 
@@ -92,7 +94,7 @@ export class PhoneCall {
    * @param {object} options.own the owner's settings (keys, model, voice, greeting, instructions)
    * @param {(text: string, signal: AbortSignal) => AsyncIterable<string>} options.think streams Claude's reply
    * @param {(prompt: string) => Promise<string>} options.write one short answer from Claude
-   * @param {(pcm: Buffer, signal: AbortSignal) => Promise<string>} options.transcribe
+   * @param {(pcm: Buffer, signal: AbortSignal, language?: string) => Promise<{text: string, language: string} | string>} options.transcribe
    * @param {(text: string, signal: AbortSignal) => AsyncIterable<Buffer>} options.speak
    * @param {(text: string, signal: AbortSignal) => AsyncIterable<Buffer>} [options.greet] speaks the greeting (from a cache), else `speak`
    * @param {(name: string, params: object) => Promise<unknown>} options.command a NextOffy bot command
@@ -170,11 +172,21 @@ export class PhoneCall {
     this.turn = turn;
     const { signal } = turn;
     const heard = Date.now();
-    const text = await this.transcribe(pcm, signal).catch((error) => {
+    // Short replies are where speech recognition mislabels the language, so
+    // they're heard in the call's language; a full sentence is detected
+    // freely, so a caller asking for another language comes through.
+    const short = pcm.length < SAMPLE_RATE * 2 * 2;
+    const result = await this.transcribe(pcm, signal, short ? this.language : undefined).catch((error) => {
       if (!signal.aborted) this.log(`speech to text failed: ${error.message}`);
       return "";
     });
+    const text = typeof result === "string" ? result : result.text;
     if (signal.aborted || !text) return;
+    // One language for the whole call: the caller's first full sentence sets it.
+    if (!this.language && result.language && text.split(/\s+/).length >= 3) {
+      this.language = result.language;
+      this.log(`the call's language: ${this.language}`);
+    }
     this.transcript.push({ who: "caller", text });
     this.log(`caller (${Date.now() - heard} ms to text): ${text}`);
     const splitter = new SentenceSplitter();
@@ -184,7 +196,12 @@ export class PhoneCall {
     let firstAt = 0;
     let unspoken = false;
     const queue = (sentence) => {
-      const part = stripEnd(sentence);
+      const asked = takeLanguage(sentence);
+      if (asked.language && asked.language !== this.language) {
+        this.language = asked.language;
+        this.log(`the caller asked for another language: ${this.language}`);
+      }
+      const part = stripEnd(asked.text);
       end ||= part.end;
       if (!part.text) return;
       // Never rejects: a turn cut short by the caller is not awaited.

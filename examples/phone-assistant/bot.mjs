@@ -45,6 +45,14 @@ const settings = new SettingsStore({ dir: process.env.SETTINGS_DIR ?? "./data", 
 
 /** Spoken audio kept per owner, so repeated text needs no text-to-speech request. */
 const voices = new SpeechCache({ dir: process.env.SETTINGS_DIR ?? "./data" });
+// Phrases not played for 30 days are deleted: at start, then once a day.
+const sweepVoices = () =>
+  voices.sweep().then(
+    (gone) => gone && log(`speech cache: deleted ${gone} phrases not played for 30 days`),
+    (error) => log(`speech cache: ${error.message}`),
+  );
+sweepVoices();
+setInterval(sweepVoices, 86_400_000).unref();
 
 async function ownSettings(installation) {
   try {

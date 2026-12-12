@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { mkdtemp, readdir } from "node:fs/promises";
+import { mkdtemp, readdir, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -109,4 +109,24 @@ test("phrases are kept too: punctuation, case and spacing don't matter", async (
   // Nothing but punctuation is spoken as is, never kept.
   await play("…");
   assert.equal(made.at(-1), "…");
+});
+
+test("phrases not played for 30 days are deleted; recent ones and the greeting stay", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "speech-cache-"));
+  const cache = new SpeechCache({
+    dir,
+    async *speak({ text }) {
+      yield Buffer.from(text);
+    },
+  });
+  for await (const _ of cache.speak({ installation: "i1", key: "k", voice: "", text: "Old phrase" }));
+  for await (const _ of cache.speak({ installation: "i1", key: "k", voice: "", text: "New phrase" }));
+  for await (const _ of cache.speak({ installation: "i1", key: "k", voice: "", text: "Hi", kind: "greeting" }));
+  const folder = join(dir, "phrases", "i1");
+  const old = join(folder, SpeechCache.name({ voice: "", text: "Old phrase" }));
+  const longAgo = new Date(Date.now() - 31 * 86_400_000);
+  await utimes(old, longAgo, longAgo);
+  assert.equal(await cache.sweep(), 1);
+  assert.deepEqual(await readdir(folder), [SpeechCache.name({ voice: "", text: "New phrase" })]);
+  assert.equal((await readdir(join(dir, "greetings", "i1"))).length, 1);
 });

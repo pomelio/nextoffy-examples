@@ -85,13 +85,32 @@ export function speechKey(text) {
 /**
  * Spoken audio kept on disk per installation, so text said before plays from
  * the file with no ElevenLabs request. Texts that differ only in punctuation,
- * case or spacing share one file. The greeting has a slot of its own (only the
- * latest is kept); other phrases are kept up to `limit`, least recently used
- * dropped first.
+ * case or spacing share one file. The files stay across restarts. The
+ * greeting has a slot of its own (only the latest is kept); other phrases are
+ * kept up to `limit`, least recently used dropped first, and a phrase not
+ * played for `maxAgeDays` is deleted by `sweep()`.
  */
 export class SpeechCache {
-  constructor({ dir, speak: say = speak, limit = 300 }) {
-    Object.assign(this, { dir, say, limit });
+  constructor({ dir, speak: say = speak, limit = 300, maxAgeDays = 30 }) {
+    Object.assign(this, { dir, say, limit, maxAgeDays });
+  }
+
+  /** Delete phrases not played for `maxAgeDays`; returns how many went. */
+  async sweep(now = Date.now()) {
+    const root = join(this.dir, "phrases");
+    let gone = 0;
+    for (const installation of await readdir(root).catch(() => [])) {
+      const folder = join(root, installation);
+      for (const name of await readdir(folder).catch(() => [])) {
+        const path = join(folder, name);
+        const used = (await stat(path).catch(() => null))?.mtimeMs;
+        if (used !== undefined && now - used > this.maxAgeDays * 86_400_000) {
+          await rm(path, { force: true });
+          gone += 1;
+        }
+      }
+    }
+    return gone;
   }
 
   folder(installation, kind) {

@@ -114,29 +114,11 @@ const TEXT = {
     expired: "This page was not opened from NextOffy, or it has expired. Open Provider settings from the bot in NextOffy again.",
     failed: "NextOffy did not confirm who opened this page (the link works once, for a minute). Open Provider settings from the bot in NextOffy again.",
   },
-  zh: {
-    title: "Haiku Assistant 设置",
-    intro: (name) => `已从 NextOffy 以 ${name} 的身份进入。这些设置由 Haiku Assistant 的服务商加密保存，只用于这个安装。NextOffy 看不到。`,
-    anthropic: "Anthropic API key",
-    anthropicHint: "你自己的 Claude key。不填就用服务商的 key。",
-    model: "模型",
-    stt: "语音转文字 key（ElevenLabs）",
-    sttHint: "让 bot 听懂你的语音提问。",
-    tts: "文字转语音 key（ElevenLabs）",
-    ttsHint: "在 bot 的卡片上附上回答的语音版（bot 不会在会议里说话）。",
-    voice: "声音 id（可选）",
-    keep: "留空就保留现在的 key",
-    none: "未设置",
-    save: "保存",
-    remove: "删除",
-    saved: "已保存。",
-    expired: "这个页面不是从 NextOffy 打开的，或已过期。请在 NextOffy 里重新打开 bot 的「服务商设置」。",
-    failed: "NextOffy 没有确认是谁打开了这个页面（链接只能用一次，一分钟内有效）。请在 NextOffy 里重新打开「服务商设置」。",
-  },
+
 };
 
 export function language(acceptLanguage) {
-  return /^\s*zh/i.test(String(acceptLanguage ?? "")) ? "zh" : "en";
+  return "en";
 }
 
 const escape = (value) =>

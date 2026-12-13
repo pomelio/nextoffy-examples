@@ -53,9 +53,18 @@ test("signed stage question uploads the same fresh screenshot shown to the model
     const body = JSON.parse(bytes);
     if (req.url === "/v1/messages") {
       modelRequests.push(body);
+      const last = body.messages.at(-1);
+      if (last.role === "user" && typeof last.content === "string") {
+        return json({
+          id: "msg_example", type: "message", role: "assistant", model: body.model,
+          content: [{ type: "tool_use", id: "tool_1", name: "view_stage", input: {} }],
+          stop_reason: "tool_use", usage: { input_tokens: 1, output_tokens: 1 },
+        });
+      }
+      const failed = last.content[0].is_error;
       return json({
         id: "msg_example", type: "message", role: "assistant", model: body.model,
-        content: [{ type: "text", text: "舞台识别结果\n这是测试画面中的建筑。" }],
+        content: [{ type: "text", text: failed ? "# No stage picture" : "# Opera house\nA landmark." }],
         stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 },
       });
     }
@@ -110,9 +119,8 @@ test("signed stage question uploads the same fresh screenshot shown to the model
     } });
     t.after(() => ws.terminate());
     await once(ws, "open");
-    const ready = once(ws, "message");
     ws.send(JSON.stringify({ type: "start", meeting, installation, video: { receive: true } }));
-    assert.equal(JSON.parse((await ready)[0]).type, "pictures");
+    await new Promise((resolve) => setTimeout(resolve, 100));
     return ws;
   }
   async function ask(installation, id, picture = true) {
@@ -148,6 +156,14 @@ test("signed stage question uploads the same fresh screenshot shown to the model
   assert.ok(expectedImage?.length);
   assert.notDeepEqual(await stageJpeg(old), expectedImage);
   first.send(frame(old, 0));
+  const notice = JSON.stringify({ type: "picture", seq: 1, source: "speaker" });
+  const jpeg = Buffer.alloc(16);
+  jpeg[0] = 1; jpeg[1] = 2; jpeg.writeUInt32BE(1, 2); jpeg[14] = 0xff; jpeg[15] = 0xd8;
+  first.send(notice);
+  first.send(jpeg);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal(modelRequests.length, 0, "Stage frames alone do not invoke the model");
+  assert.equal(commands.length, 0, "Stage frames alone do not create cards");
 
   const keyframe = once(first, "message");
   await ask("owner-a", "ask-with-image");
@@ -156,10 +172,11 @@ test("signed stage question uploads the same fresh screenshot shown to the model
   await t.waitFor(() => {
     assert.equal(commands.filter(({ command }) => command === "assist.card").length, 1);
   }, { timeout: 8000 });
-  assert.equal(modelRequests.length, 1);
-  const { content } = modelRequests[0].messages[0];
-  assert.deepEqual(Buffer.from(content[0].source.data, "base64"), expectedImage);
-  assert.match(content[1].text, /这是哪里/);
+  assert.equal(modelRequests.length, 2);
+  assert.match(modelRequests[0].messages[0].content, /这是哪里/);
+  assert.ok(modelRequests[0].tools.some((tool) => tool.name === "view_stage"));
+  const content = modelRequests[1].messages.at(-1).content[0].content;
+  assert.deepEqual(Buffer.from(content[1].source.data, "base64"), expectedImage);
   assert.deepEqual(uploads, [{ bytes: expectedImage, type: "image/jpeg" }]);
   assert.deepEqual(commands.map(({ command }) => command), ["files.upload", "files.complete", "assist.card"]);
   const [, completed, card] = commands;
@@ -167,7 +184,7 @@ test("signed stage question uploads the same fresh screenshot shown to the model
   assert.equal(card.installation, "owner-a");
   assert.equal(card.parameters.reply_to, "ask-with-image");
   assert.equal(card.parameters.meeting, meeting);
-  assert.match(card.parameters.markdown, /舞台识别结果[\s\S]+!\[会议舞台截图\]\(attachment:stage-file\)/);
+  assert.match(card.parameters.markdown, /Opera house[\s\S]+!\[Meeting stage\]\(attachment:stage-file\)/);
 
   const shutdown = once(second, "message");
   await ask("owner-b", "ask-on-stop");
@@ -176,8 +193,8 @@ test("signed stage question uploads the same fresh screenshot shown to the model
   await t.waitFor(() => {
     const stopped = commands.find(({ parameters }) => parameters.reply_to === "ask-on-stop");
     assert.equal(stopped?.installation, "owner-b");
-    assert.match(stopped.parameters.markdown, /暂时看不到舞台/);
+    assert.match(stopped.parameters.markdown, /No stage picture/);
   }, { timeout: 2000 });
-  assert.equal(modelRequests.length, 1);
+  assert.equal(modelRequests.length, 4);
   assert.equal(uploads.length, 1);
 });

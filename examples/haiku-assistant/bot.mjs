@@ -6,14 +6,6 @@
 // recent conversation, asks Claude Haiku for a reply, and sends it with
 // `suggestions.create`. NextOffy returns a draft for the owner to review.
 //
-// Meeting coach (feature "Coach me in meetings", scope `meetings.video`):
-// when its owner joins a meeting it joins beside them as a silent coach.
-// NextOffy's media node sends the live H.264 stage plus optional sampled JPEG
-// pictures over `nextoffy.media.1`. The bot shows Claude Haiku the JPEG; for
-// a shared screen, slide or document it gets a short note and shows it to its
-// owner only (`assist.card`). Plain camera views are skipped. The bot keeps
-// nothing.
-//
 // Copilot: when it is its owner's copilot, NextOffy brings it into the
 // meetings they join (with its audio channel on), and the owner asks it
 // questions from the bot ball (`copilot.asked`). In a meeting it asks its
@@ -24,16 +16,8 @@
 // uploads it to NextOffy (`files.upload`, a PUT to the presigned URL,
 // `files.complete`) so only the owner can open it.
 //
-// Photos and clips: "take a picture" / "拍一张照片" or "record a 3 second
-// video" / "请录制三秒视频" in a meeting. Awake beside its owner, the bot
-// already gets the stage's live H.264 and the room's sound on its media
-// channel, so it takes a photo from a fresh keyframe or records the clip itself
-// (clip.mjs: the stage's H.264 copied into an MP4 with the room's sound, by
-// ffmpeg), uploads it (`files.upload`) and answers with a card showing the
-// photo or playing the clip, described by Claude Haiku (a clip from one
-// frame). Without stage video it asks NextOffy instead (`owner.capture`):
-// the owner's app takes it and NextOffy sends `owner.captured` with the file.
-// The bot keeps nothing.
+// Claude chooses tools for current context, stage snapshots and clips, and
+// authorized NextOffy reads. Answers and attachments appear on private cards.
 //
 //   cp .env.example .env    # ANTHROPIC_API_KEY, BOT_SECRET
 //   npm install && npm start
@@ -49,21 +33,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { WebSocketServer } from "ws";
 
 import {
-  COACH_PROMPT,
-  COPILOT_PROMPT,
   MODEL,
-  asksAboutStage,
-  buildAskPrompt,
-  SYSTEM_PROMPT,
-  captureCard,
-  captureIntent,
-  captureProblem,
-  isChinese,
-  buildCoachPrompt,
-  buildPrompt,
-  cleanReply,
-  parseNote,
-  parsePicture,
   rateLimiter,
   verifySignature,
 } from "./lib.mjs";
@@ -72,7 +42,7 @@ import { settingsHandler } from "./settings.mjs";
 import { speak, spokenText, transcribe } from "./speech.mjs";
 import { SettingsStore, settingsKey } from "./settings-store.mjs";
 import { StageSnapshots } from "./stage.mjs";
-import { stillOf } from "./still.mjs";
+import { cardMarkdown, runAgent, runDraftAgent } from "./agent.mjs";
 import { parseVideoFrame } from "./video.mjs";
 
 const PORT = Number(process.env.BOT_PORT ?? 53710);
@@ -117,10 +87,6 @@ async function claudeFor(installation) {
   return { client, model: own.model || MODEL, own: Boolean(own.anthropic_key) };
 }
 const allowReply = rateLimiter(15_000);
-/** Seconds between stage pictures (NextOffy allows 0.2–10). */
-const PICTURE_INTERVAL_S = Math.min(10, Math.max(0.2, Number(process.env.PICTURE_INTERVAL_S ?? 10)));
-/** Look at a picture of the same speaker at most this often (a new speaker: at once). */
-const COACH_GAP_MS = Number(process.env.COACH_GAP_MS ?? 20_000);
 /** Media belongs to an installation, including when two owners share a room. */
 const rooms = new Map();
 const roomKey = (installation, meeting) => `${installation}:${meeting}`;
@@ -137,127 +103,14 @@ async function waitForStage(key) {
 // NextOffy takes PNG, JPEG, WebP or GIF icons (icon.svg is the source;
 // icon.png is it rendered at 256 × 256).
 const ICON = readFileSync(new URL("./icon.png", import.meta.url));
-/** How long the owner's app has to take a photo (a clip: plus its length and the upload). */
-const CAPTURE_WAIT_MS = 25_000;
-/** Photo and clip requests waiting for `owner.captured`, by request id. */
-const captures = new Map();
-
 const log = (...parts) => console.log(new Date().toISOString().slice(11, 19), ...parts);
 
-/** Ask Claude Haiku for a reply (`null`: no reply needed or not possible). */
-async function draftReply({ authorName, text, transcript, installation }) {
-  const { client, model } = await claudeFor(installation);
-  try {
-    const response = await client.messages.create({
-      model,
-      max_tokens: 2048,
-      // Chat replies need little thinking: low effort is fast and cheap.
-      output_config: { effort: "low" },
-      system: SYSTEM_PROMPT,
-      messages: [{ role: "user", content: buildPrompt({ authorName, text, transcript }) }],
-    });
-    if (response.stop_reason === "refusal") {
-      log("claude declined to reply", response.stop_details?.category ?? "");
-      return null;
-    }
-    const reply = response.content
-      .filter((block) => block.type === "text")
-      .map((block) => block.text)
-      .join("");
-    log(`claude: ${response.usage.input_tokens} in / ${response.usage.output_tokens} out tokens`);
-    return cleanReply(reply);
-  } catch (error) {
-    if (error instanceof Anthropic.AuthenticationError) {
-      log("claude: the API key was refused (check ANTHROPIC_API_KEY)");
-    } else if (error instanceof Anthropic.RateLimitError) {
-      log("claude: rate limited, skipping this message");
-    } else if (error instanceof Anthropic.APIError) {
-      log(`claude: API error ${error.status}: ${error.message}`);
-    } else if (error instanceof Anthropic.APIConnectionError) {
-      log("claude: cannot reach the API");
-    } else {
-      throw error;
-    }
-    return null;
-  }
-}
-
-/** Ask Claude Haiku about a stage picture: `{title, body}` for a note, or `null`. */
-async function noteFor(jpeg, context) {
-  const { client, model } = await claudeFor(context.installation);
-  try {
-    const response = await client.messages.create({
-      model,
-      max_tokens: 1024,
-      output_config: { effort: "low" },
-      system: COACH_PROMPT,
-      messages: [
-        {
-          role: "user",
-          content: [
-            { type: "image", source: { type: "base64", media_type: "image/jpeg", data: jpeg.toString("base64") } },
-            { type: "text", text: buildCoachPrompt(context) },
-          ],
-        },
-      ],
-    });
-    if (response.stop_reason === "refusal") return null;
-    const text = response.content
-      .filter((block) => block.type === "text")
-      .map((block) => block.text)
-      .join("");
-    log(`claude (picture): ${response.usage.input_tokens} in / ${response.usage.output_tokens} out tokens`);
-    return parseNote(text);
-  } catch (error) {
-    if (error instanceof Anthropic.APIError || error instanceof Anthropic.APIConnectionError) {
-      log(`claude (picture): ${error.message}`);
-      return null;
-    }
-    throw error;
-  }
-}
-
-/** Ask Claude Haiku the owner's question (with a picture, if any): `{title, body}` or `null`. */
-async function answerQuestion({ question, jpeg, context, transcript, ownerName, installation }) {
-  const { client, model } = await claudeFor(installation);
-  const content = [];
-  if (jpeg) content.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: jpeg.toString("base64") } });
-  content.push({ type: "text", text: buildAskPrompt({ ownerName, question, context, transcript, hasPicture: Boolean(jpeg) }) });
-  try {
-    const response = await client.messages.create({
-      model,
-      max_tokens: 1024,
-      output_config: { effort: "low" },
-      system: COPILOT_PROMPT,
-      messages: [{ role: "user", content }],
-    });
-    if (response.stop_reason === "refusal") return { title: "I can't help with that", body: "" };
-    const text = response.content
-      .filter((block) => block.type === "text")
-      .map((block) => block.text)
-      .join("");
-    log(`claude (question${jpeg ? " + picture" : ""}, ${model}): ${response.usage.input_tokens} in / ${response.usage.output_tokens} out tokens`);
-    return parseNote(text);
-  } catch (error) {
-    if (error instanceof Anthropic.APIError || error instanceof Anthropic.APIConnectionError) {
-      log(`claude (question): ${error.message}`);
-      return null;
-    }
-    throw error;
-  }
-}
-
-/** One media channel: a meeting the bot coaches in. */
-function coach(socket, signedInstallation) {
+/** One media channel for owner-requested stage captures. */
+function mediaSession(socket, signedInstallation) {
   let meeting = null;
   let installation = null;
   let ownerName = "you";
   let title = "";
-  let described = null;
-  let busy = false;
-  let lastSource = null;
-  let lastLook = 0;
-  let previousNote = null;
   let incomingVideoFrames = 0;
   let incomingVideoWindow = Date.now();
   let room = null;
@@ -271,30 +124,6 @@ function coach(socket, signedInstallation) {
     const key = roomKey(installation, meeting);
     if (room && rooms.get(key) === room) rooms.delete(key);
     room = null;
-  }
-
-  async function look(picture, info) {
-    const now = Date.now();
-    const newSpeaker = info.source !== lastSource;
-    if (busy || (!newSpeaker && now - lastLook < COACH_GAP_MS)) return;
-    busy = true;
-    lastSource = info.source;
-    lastLook = now;
-    try {
-      const note = await noteFor(picture.jpeg, { ownerName, title, sourceIsOwner: info.owner, previousNote, installation });
-      if (!note) {
-        log(`picture ${picture.width}×${picture.height} from ${info.source}: nothing to note`);
-        return;
-      }
-      if (!installation) return log("no installation: the note was not shown");
-      await call("assist.card", { installation, meeting, markdown: `# ${note.title}\n\n${note.body}` });
-      previousNote = `${note.title}\n${note.body}`;
-      log(`note for ${ownerName}: ${note.title}`);
-    } catch (error) {
-      log(`the note was not shown: ${error.message}`);
-    } finally {
-      busy = false;
-    }
   }
 
   socket.on("message", (data, isBinary) => {
@@ -318,8 +147,6 @@ function coach(socket, signedInstallation) {
         recorder.audio(sound);
         return;
       }
-      const picture = parsePicture(data);
-      if (room?.seesVideo && picture && described?.seq === picture.seq) void look(picture, described);
       return;
     }
     let message;
@@ -351,11 +178,6 @@ function coach(socket, signedInstallation) {
       };
       rooms.set(roomKey(installation, meeting), room);
       log(`beside ${ownerName} in "${title}"; stage video: ${message.video?.receive ? "yes" : "no"}`);
-      if (message.video?.receive) {
-        socket.send(JSON.stringify({ type: "pictures", fps: 1 / PICTURE_INTERVAL_S, max_width: 1280 }));
-      }
-    } else if (message.type === "picture") {
-      described = message;
     } else if (message.type === "stop") {
       stop();
       log(`left the meeting (${message.reason ?? ""})`);
@@ -369,35 +191,25 @@ function eventHandler(call) {
     const { conversation, message, author, text } = event.data;
     if (!text?.trim() || !allowReply(`${event.installation}:${conversation}`)) return;
     log("message.posted received", event.id);
-    let transcript = "";
     try {
-      const read = await call("conversations.read", {
-        installation: event.installation,
-        conversation,
-        limit: 15,
+      const { client, model } = await claudeFor(event.installation);
+      await runDraftAgent({
+        client, model, text, author: author.name,
+        read: () => call("conversations.read", {
+          installation: event.installation, conversation, limit: 15,
+        }),
+        draft: async (reply) => {
+          markDraftRequested();
+          const result = await call("suggestions.create", {
+            kind: "message", installation: event.installation,
+            conversation, reply_to: message, text: reply,
+          });
+          if (!result.suggestion?.id) throw new Error("Expected a draft");
+          log("GraphQL suggestion created", event.id);
+        },
       });
-      transcript = read.text ?? "";
     } catch (error) {
-      log(`reading the conversation failed: ${error.message}`);
-    }
-    const reply = await draftReply({ authorName: author.name, text, transcript, installation: event.installation });
-    if (!reply) {
-      log("no reply");
-      return;
-    }
-    try {
-      markDraftRequested();
-      const result = await call("suggestions.create", {
-        kind: "message",
-        installation: event.installation,
-        conversation,
-        reply_to: message,
-        text: reply,
-      });
-      if (!result.suggestion?.id) throw new Error("expected a draft");
-      log("GraphQL suggestion created", event.id);
-    } catch (error) {
-      log(`sending was refused: ${error.message}`);
+      log(`draft preparation failed: ${error.message}`);
     }
   }
 
@@ -415,98 +227,6 @@ function eventHandler(call) {
     }
   }
 
-  /** A file of the owner's history with the bot (a photo or clip it asked for). */
-  async function download(installation, file) {
-    const { url } = await call("files.download", { installation, file });
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`download answered ${response.status}`);
-    return Buffer.from(await response.arrayBuffer());
-  }
-
-  /** Ask NextOffy for a photo or clip of the stage, then answer with it. */
-  async function captureAndAnswer(event, shot) {
-    const installation = event.installation;
-    const { ask, context, meeting, text } = event.data;
-    const chinese = isChinese(text);
-    const where = { reply_to: ask, ...(meeting ? { meeting } : {}) };
-    const problem = (reason) =>
-      call("assist.card", { installation, markdown: captureProblem(reason, shot.kind, chinese), ...where }).catch((error) =>
-        log(`the card was not shown: ${error.message}`),
-      );
-    const video = shot.kind === "video";
-    const room = meeting ? rooms.get(roomKey(installation, meeting)) : null;
-    if (room?.seesVideo) {
-      // From the stage stream the bot already gets.
-      const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-      let media = null;
-      if (video) {
-        log(`recording ${shot.seconds} s of the stage`);
-        const clip = await room.recordClip(shot.seconds);
-        const mp4 = clip ? await clipToMp4(clip) : null;
-        if (mp4) media = { bytes: mp4, name: `clip-${stamp}.mp4`, type: "video/mp4", still: () => stillOf(mp4, Math.min(1, shot.seconds / 2)) };
-      } else {
-        const jpeg = await room.freshPicture();
-        if (jpeg) media = { bytes: jpeg, name: `photo-${stamp}.jpg`, type: "image/jpeg", still: async () => jpeg };
-      }
-      if (!media) {
-        log(`no ${shot.kind} from the stage stream`);
-        return problem("no_picture");
-      }
-      const file = await uploadFile(installation, media.bytes, media.name, media.type);
-      if (!file) return problem("no_picture");
-      return showCapture({ installation, where, context, meeting, text, chinese, kind: shot.kind, file, seconds: shot.seconds, still: media.still });
-    }
-    let request;
-    try {
-      ({ request } = await call("owner.capture", { installation, ...shot }));
-    } catch (error) {
-      log(`${shot.kind} refused: ${error.message}`);
-      return problem(error.message);
-    }
-    const captured = await new Promise((resolve) => {
-      captures.set(request, resolve);
-      setTimeout(
-        () => {
-          if (captures.delete(request)) resolve({ error: "timeout" });
-        },
-        CAPTURE_WAIT_MS + (video ? shot.seconds * 1000 + 15_000 : 0),
-      );
-    });
-    if (!captured.file) {
-      log(`no ${shot.kind}: ${captured.error}`);
-      return problem(captured.error === "timeout" ? "timeout" : "no_picture");
-    }
-    const seconds = captured.seconds ?? shot.seconds;
-    const still = async () => {
-      const bytes = await download(installation, captured.file);
-      return video ? stillOf(bytes, Math.min(1, seconds / 2)) : bytes;
-    };
-    return showCapture({ installation, where, context, meeting, text, chinese, kind: shot.kind, file: captured.file, seconds, still });
-  }
-
-  /** Describe a photo or clip with Claude Haiku and show it on a card. */
-  async function showCapture({ installation, where, context, meeting, text, chinese, kind, file, seconds, still }) {
-    const video = kind === "video";
-    let answer = null;
-    try {
-      const jpeg = await still();
-      // Not the request itself ("take a picture"): the picture is taken.
-      const describe = chinese
-        ? `你已经按我的要求（「${text}」）${video ? "录好了一段会议视频，这是其中一帧" : "拍好了这张会议照片"}。用一句标题和一两句话说说画面里有什么。`
-        : `You already did what I asked ("${text}"): this is ${video ? "a frame of the clip of the meeting you just recorded" : "the photo of the meeting you just took"}. Give a short title and one or two sentences on what it shows.`;
-      if (jpeg) answer = await answerQuestion({ question: describe, jpeg, context, transcript: "", ownerName: rooms.get(roomKey(installation, meeting))?.ownerName ?? "you", installation });
-    } catch (error) {
-      log(`could not look at the ${kind}: ${error.message}`);
-    }
-    const markdown = captureCard({ kind, file, seconds, title: answer?.title, body: answer?.body, chinese });
-    try {
-      await call("assist.card", { installation, markdown, ...where });
-      log(`${kind} shown${video ? ` (${seconds} s)` : ""}`);
-    } catch (error) {
-      log(`the ${kind} card was not shown: ${error.message}`);
-    }
-  }
-
   /** The owner asked their copilot something from the bot ball. */
   async function onAsked(event) {
     const { ask, context, meeting, conversation, picture, audio } = event.data;
@@ -515,13 +235,10 @@ function eventHandler(call) {
     let text = String(event.data.text ?? "").trim();
     // A voice question: the owner's own speech-to-text key turns it into text.
     if (audio?.file) {
-      const chinese = isChinese(text) || /^zh/.test(String(event.data.locale ?? ""));
       if (!own.stt_key) {
         await call("assist.card", {
           installation: event.installation,
-          markdown: chinese
-            ? "# 需要语音转文字 key\n\n要听懂语音提问，请在 NextOffy 里打开这个 bot 的「服务商设置」，填入你的 ElevenLabs 语音转文字 key。也可以直接打字提问。"
-            : "# Voice questions need a key\n\nTo understand voice questions, open this bot's Provider settings in NextOffy and add your ElevenLabs speech-to-text key. You can also type your question.",
+          markdown: "# Voice questions need a key\n\nOpen Provider settings and add an ElevenLabs speech-to-text key, or type your question.",
           ...where,
         }).catch((error) => log(`the card was not shown: ${error.message}`));
         return;
@@ -541,56 +258,82 @@ function eventHandler(call) {
     }
     if (!text) return;
     log(`question (${context})`);
-    const stageQuestion = Boolean(meeting) && asksAboutStage(text);
-    const shot = stageQuestion ? null : captureIntent(text);
-    if (shot) return captureAndAnswer({ ...event, data: { ...event.data, text } }, shot);
-    const key = roomKey(event.installation, meeting);
-    let room = picture && meeting ? rooms.get(key) : null;
-    if (picture && stageQuestion && !room?.seesVideo) room = await waitForStage(key);
-    const jpeg = room?.seesVideo ? await room.freshPicture() : null;
-    if (stageQuestion && !jpeg) {
-      const markdown = isChinese(text)
-        ? "# 暂时看不到舞台\n\n请打开 Bot Ball 的 Audio 和 Video，把想识别的画面放到舞台上，然后再问我。"
-        : "# No stage picture\n\nTurn on Audio and Video in the Bot Ball, put what you want identified on the stage, and ask again.";
-      return call("assist.card", { installation: event.installation, markdown, ...where });
-    }
-    let transcript = "";
-    if (conversation) {
-      try {
-        transcript = (await call("conversations.read", { installation: event.installation, conversation, limit: 15 })).text ?? "";
-      } catch (error) {
-        log(`reading the conversation failed: ${error.message}`);
-      }
-    }
-    const answer = (await answerQuestion({ question: text, jpeg, context, transcript, ownerName: room?.ownerName ?? "you", installation: event.installation })) ?? {
-      title: "No answer right now",
-      body: "I could not answer that just now. Please ask again in a moment.",
+    const installation = event.installation;
+    const key = roomKey(installation, meeting);
+    const currentRoom = async () => {
+      if (!meeting || !picture) throw new Error("The meeting stage is unavailable. Turn on Audio and Video in the Bot Ball.");
+      const room = rooms.get(key) ?? await waitForStage(key);
+      if (!room?.seesVideo) throw new Error("The meeting stage is unavailable. Turn on Audio and Video in the Bot Ball.");
+      return room;
     };
-    const shown = jpeg ? await uploadFile(event.installation, jpeg, "meeting-stage.jpg") : null;
-    // The card is one Markdown document: the answer, then the picture.
-    const lines = [`# ${answer.title}`, "", answer.body];
-    if (shown) {
-      const caption = isChinese(text) ? "会议舞台截图" : "Meeting stage screenshot";
-      lines.push("", `![${caption}](attachment:${shown})`);
+    const read = (command, parameters = {}) => call(command, { ...parameters, installation });
+    let answer;
+    try {
+      const { client, model } = await claudeFor(installation);
+      answer = await runAgent({
+        client, model, question: text, context,
+        handlers: {
+          async view_stage() {
+            const room = await currentRoom();
+            const image = await room.freshPicture();
+            if (!image) throw new Error("No fresh stage image is available.");
+            const file = await uploadFile(installation, image, "meeting-stage.jpg");
+            if (!file) throw new Error("The screenshot could not be uploaded.");
+            return { image, attachment: `![Meeting stage](attachment:${file})` };
+          },
+          async record_stage({ seconds }) {
+            if (!Number.isInteger(seconds) || seconds < 1 || seconds > 30) throw new Error("The duration must be 1 to 30 seconds.");
+            const room = await currentRoom();
+            const clip = await room.recordClip(seconds);
+            const bytes = clip && await clipToMp4(clip);
+            if (!bytes) throw new Error("No stage video is available.");
+            const file = await uploadFile(installation, bytes, "meeting-clip.mp4", "video/mp4");
+            if (!file) throw new Error("The video could not be uploaded.");
+            return { data: { recorded: true, seconds }, attachment: `![Meeting clip](attachment:${file})` };
+          },
+          async read_current_conversation() {
+            if (!conversation) throw new Error("There is no current conversation.");
+            return { data: await read("conversations.read", { conversation, limit: 15 }) };
+          },
+          async list_calendar({ from, until, search }) {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(until)) {
+              throw new Error("Calendar dates must use YYYY-MM-DD.");
+            }
+            return { data: await read("calendar.list", { from, until, ...(typeof search === "string" ? { search } : {}) }) };
+          },
+          async list_tasks({ workspace }) {
+            if (typeof workspace !== "string" || !workspace) throw new Error("A workspace ID is required.");
+            return { data: await read("tasks.list", { workspace }) };
+          },
+          async list_workspaces() { return { data: await read("workspaces.list") }; },
+          async list_meetings({ workspace }) {
+            return { data: await read("meetings.list", typeof workspace === "string" ? { workspace } : {}) };
+          },
+        },
+      });
+    } catch (error) {
+      log(`question failed: ${error.message}`);
+      answer = { answer: "# Unable to answer\n\nPlease try again.", attachments: [] };
     }
+    const attachments = [...answer.attachments];
     // With the owner's own text-to-speech key: the answer, spoken, on the card.
     if (own.tts_key) {
       try {
-        const mp3 = await speak({ key: own.tts_key, voice: own.tts_voice, text: spokenText(`${answer.title}\n${answer.body}`) });
+        const mp3 = await speak({ key: own.tts_key, voice: own.tts_voice, text: spokenText(answer.answer) });
         const spoken = await uploadFile(event.installation, mp3, "answer.mp3", "audio/mpeg");
-        if (spoken) lines.push("", `![${isChinese(text) ? "语音回答" : "Spoken answer"}](attachment:${spoken})`);
+        if (spoken) attachments.push(`![Spoken answer](attachment:${spoken})`);
       } catch (error) {
         log(`text to speech failed: ${error.message}`);
       }
     }
-    const markdown = lines.join("\n");
+    const markdown = cardMarkdown(answer.answer, attachments);
     try {
       await call("assist.card", {
         installation: event.installation,
         markdown,
         ...where,
       });
-      log(jpeg ? "answered with a stage screenshot" : "answered a question");
+      log("answered a question");
     } catch (error) {
       log(`the answer was not shown: ${error.message}`);
     }
@@ -600,12 +343,6 @@ function eventHandler(call) {
     if (event.type === "message.posted") await onMessagePosted(event, markDraftRequested);
     else if (event.type === "copilot.asked") {
       await onAsked(event).catch((error) => log(`question failed: ${error.message}`));
-    } else if (event.type === "owner.captured") {
-      const resolve = captures.get(event.data.request);
-      if (resolve) {
-        captures.delete(event.data.request);
-        resolve(event.data);
-      }
     } else if (event.type === "copilot.seated" || event.type === "copilot.ended") {
       log(event.type === "copilot.seated" ? "now its owner's copilot" : "no longer the copilot: standing by");
     } else if (event.type === "meeting.owner_joined") {
@@ -676,7 +413,7 @@ server.on("upgrade", (request, socket, head) => {
       log("refused a media connection with a bad signature");
       return;
     }
-    mediaSockets.handleUpgrade(request, socket, head, (ws) => coach(ws, installation));
+    mediaSockets.handleUpgrade(request, socket, head, (ws) => mediaSession(ws, installation));
     return;
   }
   socket.end("HTTP/1.1 404 Not Found\r\n\r\n");

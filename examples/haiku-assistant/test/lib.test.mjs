@@ -4,11 +4,8 @@ import { test } from "node:test";
 
 import {
   MODEL,
-  buildCoachPrompt,
   buildPrompt,
   cleanReply,
-  parseNote,
-  parsePicture,
   rateLimiter,
   verifySignature,
 } from "../lib.mjs";
@@ -49,44 +46,6 @@ test("the model is the cheapest Haiku", () => {
   assert.equal(MODEL, "claude-haiku-5-5");
 });
 
-test("stage pictures parse; audio and junk do not", () => {
-  const jpeg = Buffer.from([0xff, 0xd8, 1, 2, 3, 0xff, 0xd9]);
-  const header = Buffer.alloc(14);
-  header[0] = 1;
-  header[1] = 2;
-  header.writeUInt32BE(7, 2);
-  header.writeUInt32BE(5000, 6);
-  header.writeUInt16BE(1280, 10);
-  header.writeUInt16BE(720, 12);
-  const picture = parsePicture(Buffer.concat([header, jpeg]));
-  assert.deepEqual(
-    { seq: picture.seq, ms: picture.ms, width: picture.width, height: picture.height },
-    { seq: 7, ms: 5000, width: 1280, height: 720 },
-  );
-  assert.deepEqual([...picture.jpeg], [...jpeg]);
-  const audio = Buffer.concat([Buffer.from([1, 0, 0, 0, 0, 1]), Buffer.alloc(960)]);
-  assert.equal(parsePicture(audio), null);
-  assert.equal(parsePicture(Buffer.concat([header, Buffer.from("not a jpeg")])), null);
-  assert.equal(parsePicture(Buffer.alloc(3)), null);
-});
-
-test("the coach prompt says whose picture it is and what was noted", () => {
-  const prompt = buildCoachPrompt({ ownerName: "Ava", title: 'Q4 "plan"', sourceIsOwner: false, previousNote: "Revenue\n- up 5%" });
-  assert.match(prompt, /the meeting "Q4  plan "/);
-  assert.match(prompt, /another participant/);
-  assert.match(prompt, /<previous_note>\nRevenue\n- up 5%\n<\/previous_note>/);
-  assert.match(buildCoachPrompt({ ownerName: "Ava", sourceIsOwner: true }), /Ava themselves/);
-});
-
-test("notes have a title and a body; SKIP shows nothing", () => {
-  assert.deepEqual(parseNote("**Q4 revenue**\n- Up 5%\n- Ask: why EMEA?"), { title: "Q4 revenue", body: "- Up 5%\n- Ask: why EMEA?" });
-  assert.deepEqual(parseNote("## Roadmap"), { title: "Roadmap", body: "" });
-  assert.equal(parseNote("SKIP"), null);
-  assert.equal(parseNote(" skip. "), null);
-  assert.equal(parseNote(""), null);
-  assert.equal(parseNote("x".repeat(300)).title.length, 80);
-});
-
 test("copilot questions say where the owner is and keep the question apart", async () => {
   const { buildAskPrompt } = await import("../lib.mjs");
   const camera = buildAskPrompt({ ownerName: "Jay", question: "What building is this?", context: "meeting.camera", hasPicture: true });
@@ -97,38 +56,4 @@ test("copilot questions say where the owner is and keep the question apart", asy
   const chat = buildAskPrompt({ ownerName: 'J"ay', question: "What now?", context: "chat", transcript: "Ava: hello" });
   assert.match(chat, /<conversation>\nAva: hello\n<\/conversation>/);
   assert.match(chat, /from="J ay"/);
-});
-
-test("photos and clips are told apart from questions", async () => {
-  const { asksAboutStage, captureIntent, clipSeconds } = await import("../lib.mjs");
-  assert.deepEqual(captureIntent("take a picture"), { kind: "photo" });
-  assert.deepEqual(captureIntent("Snap a photo of this slide"), { kind: "photo" });
-  assert.deepEqual(captureIntent("拍一张照片"), { kind: "photo" });
-  assert.deepEqual(captureIntent("record a 3 second video"), { kind: "video", seconds: 3 });
-  assert.deepEqual(captureIntent("record video"), { kind: "video", seconds: 5 });
-  assert.deepEqual(captureIntent("请录制三秒视频"), { kind: "video", seconds: 3 });
-  assert.deepEqual(captureIntent("录一段十五秒的视频"), { kind: "video", seconds: 15 });
-  assert.equal(captureIntent("What building is this?"), null);
-  assert.equal(captureIntent("What is in this picture?"), null);
-  assert.equal(captureIntent(""), null);
-  for (const question of ["这是哪里？", "台上的是什么？", "视频里是什么？", "Where is this?", "What building is this?"]) {
-    assert.equal(asksAboutStage(question), true, question);
-  }
-  assert.equal(asksAboutStage("请录制三秒视频"), false);
-  assert.equal(clipSeconds("record 90 seconds"), 30);
-  assert.equal(clipSeconds("二十秒"), 20);
-  assert.equal(clipSeconds("二十五秒"), 25);
-});
-
-test("capture cards show the media and say what went wrong", async () => {
-  const { captureCard, captureProblem, isChinese } = await import("../lib.mjs");
-  const card = captureCard({ kind: "video", file: "f1", seconds: 3, title: "", body: "", chinese: false });
-  assert.match(card, /^# Video\n/);
-  assert.match(card, /3-second clip/);
-  assert.match(card, /!\[Just recorded\]\(attachment:f1\)$/);
-  assert.match(captureCard({ kind: "photo", file: "f2", title: "A sofa", body: "A man on a red sofa.", chinese: false }), /^# A sofa\n\nA man on a red sofa\.\n\n!\[Just taken\]\(attachment:f2\)$/);
-  assert.match(captureProblem("not_in_meeting", "photo", true), /请先加入会议再让我拍照/);
-  assert.match(captureProblem("timeout", "video", false), /^# No video/);
-  assert.ok(isChinese("请录制三秒视频"));
-  assert.ok(!isChinese("take a picture"));
 });

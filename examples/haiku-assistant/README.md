@@ -1,25 +1,11 @@
 # Haiku Assistant: a NextOffy bot with Claude Haiku
 
-A small Node.js bot that drafts chat replies and coaches you in meetings with **Claude Haiku 5.5**
+A small Node.js bot that drafts chat replies and answers questions in meetings with **Claude Haiku 5.5**
 (`claude-haiku-5-5`).
 
 NextOffy delivers signed events to the bot's Webhook. The bot runs commands through GraphQL. For each
 message someone sends to the person who installed it, the bot reads the
-recent conversation (`conversations.read`), asks Claude for a short reply
-(`low` effort; `SKIP` when no reply is needed) and creates a draft with
-`suggestions.create` for the owner to send, edit or discard.
-
-**Coach me in meetings** (scope `meetings.video`): when its owner joins a
-meeting and shares its media, NextOffy opens the bot's media channel
-(`nextoffy.media.1`, `/media`) and sends it the live H.264 stage video plus
-optional sampled JPEG pictures. The bot asks for a JPEG every
-`PICTURE_INTERVAL_S` seconds (10), and NextOffy sends one at once when
-someone else is on stage. The bot shows Claude a new speaker's picture at
-once and the same speaker's again after `COACH_GAP_MS` (20 s); for a shared
-screen, slide or document Claude writes a short note (a title, the key
-figures, a question to ask) that the bot shows its owner only
-(`assist.card`); camera views are skipped (`SKIP`). One look costs about
-600 input and 120 output tokens.
+message to Claude, which can read the conversation and decide whether to create a reply draft. The owner can send, edit or discard the draft.
 
 **Bot in the Bot Ball** (scopes `meetings.join`, `meetings.listen`, `meetings.video`): Haiku listens beside its owner, hears the room's mix and receives the stage video. Its answer cards are private to the owner.
 
@@ -27,13 +13,14 @@ figures, a question to ask) that the bot shows its owner only
 
 1. Join a video meeting, even one with just you. Open the Bot Ball, select Haiku, and enable **Audio** and **Video**.
 2. To show your surroundings, use the iPhone's **Switch camera** button, then use **Show my camera** in the Bot Ball to put your video on stage. Haiku can also look at another participant or a shared screen already on stage.
-3. Ask **“Where is this?”**, **“What building is this?”**, or **“这是哪里？”** in the Bot Ball. Haiku requests a fresh H.264 keyframe from your installation's media connection, decodes it to JPEG with ffmpeg, and sends that image with your question to Claude. The reply card includes the same screenshot. If the stage has no fresh frame, Haiku asks you to make the stage visible and try again.
+3. Ask **“Where is this?”**, **“What building is this?”**, or **“这是哪里？”** in the Bot Ball. Claude chooses the stage tool, which requests a fresh H.264 keyframe from your installation's media connection and decodes it to JPEG with ffmpeg. Claude then answers using that image. The reply card includes the same screenshot. If the stage has no fresh frame, Haiku asks you to make the stage visible and try again.
 
-Explicit requests such as “Take a picture” or “Record a 3 second video” still take a photo or clip of the stage. Haiku can record the live H.264 and the room's sound with ffmpeg and upload the result. When stage video is unavailable, those capture requests can ask NextOffy through `owner.capture`.
+Explicit requests such as “Take a picture” or “Record a 3 second video” still take a photo or clip of the stage. Haiku can record the live H.264 and the room's sound with ffmpeg and upload the result. When stage video is unavailable, the bot reports that it could not capture the stage.
 
 | File | |
 |---|---|
 | `bot.mjs` | the Webhook, GraphQL and media connections, and the Claude calls (official `@anthropic-ai/sdk`, images as base64 JPEG) |
+| `agent.mjs` | the bounded model-driven tool loop for questions, including authorized NextOffy reads and meeting media |
 | `lib.mjs` | signature check, prompts, reply and note clean-up, picture frames, photo/clip requests and their cards |
 | `video.mjs` | parsing the live H.264 stage frames |
 | `stage.mjs` | decoding a fresh H.264 keyframe into the screenshot used for a question and its card |
@@ -45,6 +32,10 @@ Explicit requests such as “Take a picture” or “Record a 3 second video” 
 | `manifest.json` | the bot's manifest, with its bot ball entries (`copilot`) and icon |
 | `scripts/register-local.mjs` | local setup: create, approve and install the bot, write its secret |
 | `.env.example` | Configuration template. Copy it to the git-ignored `.env` |
+
+## Model-selected tools
+
+For Bot Ball questions, Claude can call tools to read the current conversation, find calendar entries, list workspaces, tasks and meetings, inspect the meeting stage, or record a short stage clip. The server checks the installation's scope and the owner's access on every NextOffy call. Calendar and task reads require the new `calendar.read` and `tasks.read` scopes in the manifest. Existing installations must grant those scopes before these tools work. The bot reports unavailable or refused tools to the model and returns a private card. Answers follow the language of the question.
 
 ## Provider settings
 

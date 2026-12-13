@@ -1,6 +1,6 @@
 {
   "name": "Haiku Assistant",
-  "description": "Your bot: drafts chat replies with Claude Haiku, answers what you ask about what your camera or the meeting shows, and turns shared screens into notes only you see. It listens beside you; it is never a participant.",
+  "description": "Your bot drafts chat replies and answers questions about the meeting stage and your work.",
   "abilities": [
     "llm"
   ],
@@ -10,7 +10,9 @@
     "meetings.read",
     "meetings.join",
     "meetings.listen",
-    "meetings.video"
+    "meetings.video",
+    "calendar.read",
+    "tasks.read"
   ],
   "settings_url": "http://127.0.0.1:53710/settings",
   "features": [
@@ -27,8 +29,8 @@
     },
     {
       "id": "meeting-coach",
-      "name": "Be my bot in meetings",
-      "description": "Joins beside you while it is your bot, answers your questions about what your camera or the meeting shows, and turns shared screens and slides into short notes only you see.",
+      "name": "Answer questions in meetings",
+      "description": "Answers your questions about the meeting stage and captures photos or clips when requested.",
       "events": [
         "meeting.owner_joined",
         "meeting.owner_left"
@@ -42,10 +44,23 @@
         "meetings.listen",
         "meetings.video"
       ]
+    },
+    {
+      "id": "account-queries",
+      "name": "Answer questions about your work",
+      "description": "Reads authorized calendar entries, tasks, workspaces and meetings to answer questions.",
+      "commands": [
+        "assist.card"
+      ],
+      "scopes": [
+        "calendar.read",
+        "tasks.read",
+        "meetings.read"
+      ]
     }
   ],
   "privacy_url": null,
-  "data_retention": "Each message, the recent conversation, and in meetings pictures and short clips of what the stage shows are sent to Anthropic's API (under your own key if you set one). Voice questions and spoken answers go to ElevenLabs only if you add your own ElevenLabs keys. Photos and clips you ask for go to your NextOffy bot history; pending Webhook events are encrypted until processed or expire after 30 minutes, then only delivery IDs remain for up to seven days; the bot keeps operational logs for up to 30 days, and, if you add them on its settings page, your own keys, model and voice, encrypted, until you remove them.",
+  "data_retention": "Each message, the recent conversation, and requested pictures of what the stage shows are sent to Anthropic's API (under your own key if you set one). Voice questions and spoken answers go to ElevenLabs only if you add your own ElevenLabs keys. Photos and clips you ask for go to your NextOffy bot history; pending Webhook events are encrypted until processed or expire after 30 minutes, then only delivery IDs remain for up to seven days; the bot keeps operational logs for up to 30 days, and, if you add them on its settings page, your own keys, model and voice, encrypted, until you remove them.",
   "media_url": "ws://127.0.0.1:53710/media",
   "icon_url": "https://haiku.nextoffy.com/icon.png",
   "copilot": [
@@ -60,7 +75,7 @@
     },
     {
       "context": "meeting",
-      "pitch": "Notes on shared screens; ask about what the meeting shows",
+      "pitch": "Ask about what the meeting shows",
       "examples": [
         "Summarise this slide"
       ]

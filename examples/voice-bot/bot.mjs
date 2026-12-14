@@ -1,22 +1,8 @@
 #!/usr/bin/env node
 // A NextOffy voice bot (docs/bot-platform.md, "Voice copilot").
 //
-// Its owner wakes it from the bot ball and talks to it: a voice recording
-// (or typed text) arrives as `copilot.asked`. The bot downloads the
-// recording (`files.download`), turns it into text with its own speech to
-// text (Whisper on this machine, or ElevenLabs; see stt.mjs), tells
-// NextOffy what it understood (`copilot.transcript`), and works out what
-// the owner wants with Claude Haiku (intent.mjs). "拍摄一张照片" / "take a
-// photo": it asks NextOffy for a photo of the meeting's stage the owner sees
-// (`owner.capture`), waits for `owner.captured`, describes the photo and
-// answers with a Markdown card showing it, with "Take another" and "Done".
-// "请录制三秒视频" / "record a 3 second video": the same with a clip
-// (`owner.capture {kind: "video", seconds}`), described from one frame.
-// Anything else: a Markdown card with the answer. Everything is in the
-// owner's history in NextOffy; the bot itself keeps nothing.
-//
-//   cp .env.example .env    # BOT_SECRET, ANTHROPIC_API_KEY, STT_PROVIDER
-//   npm install && npm start
+// Explicit owner questions are handled by the model using authorized tools.
+// Stage images are captured only when the owner asks for them.
 
 import { botClient } from "../bot-graphql/client.mjs";
 import { webhookHandler } from "../bot-graphql/webhook.mjs";
@@ -25,9 +11,9 @@ import { createServer } from "node:http";
 
 import { WebSocketServer } from "ws";
 
-import { languageOf, photoCard, problemCard, refusalText, verifySignature, videoCard } from "./lib.mjs";
+import { photoCard, problemCard, refusalText, verifySignature, videoCard } from "./lib.mjs";
 import { stillOf } from "./still.mjs";
-import { describePhoto, understand } from "./intent.mjs";
+import { describePhoto, runVoiceAgent } from "./intent.mjs";
 import { transcribe } from "./stt.mjs";
 
 const PORT = Number(process.env.BOT_PORT ?? 53720);
@@ -43,8 +29,6 @@ const log = (...parts) => console.log(new Date().toISOString().slice(11, 19), ..
 
 /** Photo and clip requests waiting for `owner.captured`, by request id. */
 const captures = new Map();
-/** Cards with "Take another" / "Record another", by card id: what to do again. */
-const captureCards = new Map();
 
 function eventHandler(call) {
   /** A file the owner shared with the bot (its recording, a photo). */
@@ -61,8 +45,7 @@ function eventHandler(call) {
 
   /** Ask for a photo or a clip (`seconds`) through the owner's camera, then
    * show it on a card. */
-  async function capture(installation, where, language, shot) {
-    const zh = language === "zh";
+  async function capture(installation, where, question, shot) {
     const video = shot.kind === "video";
     let request;
     try {
@@ -71,7 +54,7 @@ function eventHandler(call) {
       log(`${shot.kind} refused: ${error.message}`);
       await card(
         installation,
-        problemCard(zh ? (video ? "录不了视频" : "拍不了照片") : video ? "No video" : "No photo", refusalText(error.message, zh, video)),
+        problemCard(video ? "No video" : "No photo", refusalText(error.message, false, video)),
         where,
       ).catch(() => undefined);
       return;
@@ -89,10 +72,8 @@ function eventHandler(call) {
       await card(
         installation,
         problemCard(
-          zh ? (video ? "没有录到" : "没有拍到") : video ? "No video" : "No photo",
-          zh
-            ? `没有${video ? "录到视频" : "拍到照片"}：舞台上可能还没有画面。请在会议里再试一次。`
-            : `Nothing was ${video ? "recorded" : "taken"}: the stage may have no picture yet. Try again in the meeting.`,
+          video ? "No video" : "No photo",
+          `Nothing was ${video ? "recorded" : "taken"}: the stage may have no picture yet. Try again in the meeting.`,
         ),
         where,
       ).catch(() => undefined);
@@ -102,15 +83,14 @@ function eventHandler(call) {
     try {
       const bytes = await download(installation, captured.file);
       const picture = video ? await stillOf(bytes, Math.min(1, (captured.seconds ?? shot.seconds) / 2)) : bytes;
-      if (picture) description = await describePhoto(picture, language, log, shot.kind);
+      if (picture) description = await describePhoto(picture, question, log, shot.kind);
     } catch (error) {
       log(`could not look at the ${shot.kind}: ${error.message}`);
     }
     const markdown = video
-      ? videoCard({ file: captured.file, seconds: shot.seconds, description, language })
-      : photoCard({ file: captured.file, description, language });
+      ? videoCard({ file: captured.file, seconds: shot.seconds, description })
+      : photoCard({ file: captured.file, description });
     const shown = await card(installation, markdown, where);
-    captureCards.set(shown.card, { installation, where, language, shot });
     log(`${shot.kind} card ${shown.card}`);
   }
 
@@ -136,11 +116,13 @@ function eventHandler(call) {
       await card(installation, problemCard("Sorry", "I heard nothing. Please try again."), where).catch(() => undefined);
       return;
     }
-    const language = languageOf(text);
-    const intent = await understand(text, log);
-    if (intent.action === "take_photo") return capture(installation, where, language, { kind: "photo" });
-    if (intent.action === "record_video") return capture(installation, where, language, { kind: "video", seconds: intent.seconds });
-    await card(installation, intent.markdown, where).catch((error) => log(`the answer was not shown: ${error.message}`));
+    try {
+      const result = await runVoiceAgent({ text, capture: (shot) => capture(installation, where, text, shot) });
+      if (!result.captured) await card(installation, /^#\s/.test(result.answer) ? result.answer : `# Answer\n\n${result.answer}`, where);
+    } catch (error) {
+      log(`model failed: ${error.message}`);
+      await card(installation, problemCard("Unable to answer", "The assistant could not complete this request. Please try again."), where).catch(() => undefined);
+    }
   }
 
   return (event) => {
@@ -151,9 +133,6 @@ function eventHandler(call) {
         captures.delete(event.data.request);
         resolve(event.data);
       }
-    } else if (event.type === "card.submitted") {
-      const again = captureCards.get(event.data.card);
-      if (again && event.data.action === "again") void capture(again.installation, again.where, again.language, again.shot);
     } else log(`event ${event.type}`);
   };
 }

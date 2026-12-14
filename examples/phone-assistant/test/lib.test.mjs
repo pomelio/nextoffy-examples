@@ -124,7 +124,7 @@ test("the greeting and prompts carry the owner, caller and instructions", () => 
   assert.match(prompt, /talking with Ann/);
   assert.match(prompt, /Back on Monday\./);
   assert.match(prompt, /already said: "Hi!"/);
-  assert.match(prompt, /\[\[END\]\]/);
+  assert.match(prompt, /end_call tool/);
   assert.match(prompt, /Never repeat yourself/);
   assert.match(prompt, /under 25 words/);
   // The agenda: why they call, the kinds of call, steering back, no promises.

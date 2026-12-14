@@ -22,13 +22,17 @@ test("signed Webhooks invoke GraphQL and the WebSocket carries meeting media", {
   let receivedCommand;
   const command = new Promise((resolve) => { receivedCommand = resolve; });
   const graph = createServer(async (request, response) => {
+    if (request.url === "/v1/messages") {
+      response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ id: "msg_test", type: "message", role: "assistant", model: "test", stop_reason: "tool_use", usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: "tool_use", id: "tool_test", name: "prepare_reply", input: { text: "Friday works." } }] }));
+      return;
+    }
     const chunks = [];
     for await (const part of request) chunks.push(part);
     const input = JSON.parse(Buffer.concat(chunks));
     calls.push({ path: request.url, authorization: request.headers.authorization, input });
     const data = calls.length === 1
       ? { exchangeBotToken: { accessToken: "test-token", expiresAt: new Date(Date.now() + 60_000).toISOString() } }
-      : { botCommand: { suggestion: { status: "pending" } } };
+      : { botCommand: { suggestion: { id: "draft", status: "pending" } } };
     response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ data }));
     if (calls.length === 2) receivedCommand();
   });
@@ -37,7 +41,7 @@ test("signed Webhooks invoke GraphQL and the WebSocket carries meeting media", {
   await once(graph, "listening");
   const child = spawn(process.execPath, ["bot.mjs"], {
     cwd: new URL(".", import.meta.url),
-    env: { ...process.env, BOT_APP_ID: app, BOT_SECRET: secret, BOT_PORT: "0", NEXTOFFY_URL: `http://127.0.0.1:${graph.address().port}` },
+    env: { ...process.env, ANTHROPIC_API_KEY: "test", ANTHROPIC_BASE_URL: `http://127.0.0.1:${graph.address().port}`, BOT_APP_ID: app, BOT_SECRET: secret, BOT_PORT: "0", NEXTOFFY_URL: `http://127.0.0.1:${graph.address().port}` },
     stdio: ["ignore", "pipe", "inherit"],
   });
   t.after(() => child.kill());
@@ -60,7 +64,7 @@ test("signed Webhooks invoke GraphQL and the WebSocket carries meeting media", {
   assert.ok(calls.every(({ path }) => path === "/graphql"));
   assert.equal(calls[0].input.variables.installation, installation);
   assert.equal(calls[1].authorization, "Bearer test-token");
-  assert.equal(calls[1].input.variables.command, "messages.send");
+  assert.equal(calls[1].input.variables.command, "suggestions.create");
 
   const ws = `ws://127.0.0.1:${port}`;
   const legacy = new WebSocket(`${ws}/nextoffy`);

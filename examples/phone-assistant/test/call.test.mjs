@@ -97,6 +97,18 @@ test("a call: greet, listen, answer, hang up and tell the owner", async () => {
   assert.equal(call.transcript[2].text, "Sure, I'll tell him. Goodbye!");
 });
 
+test("a personal call talks to its owner and closes without delegated actions", async () => {
+  const { ws, call, commands, prompts } = phone();
+  call.personal = true;
+  await call.begin();
+  callerSays(ws);
+  await wait(400);
+  await call.done;
+  assert.match(prompts[0].system, /speaking directly with your owner/);
+  assert.deepEqual(commands, []);
+  assert.equal(ws.readyState, 3);
+});
+
 test("without a summary the note passes on what the caller said", async () => {
   const { ws, call, commands } = phone();
   call.write = async () => "";

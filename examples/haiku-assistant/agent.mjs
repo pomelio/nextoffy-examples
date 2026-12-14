@@ -67,7 +67,7 @@ export async function runAgent({ client, model, question, context, handlers }) {
   for (let round = 0; round < 8; round++) {
     const response = await client.messages.create({
       model, max_tokens: 1200, output_config: { effort: "low" },
-      system: prompt, tools, messages,
+      system: prompt, tools: tools.filter((tool) => typeof handlers[tool.name] === "function"), messages,
     });
     const blocks = response.content ?? [];
     const uses = blocks.filter((block) => block.type === "tool_use");

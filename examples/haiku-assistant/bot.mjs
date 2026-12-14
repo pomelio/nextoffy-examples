@@ -44,6 +44,8 @@ import { SettingsStore, settingsKey } from "./settings-store.mjs";
 import { StageSnapshots } from "./stage.mjs";
 import { cardMarkdown, runAgent, runDraftAgent } from "./agent.mjs";
 import { parseVideoFrame } from "./video.mjs";
+import { PhoneCall } from "../phone-assistant/call.mjs";
+import { speak as streamSpeech, transcribe as transcribePcm } from "../phone-assistant/speech.mjs";
 
 const PORT = Number(process.env.BOT_PORT ?? 53710);
 const SECRET = process.env.BOT_SECRET;
@@ -369,6 +371,66 @@ const privateKey = privateKeyPath ? readFileSync(privateKeyPath) : undefined;
 const { command: call } = botClient({
   appId, secret: SECRET, privateKey, origin: process.env.NEXTOFFY_URL ?? "http://localhost:53173",
 });
+
+/** An explicit owner-initiated call: process pictures only on a tool request. */
+async function personalMediaSession(socket, signedInstallation) {
+  const start = await new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), 10_000);
+    socket.once("message", (data, binary) => {
+      clearTimeout(timer);
+      try { resolve(binary ? null : JSON.parse(String(data))); } catch { resolve(null); }
+    });
+    socket.once("close", () => { clearTimeout(timer); resolve(null); });
+  });
+  if (start?.type !== "start" || !start.personal_call || start.installation !== signedInstallation || !start.meeting) {
+    socket.close(1008); return;
+  }
+  const own = await settingsOf(start.installation);
+  if (!own.stt_key || !own.tts_key) {
+    await call("assist.card", { installation: start.installation, meeting: start.meeting,
+      markdown: "# Voice keys needed\n\nAdd speech-to-text and text-to-speech keys in provider settings to use personal calls." }).catch(() => {});
+    socket.close(1000); return;
+  }
+  const snapshots = new StageSnapshots(() => socket.send(JSON.stringify({ type: "keyframe" })));
+  socket.on("message", (data, binary) => {
+    if (!binary) return;
+    const video = parseVideoFrame(data);
+    if (video && start.video?.receive) snapshots.offer(video.accessUnit);
+  });
+  socket.on("close", () => snapshots.close());
+  const { client, model } = await claudeFor(start.installation);
+  const read = (name, params = {}) => call(name, { installation: start.installation, ...params });
+  const phone = new PhoneCall({
+    ws: socket, start, own: {}, log,
+    command: read,
+    transcribe: (pcm, signal, language) => transcribePcm({ key: own.stt_key, pcm, language, signal }),
+    speak: (text, signal) => streamSpeech({ key: own.tts_key, voice: own.tts_voice, text, signal }),
+    async *think({ messages }, signal) {
+      const question = messages.at(-1)?.content ?? "";
+      const result = await runAgent({ client, model, question, context: "a private call with the owner", handlers: {
+        async view_stage() {
+          if (!start.video?.receive) throw new Error("Video is not shared in this call.");
+          const image = await snapshots.capture();
+          if (!image || signal.aborted) throw new Error("No fresh stage image is available.");
+          const ticket = await read("files.upload", { name: "meeting-stage.jpg", content_type: "image/jpeg", size: image.length });
+          const put = await fetch(ticket.upload_url, { method: "PUT", body: image, headers: { "content-type": "image/jpeg" }, signal });
+          if (!put.ok) throw new Error(`Upload answered ${put.status}`);
+          await read("files.complete", { file: ticket.file, sha256: createHash("sha256").update(image).digest("hex") });
+          return { image, attachment: `![Meeting stage](attachment:${ticket.file})` };
+        },
+        async list_calendar({ from, until, search }) { return { data: await read("calendar.list", { from, until, ...(search ? { search } : {}) }) }; },
+        async list_tasks({ workspace }) { return { data: await read("tasks.list", { workspace }) }; },
+        async list_workspaces() { return { data: await read("workspaces.list") }; },
+        async list_meetings({ workspace }) { return { data: await read("meetings.list", workspace ? { workspace } : {}) }; },
+      } });
+      if (signal.aborted) return;
+      await read("assist.card", { meeting: start.meeting, markdown: cardMarkdown(result.answer, result.attachments) });
+      yield spokenText(result.answer);
+    },
+    write: async () => "",
+  });
+  await phone.begin();
+}
 const handleEvent = eventHandler(call);
 const inbox = process.env.BOT_WEBHOOK_DB
   ? (await import("./webhook-inbox.mjs")).webhookInbox({ file: process.env.BOT_WEBHOOK_DB, secret: SECRET, handleEvent,
@@ -398,7 +460,7 @@ const server = createServer(async (request, response) => {
 });
 const mediaSockets = new WebSocketServer({
   noServer: true,
-  handleProtocols: (protocols) => (protocols.has("nextoffy.media.1") ? "nextoffy.media.1" : false),
+  handleProtocols: (protocols) => protocols.has("nextoffy.media.2") ? "nextoffy.media.2" : protocols.has("nextoffy.media.1") ? "nextoffy.media.1" : false,
 });
 
 server.on("upgrade", (request, socket, head) => {
@@ -406,14 +468,18 @@ server.on("upgrade", (request, socket, head) => {
   if (request.url === "/media") {
     // The media signature also covers the session.
     const session = String(request.headers["x-nextoffy-session"] ?? "");
+    const protocols = request.headers["sec-websocket-protocol"]?.split(",").map((p) => p.trim()) ?? [];
     if (request.headers["x-nextoffy-app"] !== appId ||
-        !request.headers["sec-websocket-protocol"]?.split(",").some((p) => p.trim() === "nextoffy.media.1") ||
+        !protocols.some((p) => p === "nextoffy.media.1" || p === "nextoffy.media.2") ||
         !verifySignature(SECRET, request.headers["x-nextoffy-signature"], `${installation}.${session}`)) {
       socket.end("HTTP/1.1 401 Unauthorized\r\n\r\n");
       log("refused a media connection with a bad signature");
       return;
     }
-    mediaSockets.handleUpgrade(request, socket, head, (ws) => mediaSession(ws, installation));
+    mediaSockets.handleUpgrade(request, socket, head, (ws) => {
+      if (ws.protocol === "nextoffy.media.2") personalMediaSession(ws, installation).catch((error) => { log(`personal call failed: ${error.message}`); ws.close(1011); });
+      else mediaSession(ws, installation);
+    });
     return;
   }
   socket.end("HTTP/1.1 404 Not Found\r\n\r\n");

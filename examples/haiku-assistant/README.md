@@ -1,5 +1,7 @@
 # Haiku Assistant: a NextOffy bot with Claude Haiku
 
+The owner can also start a personal voice or video conversation from their NextOffy profile when that feature is available to their account. Save both speech-to-text and text-to-speech keys in provider settings. In a video call the bot takes a fresh stage image only when a question calls for it, and includes the image and answer in a private card. The call is separate from unattended delegation.
+
 A small Node.js bot that drafts chat replies and answers questions in meetings with **Claude Haiku 5.5**
 (`claude-haiku-5-5`).
 

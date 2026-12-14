@@ -17,7 +17,10 @@
       ],
       "commands": [
         "meetings.join",
-        "assist.card"
+        "assist.card",
+        "owner.capture",
+        "files.download",
+        "copilot.transcript"
       ],
       "scopes": [
         "meetings.listen",
@@ -31,8 +34,8 @@
       "context": "anywhere",
       "pitch": "Talk to me: I answer, and in meetings I take photos and clips of the stage",
       "examples": [
-        "拍摄一张照片",
-        "请录制三秒视频",
+        "Take a photo",
+        "Record a three second video",
         "What do you see?"
       ]
     },
@@ -40,7 +43,7 @@
       "context": "meeting.camera",
       "pitch": "Ask about what is on the meeting's stage",
       "examples": [
-        "拍摄一张照片",
+        "Take a photo",
         "What do you see?"
       ]
     }

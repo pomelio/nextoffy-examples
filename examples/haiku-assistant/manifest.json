@@ -2,8 +2,10 @@
   "name": "Haiku Assistant",
   "description": "Your bot drafts chat replies and answers questions about the meeting stage and your work.",
   "abilities": [
-    "llm"
+    "llm", "stt", "tts"
   ],
+  "personal_call_version": 1,
+  "personal_call_video": true,
   "scopes": [
     "chats.read",
     "chats.write",
@@ -28,7 +30,7 @@
       ]
     },
     {
-      "id": "meeting-coach",
+      "id": "meeting-questions",
       "name": "Answer questions in meetings",
       "description": "Answers your questions about the meeting stage and captures photos or clips when requested.",
       "events": [

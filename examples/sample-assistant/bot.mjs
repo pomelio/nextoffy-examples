@@ -1,5 +1,7 @@
 import { createServer } from "node:http";
 import { WebSocketServer } from "ws";
+import Anthropic from "@anthropic-ai/sdk";
+import { makeEventHandler } from "./agent.mjs";
 import { botClient } from "../bot-graphql/client.mjs";
 import { verifySignature, webhookHandler } from "../bot-graphql/webhook.mjs";
 
@@ -7,54 +9,9 @@ const { BOT_APP_ID: appId, BOT_SECRET: secret } = process.env;
 if (!appId || !secret) throw new Error("Set BOT_APP_ID and BOT_SECRET");
 const client = botClient({ appId, secret, origin: process.env.NEXTOFFY_URL ?? "http://localhost:53173" });
 
-async function onEvent({ type, installation, data }) {
-  const command = (name, parameters) => client.command(name, { installation, ...parameters });
-  switch (type) {
-    case "message.posted":
-      if (data.text?.trim()) {
-        await command("messages.send", {
-          conversation: data.conversation,
-          reply_to: data.message,
-          text: "Thanks for the message. I'll get back to you.",
-        });
-      }
-      break;
-    case "meeting.owner_joined":
-      await command("assist.card", {
-        meeting: data.meeting,
-        markdown: "# Sample Assistant\n\nI can receive meeting audio while Audio is on.",
-      });
-      break;
-    case "copilot.asked":
-      await command("assist.card", {
-        reply_to: data.ask,
-        ...(data.meeting ? { meeting: data.meeting } : {}),
-        ...(data.conversation ? { conversation: data.conversation } : {}),
-        markdown: [
-          "# Sample answer",
-          "",
-          `You asked: **“${String(data.text).slice(0, 200)}”**. This sample uses no AI.`,
-          "",
-          "```form",
-          JSON.stringify({
-            fields: [{ id: "note", kind: "text", label: "Anything to add?", placeholder: "Optional" }],
-            actions: [
-              { id: "thanks", label: "Thanks", style: "primary" },
-              { id: "later", label: "Not now", submit: false },
-            ],
-          }),
-          "```",
-        ].join("\n"),
-      });
-      break;
-    case "card.submitted":
-      await command("assist.card_update", {
-        card: data.card,
-        markdown: `# Thanks\n\nGot your answer (${data.action}).`,
-      });
-      break;
-  }
-}
+if (!process.env.ANTHROPIC_API_KEY) throw new Error("Set ANTHROPIC_API_KEY");
+const ai = new Anthropic();
+const onEvent = makeEventHandler({ client, ai, model: process.env.ANTHROPIC_MODEL ?? "claude-haiku-5-5" });
 
 const receive = webhookHandler({
   appId,

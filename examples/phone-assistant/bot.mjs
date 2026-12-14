@@ -15,7 +15,7 @@
 //   cp .env.example .env    # BOT_APP_ID, BOT_SECRET, SETTINGS_KEY, NEXTOFFY_URL
 //   npm install && npm start
 
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 
@@ -26,9 +26,13 @@ import { botClient } from "../bot-graphql/client.mjs";
 import { webhookHandler } from "../bot-graphql/webhook.mjs";
 import { PhoneCall } from "./call.mjs";
 import { MODEL, greeting, speechOptions, verifySignature } from "./lib.mjs";
+import { phoneTurn } from "./phone-agent.mjs";
 import { settingsHandler } from "./settings.mjs";
 import { SettingsStore, settingsKey } from "./settings-store.mjs";
 import { SpeechCache, transcribe } from "./speech.mjs";
+import { cardMarkdown, runAgent } from "../haiku-assistant/agent.mjs";
+import { StageSnapshots } from "../haiku-assistant/stage.mjs";
+import { parseVideoFrame } from "../haiku-assistant/video.mjs";
 
 const PORT = Number(process.env.BOT_PORT ?? 53730);
 const SECRET = process.env.BOT_SECRET;
@@ -134,7 +138,7 @@ async function onMedia(ws) {
   const own = await ownSettings(start.installation);
   if (!ready(own)) {
     log("media socket opened, but the keys are gone: hanging up");
-    await call("calls.leave", { installation: start.installation, call: start.meeting }).catch(() => {});
+    if (!start.personal_call) await call("calls.leave", { installation: start.installation, call: start.meeting }).catch(() => {});
     ws.close(1000);
     return;
   }
@@ -142,6 +146,14 @@ async function onMedia(ws) {
   answering.delete(start.meeting);
   const client = claude(own.anthropic_key);
   const model = own.model || MODEL;
+  const snapshots = start.personal_call ? new StageSnapshots(() => ws.send(JSON.stringify({ type: "keyframe" }))) : null;
+  if (snapshots) {
+    ws.on("message", (data, binary) => {
+      const video = binary && parseVideoFrame(data);
+      if (video && start.video?.receive) snapshots.offer(video.accessUnit);
+    });
+    ws.on("close", () => snapshots.close());
+  }
   const phone = new PhoneCall({
     ws,
     start,
@@ -153,17 +165,26 @@ async function onMedia(ws) {
     speak: (text, signal) => voices.speak({ installation: start.installation, key: own.elevenlabs_key, voice: own.voice, text, signal }),
     greet: (text, signal) => voices.speak({ installation: start.installation, key: own.elevenlabs_key, voice: own.voice, text, signal, kind: "greeting" }),
     async *think({ system, messages }, signal) {
-      const stream = client.messages.stream({ model, ...speechOptions(model), system, messages }, { signal });
-      let said = false;
-      let stop = "";
-      for await (const event of stream) {
-        if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
-          said ||= Boolean(event.delta.text.trim());
-          yield event.delta.text;
-        }
-        if (event.type === "message_delta") stop = event.delta.stop_reason ?? stop;
+      if (start.personal_call) {
+        const read = (name, params = {}) => call(name, { installation: start.installation, ...params });
+        const result = await runAgent({ client, model, question: messages.at(-1)?.content ?? "", context: "a private call with the owner", handlers: {
+          async view_stage() {
+            if (!start.video?.receive) throw new Error("Video is not shared in this call.");
+            const image = await snapshots.capture();
+            if (!image || signal.aborted) throw new Error("No fresh stage image is available.");
+            const ticket = await read("files.upload", { name: "meeting-stage.jpg", content_type: "image/jpeg", size: image.length });
+            const put = await fetch(ticket.upload_url, { method: "PUT", body: image, headers: { "content-type": "image/jpeg" }, signal });
+            if (!put.ok) throw new Error(`Upload answered ${put.status}`);
+            await read("files.complete", { file: ticket.file, sha256: createHash("sha256").update(image).digest("hex") });
+            return { image, attachment: `![Meeting stage](attachment:${ticket.file})` };
+          },
+        } });
+        if (signal.aborted) return;
+        await read("assist.card", { meeting: start.meeting, markdown: cardMarkdown(result.answer, result.attachments) });
+        yield result.answer.replace(/^#+\s*/gm, "");
+        return;
       }
-      if (!said) log(`[${start.meeting.slice(-6)}] the reply came back empty (stop_reason ${stop || "none"})`);
+      yield* phoneTurn({ client, model, options: speechOptions(model), system, messages, signal });
     },
     async write(prompt) {
       const reply = await client.messages.create({ model, max_tokens: 1024, messages: [{ role: "user", content: prompt }] });
@@ -241,5 +262,5 @@ server.on("upgrade", (request, socket, head) => {
 });
 
 server.listen(PORT, "127.0.0.1", () => {
-  log(`Phone Assistant on http://127.0.0.1:${PORT} (/events, /media, /settings)`);
+  log(`Phone Assistant on http://127.0.0.1:${server.address().port} (/events, /media, /settings)`);
 });

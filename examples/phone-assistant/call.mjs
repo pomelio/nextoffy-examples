@@ -113,6 +113,7 @@ export class PhoneCall {
     this.language = own.language || "";
     this.settled = false;
     this.installation = start.installation;
+    this.personal = start.personal_call === true;
     this.call = start.meeting;
     this.ownerName = start.owner?.name ?? "";
     this.callerName = callerName ?? "";
@@ -135,7 +136,7 @@ export class PhoneCall {
 
   /** Pick up: say hello. */
   async begin() {
-    const hello = greeting({ ownerName: this.ownerName, custom: this.own.greeting, language: this.own.language });
+    const hello = this.personal ? "Hello! How can I help you?" : greeting({ ownerName: this.ownerName, custom: this.own.greeting, language: this.own.language });
     this.greeted = hello;
     this.log(`answered a call from ${this.callerName || "someone"}`);
     this.transcript.push({ who: "assistant", text: hello });
@@ -257,7 +258,9 @@ export class PhoneCall {
 
   prompt() {
     return {
-      system: callPrompt({ ownerName: this.ownerName, callerName: this.callerName, instructions: this.own.instructions, greeted: this.greeted }),
+      system: this.personal
+        ? `You are a voice assistant speaking directly with your owner ${this.ownerName}. Respond naturally and concisely in their language. ${this.own.instructions || ""}`
+        : callPrompt({ ownerName: this.ownerName, callerName: this.callerName, instructions: this.own.instructions, greeted: this.greeted }),
       messages: messagesFrom(this.transcript),
     };
   }
@@ -274,6 +277,8 @@ export class PhoneCall {
 
   watch() {
     if (this.ended || this.leaving) return;
+    // The owner controls the duration of their own conversation.
+    if (this.personal) return;
     const now = Date.now();
     if (now - this.startedAt > MAX_CALL_MS) this.leave("too_long");
     else if (now - this.heardAt > SILENCE_MS && !this.player.busy) this.leave("silence");
@@ -285,7 +290,7 @@ export class PhoneCall {
     this.leaving = true;
     this.log(`hanging up (${why})`);
     try {
-      await this.command("calls.leave", { installation: this.installation, call: this.call });
+      if (!this.personal) await this.command("calls.leave", { installation: this.installation, call: this.call });
     } catch (error) {
       this.log(`calls.leave failed: ${error.message}`);
     }
@@ -302,7 +307,7 @@ export class PhoneCall {
     if (this.ws.readyState === 1) this.ws.close(1000);
     const seconds = (Date.now() - this.startedAt) / 1000;
     this.log(`call ended (${why}) after ${Math.round(seconds)} s`);
-    this.done = this.report(seconds).catch((error) => this.log(`note to the owner failed: ${error.message}`));
+    this.done = this.personal ? Promise.resolve() : this.report(seconds).catch((error) => this.log(`note to the owner failed: ${error.message}`));
   }
 
   async report(seconds) {

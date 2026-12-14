@@ -7,6 +7,7 @@ WORKDIR /bot
 COPY examples/haiku-assistant/package.json examples/haiku-assistant/package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 COPY examples/haiku-assistant/*.mjs examples/haiku-assistant/icon.png ./
+COPY examples/phone-assistant/call.mjs examples/phone-assistant/lib.mjs examples/phone-assistant/speech.mjs examples/phone-assistant/voices.mjs /phone-assistant/
 COPY examples/bot-graphql/client.mjs examples/bot-graphql/webhook.mjs /bot-graphql/
 USER node
 CMD ["node", "bot.mjs"]

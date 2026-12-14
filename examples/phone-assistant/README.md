@@ -1,5 +1,7 @@
 # Phone Assistant (NextOffy example bot, Node.js)
 
+When personal conversations are available, the owner can also call the assistant directly from their profile, without enabling unattended delegation. A personal video call can look at the shared stage when the owner asks and display the screenshot with its answer in a private card. Personal calls require the owner's configured Claude and ElevenLabs keys.
+
 A bot that **answers your calls while you are away**. It picks up, greets the caller, talks with them in their language, follows your instructions, and hangs up when they're done. Afterwards it sends you a short note in NextOffy: who called, what they wanted, and anything it promised.
 
 It shows how a bot holds a call for its owner with NextOffy's [delegation](https://developer.nextoffy.com/docs/delegation):

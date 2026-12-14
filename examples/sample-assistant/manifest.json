@@ -1,26 +1,53 @@
 {
   "name": "Sample Assistant",
-  "description": "Drafts chat replies, answers Bot Ball questions with a card, and counts meeting audio frames.",
+  "description": "Uses a language model and authorized tools to prepare reply drafts and answer Bot Ball questions.",
   "webhook_url": "http://127.0.0.1:53700/events",
   "media_url": "ws://127.0.0.1:53700/media",
-  "data_retention": "The bot keeps recent event IDs in memory and discards message content after processing. It counts meeting audio frames without recording them.",
+  "data_retention": "Event IDs are kept briefly in memory; message content and questions are sent to Anthropic to generate answers. Audio frames are counted without recording.",
   "features": [
     {
       "id": "draft-replies",
       "name": "Draft chat replies",
-      "events": ["message.posted"],
-      "commands": ["messages.send"]
+      "events": [
+        "message.posted"
+      ],
+      "commands": [
+        "conversations.read",
+        "suggestions.create"
+      ]
     },
     {
       "id": "meeting-audio",
       "name": "Receive meeting audio",
-      "scopes": ["meetings.read", "meetings.join", "meetings.listen"],
-      "events": ["meeting.owner_joined"],
-      "commands": ["meetings.join", "meetings.leave", "assist.card", "assist.card_update"]
+      "scopes": [
+        "meetings.read",
+        "meetings.join",
+        "meetings.listen"
+      ],
+      "events": [
+        "meeting.owner_joined"
+      ],
+      "commands": [
+        "meetings.join",
+        "meetings.leave",
+        "assist.card"
+      ]
     }
   ],
   "copilot": [
-    {"context": "meeting", "pitch": "Receives audio and answers with a card", "examples": ["Are you there?"]},
-    {"context": "chat", "pitch": "Drafts a short reply"}
+    {
+      "context": "meeting",
+      "pitch": "Receives audio and answers with a card",
+      "examples": [
+        "Are you there?"
+      ]
+    },
+    {
+      "context": "chat",
+      "pitch": "Drafts a short reply"
+    }
+  ],
+  "abilities": [
+    "llm"
   ]
 }

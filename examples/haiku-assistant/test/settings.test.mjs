@@ -99,14 +99,29 @@ test("the page shows masked keys and escapes what it prints", () => {
   assert.ok(!legacy.includes('name="tts_key"'));
 });
 
+test("provider settings use the profile language over the browser language", async () => {
+  const key = sessionKey("secret");
+  for (const [locale, heading] of [["zh-CN", "Haiku 助理设置"], ["zh-TW", "Haiku 助理設定"], ["ja", "Haiku アシスタントの設定"], ["es", "Configuración de Haiku Assistant"], ["en", "Haiku Assistant settings"]]) {
+    const cookie = signSession(key, { installation: INSTALLATION, user: "u1", name: "Jay", language: locale }, 1000);
+    const store = { get: async () => ({}), update: async (_, changes) => changes };
+    const handle = settingsHandler({ store, appId: APP, secret: "secret", nextoffyUrl: "https://n", now: () => 1000_000 });
+    const page = exchange("GET", "/settings", { headers: { cookie: `haiku_settings=${cookie}`, "accept-language": "en-US" } });
+    await handle(page.request, page.response);
+    assert.equal(page.response.status, 200);
+    assert.ok(page.response.body.includes(heading));
+  }
+});
+
 test("the code is redeemed with the app's id and secret", async () => {
   let seen;
   const fetch = async (url, init) => {
     seen = { url, init };
-    return new Response(JSON.stringify({ data: { redeemBotSettings: { installation: INSTALLATION, app: APP, userId: "u1", name: "Jay" } } }), { status: 200 });
+    return new Response(JSON.stringify({ data: { redeemBotSettings: { installation: INSTALLATION, app: APP, userId: "u1", name: "Jay", language: "zh-CN" } } }), { status: 200 });
   };
   const visitor = await redeemCode({ code: "nosc_x", nextoffyUrl: "https://nextoffy.com/", appId: APP, secret: "nobs_s", fetch });
   assert.equal(visitor.user.name, "Jay");
+  assert.equal(visitor.user.language, "zh-CN");
+  assert.match(JSON.parse(seen.init.body).query, /name language/);
   assert.equal(seen.url, "https://nextoffy.com/graphql");
   assert.equal(seen.init.headers.Authorization, `Basic ${Buffer.from(`${APP}:nobs_s`).toString("base64")}`);
   assert.deepEqual(JSON.parse(seen.init.body).variables, { code: "nosc_x" });

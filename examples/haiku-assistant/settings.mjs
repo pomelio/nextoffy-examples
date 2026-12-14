@@ -15,6 +15,7 @@
 
 import { appAuthorization, graphql } from "../bot-graphql/client.mjs";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 import { FIELDS, MODELS, mask } from "./settings-store.mjs";
 
@@ -46,8 +47,8 @@ function same(a, b) {
 }
 
 /** A session cookie value for who came (`exp` in seconds). */
-export function signSession(key, { installation, user, name }, nowSeconds) {
-  const body = Buffer.from(JSON.stringify({ i: installation, u: user, n: name, e: nowSeconds + SESSION_SECONDS })).toString("base64url");
+export function signSession(key, { installation, user, name, language }, nowSeconds) {
+  const body = Buffer.from(JSON.stringify({ i: installation, u: user, n: name, l: language, e: nowSeconds + SESSION_SECONDS })).toString("base64url");
   return `${body}.${sign(key, body)}`;
 }
 
@@ -58,7 +59,7 @@ export function readSession(key, value, nowSeconds) {
   try {
     const session = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
     if (typeof session.e !== "number" || session.e <= nowSeconds) return null;
-    return { installation: session.i, user: session.u, name: session.n, expires: session.e, value };
+    return { installation: session.i, user: session.u, name: session.n, language: session.l, expires: session.e, value };
   } catch {
     return null;
   }
@@ -84,14 +85,14 @@ export async function redeemCode({ code, nextoffyUrl, appId, secret, fetch = glo
     new URL("/graphql", nextoffyUrl).href,
     appAuthorization(appId, secret),
     `mutation RedeemBotSettings($code: String!) {
-      redeemBotSettings(code: $code) { installation app userId name }
+      redeemBotSettings(code: $code) { installation app userId name language }
     }`,
     { code },
     fetch,
   );
   const visitor = result?.redeemBotSettings;
   if (visitor?.app !== appId || !visitor.installation || !visitor.userId) throw new Error("unexpected answer");
-  return { installation: visitor.installation, app: visitor.app, user: { id: visitor.userId, name: visitor.name } };
+  return { installation: visitor.installation, app: visitor.app, user: { id: visitor.userId, name: visitor.name, language: visitor.language } };
 }
 
 const TEXT = {
@@ -112,11 +113,21 @@ const TEXT = {
     saved: "Saved.",
     expired: "This page was not opened from NextOffy, or it has expired. Open Provider settings from the bot in NextOffy again.",
     failed: "NextOffy did not confirm who opened this page (the link works once, for a minute). Open Provider settings from the bot in NextOffy again.",
+    methodNotAllowed: "Method not allowed.",
+    error: "Something went wrong. Please try again.",
   },
 
 };
+for (const [locale, messages] of Object.entries(JSON.parse(readFileSync(new URL("./settings-locales.json", import.meta.url), "utf8")))) {
+  TEXT[locale] = { ...messages, intro: (name) => messages.intro.replace("{name}", name) };
+}
 
 export function language(acceptLanguage) {
+  const requested = String(acceptLanguage ?? "").trim().toLowerCase();
+  if (/^zh-(tw|hk|mo|hant)/.test(requested)) return "zh-TW";
+  if (requested.startsWith("zh")) return "zh";
+  if (requested.startsWith("ja")) return "ja";
+  if (requested.startsWith("es")) return "es";
   return "en";
 }
 
@@ -185,7 +196,7 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
   return async (request, response) => {
     const url = new URL(request.url ?? "/", "http://bot.local");
     if (url.pathname !== PATH) return false;
-    const lang = language(request.headers["accept-language"]);
+    let lang = language(request.headers["accept-language"]);
     const send = (status, html, extra = {}) => {
       response.writeHead(status, { ...SECURITY_HEADERS, "content-type": "text/html; charset=utf-8", ...extra });
       response.end(html);
@@ -201,7 +212,7 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
           send(403, renderPage({ lang, message: TEXT[lang].failed }));
           return true;
         }
-        const cookie = signSession(key, { installation: visitor.installation, user: visitor.user.id, name: visitor.user.name }, nowSeconds);
+        const cookie = signSession(key, { installation: visitor.installation, user: visitor.user.id, name: visitor.user.name, language: visitor.user.language }, nowSeconds);
         log(`settings: ${visitor.user.name} opened installation ${visitor.installation}`);
         // On to the plain page: the code leaves the address bar and history.
         response.writeHead(303, {
@@ -217,6 +228,7 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
         send(401, renderPage({ lang, message: TEXT[lang].expired }));
         return true;
       }
+      if (session.language) lang = language(session.language);
       if (request.method === "POST") {
         const form = await readForm(request);
         if (!same(form.get("csrf") ?? "", csrfToken(key, session))) {
@@ -229,14 +241,14 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
         return true;
       }
       if (request.method !== "GET") {
-        send(405, renderPage({ lang, message: "Method not allowed" }), { allow: "GET, POST" });
+        send(405, renderPage({ lang, message: TEXT[lang].methodNotAllowed }), { allow: "GET, POST" });
         return true;
       }
       const values = await store.get(session.installation);
       send(200, renderPage({ lang, session, csrf: csrfToken(key, session), values }));
     } catch (error) {
       log(`settings: ${error.message}`);
-      send(500, renderPage({ lang, message: "Something went wrong. Please try again." }));
+      send(500, renderPage({ lang, message: TEXT[lang].error }));
     }
     return true;
   };

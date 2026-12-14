@@ -8,6 +8,7 @@
 // so the bot never hears itself. When the caller talks over the bot, the
 // bot stops speaking and listens (barge-in).
 
+import { readFileSync } from "node:fs";
 import {
   FRAME_MS,
   Framer,
@@ -26,6 +27,7 @@ import {
   takeLanguage,
   summaryPrompt,
 } from "./lib.mjs";
+const personalGreetings = JSON.parse(readFileSync(new URL("./call-locales.json", import.meta.url), "utf8"));
 
 /** Speech shorter than this is a cough or a click, not a turn. */
 const MIN_SPEECH_MS = 300;
@@ -111,7 +113,8 @@ export class PhoneCall {
     // The caller's audio arriving means their side of the call is connected.
     this.connected = new Promise((resolve) => (this.onConnected = resolve));
     // The greeting's language until the caller's first full sentence settles it.
-    this.language = own.language || "";
+    this.locale = String(start.owner?.language || own.language || "");
+    this.language = this.locale.split(/[-_]/)[0].toLowerCase();
     this.settled = false;
     this.installation = start.installation;
     this.personal = start.personal_call === true;
@@ -138,7 +141,10 @@ export class PhoneCall {
   /** Pick up: say hello. */
   async begin() {
     if (this.cardOnly) return;
-    const hello = this.personal ? "Hello! How can I help you?" : greeting({ ownerName: this.ownerName, custom: this.own.greeting, language: this.own.language });
+    const locale = /^zh[-_](tw|hk|mo|hant)/i.test(this.locale) ? "zh-TW" : this.language;
+    const hello = this.personal
+      ? (personalGreetings.personal[locale] ?? personalGreetings.personal.en)
+      : greeting({ ownerName: this.ownerName, custom: this.own.greeting, language: this.locale || this.language });
     this.greeted = hello;
     this.log(`answered a call from ${this.callerName || "someone"}`);
     this.transcript.push({ who: "assistant", text: hello });
@@ -334,4 +340,3 @@ export class PhoneCall {
     await this.command("owner.notify", { installation: this.installation, text: `${title}\n\n${note}` });
   }
 }
-

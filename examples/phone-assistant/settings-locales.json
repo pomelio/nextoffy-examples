@@ -1,0 +1,140 @@
+{
+  "zh-TW": {
+    "title": "電話助理設定",
+    "intro": "已從 NextOffy 以 {name} 的身分進入。設定由電話助理的服務商加密保存，僅用於目前的安裝。NextOffy 無法查看。",
+    "how": "儲存兩個金鑰並開啟通話代辦後，助理會代接電話；否則電話照常響鈴。",
+    "anthropic": "Anthropic API 金鑰",
+    "anthropicHint": "你的 Claude 金鑰，用來與來電者對話並產生通話紀錄。",
+    "model": "模型",
+    "elevenlabs": "ElevenLabs API 金鑰",
+    "elevenlabsHint": "用於語音辨識與語音合成。",
+    "voice": "聲音",
+    "voiceHint": "選擇 ElevenLabs 的預設聲音。",
+    "voiceDefault": "預設：Sarah（女聲、年輕、美式，成熟而令人安心）",
+    "voicePrevious": "先前選擇的聲音",
+    "voicesAbout": "聲音介紹（性別、年齡與口音）",
+    "genders": {
+      "female": "女聲",
+      "male": "男聲",
+      "neutral": "中性"
+    },
+    "ages": {
+      "young": "年輕",
+      "middle_aged": "中年",
+      "old": "年長"
+    },
+    "accents": {
+      "American": "美式",
+      "British": "英式",
+      "Australian": "澳式"
+    },
+    "greeting": "開場白（可選）",
+    "greetingHint": "接聽時說的話，可使用任何語言。",
+    "instructions": "指示（可選）",
+    "instructionsHint": "助理可以告訴來電者的資訊；你的指示優先。",
+    "template": "使用範本",
+    "templated": "範本已放入欄位，請填寫後儲存。",
+    "keep": "留空以保留現有金鑰",
+    "none": "未設定",
+    "save": "儲存",
+    "remove": "刪除",
+    "saved": "已儲存。",
+    "expired": "頁面已過期，請從 NextOffy 重新開啟服務商設定。",
+    "failed": "無法確認頁面訪客，請從 NextOffy 重新開啟服務商設定。",
+    "templateText": "關於我：……\n什麼算急事：……\n急事時告訴對方：……\n重要的人：……\n不要告訴來電者：……",
+    "methodNotAllowed": "不支援此操作。",
+    "error": "發生問題，請再試一次。"
+  },
+  "ja": {
+    "title": "電話アシスタントの設定",
+    "intro": "NextOffy から {name} としてログインしています。設定は提供者が暗号化し、このインストール専用に保存します。NextOffy には表示されません。",
+    "how": "両方のキーを保存し通話代行を有効にすると、アシスタントが電話に応答します。",
+    "anthropic": "Anthropic API キー",
+    "anthropicHint": "通話と通話メモに使用する Claude キー。",
+    "model": "モデル",
+    "elevenlabs": "ElevenLabs API キー",
+    "elevenlabsHint": "音声認識と音声合成に使用します。",
+    "voice": "声",
+    "voiceHint": "ElevenLabs の標準の声を選択します。",
+    "voiceDefault": "標準：Sarah（女性、若年、米国英語）",
+    "voicePrevious": "以前選択した声",
+    "voicesAbout": "声の説明（性別、年齢、アクセント）",
+    "genders": {
+      "female": "女性",
+      "male": "男性",
+      "neutral": "中性"
+    },
+    "ages": {
+      "young": "若年",
+      "middle_aged": "中年",
+      "old": "年配"
+    },
+    "accents": {
+      "American": "米国",
+      "British": "英国",
+      "Australian": "オーストラリア"
+    },
+    "greeting": "あいさつ（任意）",
+    "greetingHint": "応答時に話す内容。任意の言語を使用できます。",
+    "instructions": "指示（任意）",
+    "instructionsHint": "発信者に伝えてよい情報や対応方法。",
+    "template": "テンプレートを使う",
+    "templated": "テンプレートを入力しました。編集して保存してください。",
+    "keep": "空欄のまま現在のキーを保持",
+    "none": "未設定",
+    "save": "保存",
+    "remove": "削除",
+    "saved": "保存しました。",
+    "expired": "ページの有効期限が切れています。NextOffy から設定を開き直してください。",
+    "failed": "訪問者を確認できませんでした。NextOffy から設定を開き直してください。",
+    "templateText": "自分について：…\n緊急の条件：…\n緊急時に伝えること：…\n大切な人：…\n発信者に伝えないこと：…",
+    "methodNotAllowed": "この操作は許可されていません。",
+    "error": "問題が発生しました。もう一度お試しください。"
+  },
+  "es": {
+    "title": "Configuración del asistente telefónico",
+    "intro": "Has iniciado sesión desde NextOffy como {name}. El proveedor guarda esta configuración cifrada solo para esta instalación. NextOffy no puede verla.",
+    "how": "Tras guardar ambas claves y activar la delegación de llamadas, el asistente responderá por ti.",
+    "anthropic": "Clave API de Anthropic",
+    "anthropicHint": "Tu clave de Claude para conversar y preparar notas de llamada.",
+    "model": "Modelo",
+    "elevenlabs": "Clave API de ElevenLabs",
+    "elevenlabsHint": "Para reconocimiento y síntesis de voz.",
+    "voice": "Voz",
+    "voiceHint": "Elige una voz predeterminada de ElevenLabs.",
+    "voiceDefault": "Predeterminada: Sarah (femenina, joven, estadounidense)",
+    "voicePrevious": "Voz seleccionada anteriormente",
+    "voicesAbout": "Descripción de voces (género, edad y acento)",
+    "genders": {
+      "female": "Femenina",
+      "male": "Masculina",
+      "neutral": "Neutra"
+    },
+    "ages": {
+      "young": "joven",
+      "middle_aged": "edad media",
+      "old": "mayor"
+    },
+    "accents": {
+      "American": "estadounidense",
+      "British": "británico",
+      "Australian": "australiano"
+    },
+    "greeting": "Saludo (opcional)",
+    "greetingHint": "Qué dice al responder, en cualquier idioma.",
+    "instructions": "Instrucciones (opcional)",
+    "instructionsHint": "Información que puede compartir y cómo atender las llamadas.",
+    "template": "Usar plantilla",
+    "templated": "La plantilla está en los campos. Complétala y guarda.",
+    "keep": "Deja vacío para conservar la clave",
+    "none": "Sin configurar",
+    "save": "Guardar",
+    "remove": "Eliminar",
+    "saved": "Guardado.",
+    "expired": "La página ha caducado. Abre de nuevo la configuración desde NextOffy.",
+    "failed": "No se pudo confirmar quién abrió la página. Abre de nuevo la configuración desde NextOffy.",
+    "templateText": "Sobre mí: …\nQué es urgente: …\nEn caso urgente, decir: …\nPersonas importantes: …\nNo decir a quienes llamen: …",
+    "methodNotAllowed": "Operación no permitida.",
+    "error": "Ha ocurrido un problema. Inténtalo de nuevo."
+  }
+}

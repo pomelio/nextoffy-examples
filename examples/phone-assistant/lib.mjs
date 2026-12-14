@@ -2,7 +2,9 @@
 // media frames, a voice activity detector, WAV, sentence splitting and the
 // prompts.
 
+import { readFileSync } from "node:fs";
 export { verifySignature } from "../bot-graphql/webhook.mjs";
+const greetings = JSON.parse(readFileSync(new URL("./call-locales.json", import.meta.url), "utf8"));
 
 export const MODEL = "claude-haiku-5-5";
 
@@ -198,9 +200,12 @@ export function takeLanguage(text) {
 /** What the bot says first: who it is, and an open question, never "leave a message". */
 export function greeting({ ownerName, custom, language }) {
   if (custom?.trim()) return custom.trim();
-  if (language === "zh") return `你好，我是 ${ownerName || "TA"} 的助理。${ownerName || "TA"} 刚好走开了——请问有什么事？`;
-  const owner = ownerName || "the person you called";
-  return `Hi, this is ${owner}'s assistant. ${ownerName || "They"} has just stepped away — what's this about?`;
+  const input = String(language ?? "").toLowerCase();
+  const requested = /^zh[-_](tw|hk|mo|hant)/.test(input) ? "zh-TW" : input.split(/[-_]/)[0];
+  const locale = Object.hasOwn(greetings.delegated, requested) ? requested : "en";
+  const template = greetings.delegated[locale];
+  const fallback = locale === "zh" || locale === "zh-TW" ? "TA" : "the person you called";
+  return template.replace("{owner}", ownerName || fallback).replace("{subject}", ownerName || (locale === "en" ? "They" : fallback));
 }
 
 /** The system prompt for one call: how to talk, and the agenda by why they call. */

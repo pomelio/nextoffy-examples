@@ -46,15 +46,15 @@ function callerSays(ws, seq = { n: 0 }, speech = 20) {
   for (let i = 0; i < 40; i += 1) ws.emit("message", encodeAudio(seq.n++, frame(20), 1), true);
 }
 
-function phone({ reply = ["Sure, I'll tell him. ", "Goodbye! [[END]]"] } = {}) {
+function phone({ reply = ["Sure, I'll tell him. ", "Goodbye! [[END]]"], start = START, own = { instructions: "Back on Monday." } } = {}) {
   const ws = new FakeSocket();
   const commands = [];
   const prompts = [];
   const call = new PhoneCall({
     ws,
-    start: START,
+    start,
     callerName: "Ann",
-    own: { instructions: "Back on Monday." },
+    own,
     command: async (name, params) => commands.push({ name, params }),
     transcribe: async () => "Please tell Jay I'll be late. Bye!",
     // 100 ms of sound per sentence spoken.
@@ -107,6 +107,24 @@ test("a personal call talks to its owner and closes without delegated actions", 
   assert.match(prompts[0].system, /speaking directly with your owner/);
   assert.deepEqual(commands, []);
   assert.equal(ws.readyState, 3);
+});
+
+test("the account language controls a personal greeting and overrides old provider settings", async () => {
+  const { call } = phone({ start: { ...START, personal_call: true, owner: { ...START.owner, language: "zh-CN" } }, own: { language: "en" } });
+  await call.begin();
+  assert.equal(call.language, "zh");
+  assert.match(call.greeted, /^你好/);
+  await call.leave("test");
+  await call.done;
+});
+
+test("a delegated call preserves the owner's custom greeting", async () => {
+  const { call } = phone({ start: { ...START, owner: { ...START.owner, language: "zh-CN" } }, own: { language: "en", greeting: "Custom greeting" } });
+  await call.begin();
+  assert.equal(call.language, "zh");
+  assert.equal(call.greeted, "Custom greeting");
+  await call.leave("test");
+  await call.done;
 });
 
 test("without a summary the note passes on what the caller said", async () => {

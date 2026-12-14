@@ -3,6 +3,9 @@
 ARG BASE_IMAGE=haiku-assistant:0303773
 FROM ${BASE_IMAGE}
 COPY examples/phone-assistant/*.mjs examples/phone-assistant/icon.png /bot/
+COPY examples/phone-assistant/settings-locales.json /bot/
+COPY examples/phone-assistant/call-locales.json /bot/
+COPY examples/phone-assistant/voice-locales.json /bot/
 COPY examples/haiku-assistant/agent.mjs examples/haiku-assistant/stage.mjs examples/haiku-assistant/video.mjs /haiku-assistant/
 COPY examples/bot-graphql/client.mjs examples/bot-graphql/webhook.mjs /bot-graphql/
 RUN node -e 'const fs=require("fs"); for(const [p,v] of [["/bot/node_modules/@anthropic-ai/sdk/package.json","1.14.0"],["/bot/node_modules/ws/package.json","8.23.0"]]) if(JSON.parse(fs.readFileSync(p)).version!==v) throw Error("Unexpected base dependency")'

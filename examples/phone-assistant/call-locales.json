@@ -1,0 +1,16 @@
+{
+  "personal": {
+    "en": "Hello! How can I help you?",
+    "zh": "你好！有什么可以帮你？",
+    "zh-TW": "你好！有什麼可以幫你？",
+    "ja": "こんにちは。何かお手伝いできますか？",
+    "es": "¡Hola! ¿En qué puedo ayudarte?"
+  },
+  "delegated": {
+    "en": "Hi, this is {owner}'s assistant. {subject} has just stepped away — what's this about?",
+    "zh": "你好，我是 {owner} 的助理。{subject} 刚好走开了——请问有什么事？",
+    "zh-TW": "你好，我是 {owner} 的助理。{subject} 剛好離開了——請問有什麼事？",
+    "ja": "こんにちは、{owner} のアシスタントです。{subject} はただいま席を外しています。ご用件をお伺いできますか？",
+    "es": "Hola, soy el asistente de {owner}. {subject} se ha ausentado un momento. ¿En qué puedo ayudarte?"
+  }
+}

@@ -15,6 +15,7 @@
 
 import { appAuthorization, graphql } from "../bot-graphql/client.mjs";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 import { FIELDS, MODELS, mask } from "./settings-store.mjs";
 import { greeting as defaultGreeting } from "./lib.mjs";
@@ -50,8 +51,8 @@ function same(a, b) {
 }
 
 /** A session cookie value for who came (`exp` in seconds). */
-export function signSession(key, { installation, user, name }, nowSeconds) {
-  const body = Buffer.from(JSON.stringify({ i: installation, u: user, n: name, e: nowSeconds + SESSION_SECONDS })).toString("base64url");
+export function signSession(key, { installation, user, name, language }, nowSeconds) {
+  const body = Buffer.from(JSON.stringify({ i: installation, u: user, n: name, l: language, e: nowSeconds + SESSION_SECONDS })).toString("base64url");
   return `${body}.${sign(key, body)}`;
 }
 
@@ -62,7 +63,7 @@ export function readSession(key, value, nowSeconds) {
   try {
     const session = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
     if (typeof session.e !== "number" || session.e <= nowSeconds) return null;
-    return { installation: session.i, user: session.u, name: session.n, expires: session.e, value };
+    return { installation: session.i, user: session.u, name: session.n, language: session.l, expires: session.e, value };
   } catch {
     return null;
   }
@@ -88,14 +89,14 @@ export async function redeemCode({ code, nextoffyUrl, appId, secret, fetch = glo
     new URL("/graphql", nextoffyUrl).href,
     appAuthorization(appId, secret),
     `mutation RedeemBotSettings($code: String!) {
-      redeemBotSettings(code: $code) { installation app userId name }
+      redeemBotSettings(code: $code) { installation app userId name language }
     }`,
     { code },
     fetch,
   );
   const visitor = result?.redeemBotSettings;
   if (visitor?.app !== appId || !visitor.installation || !visitor.userId) throw new Error("unexpected answer");
-  return { installation: visitor.installation, app: visitor.app, user: { id: visitor.userId, name: visitor.name } };
+  return { installation: visitor.installation, app: visitor.app, user: { id: visitor.userId, name: visitor.name, language: visitor.language } };
 }
 
 const TEXT = {
@@ -117,7 +118,7 @@ const TEXT = {
     ages: { young: "young", middle_aged: "middle-aged", old: "older" },
     accents: { American: "American", British: "British", Australian: "Australian" },
     greeting: "Greeting (optional)",
-    greetingHint: "What it says when it picks up, in any language. Default: \"Hi, this is <your name>'s assistant. <your name> has just stepped away — what's this about?\"",
+    greetingHint: "What it says when it picks up, in any language. When empty, the default follows your profile language.",
     instructions: "Instructions (optional)",
     instructionsHint: "What the assistant should know about you and may tell callers. It already asks why they're calling and knows how to handle work, friends, family, deliveries, sales and urgent calls; where your instructions differ, they win.",
     template: "Start from the template",
@@ -129,6 +130,8 @@ const TEXT = {
     saved: "Saved.",
     expired: "This page was not opened from NextOffy, or it has expired. Open Provider settings from the bot in NextOffy again.",
     failed: "NextOffy did not confirm who opened this page (the link works once, for a minute). Open Provider settings from the bot in NextOffy again.",
+    methodNotAllowed: "Method not allowed.",
+    error: "Something went wrong. Please try again.",
   },
   zh: {
     title: "电话助理设置",
@@ -148,7 +151,7 @@ const TEXT = {
     ages: { young: "年轻", middle_aged: "中年", old: "年长" },
     accents: { American: "美式", British: "英式", Australian: "澳式" },
     greeting: "开场白（可选）",
-    greetingHint: "接起电话时说的话，可以用任何语言。默认是英文：\"Hi, this is <你的名字>'s assistant. <你的名字> has just stepped away — what's this about?\"",
+    greetingHint: "接起电话时说的话，可以用任何语言。留空时使用账户语言的默认开场白。",
     instructions: "指示（可选）",
     instructionsHint: "助理需要知道的、可以告诉来电者的关于你的事。它本来就会先问对方为什么打来，也知道怎么处理工作、朋友、家里、快递预约、推销和急事；你的指示和它不同时，以你的为准。",
     template: "用模板开始",
@@ -160,8 +163,15 @@ const TEXT = {
     saved: "已保存。",
     expired: "这个页面不是从 NextOffy 打开的，或已过期。请在 NextOffy 里重新打开 bot 的「服务商设置」。",
     failed: "NextOffy 没有确认是谁打开了这个页面（链接只能用一次，一分钟内有效）。请在 NextOffy 里重新打开「服务商设置」。",
+    methodNotAllowed: "不支持此操作。",
+    error: "出了点问题，请重试。",
   },
 };
+const extraLocales = JSON.parse(readFileSync(new URL("./settings-locales.json", import.meta.url), "utf8"));
+const voiceLocales = JSON.parse(readFileSync(new URL("./voice-locales.json", import.meta.url), "utf8"));
+for (const [locale, messages] of Object.entries(extraLocales)) {
+  TEXT[locale] = { ...messages, intro: (name) => messages.intro.replace("{name}", name) };
+}
 
 /** A starting point for the owner's instructions. */
 export const TEMPLATE = {
@@ -183,7 +193,12 @@ export function greetingTemplate(lang, name) {
 }
 
 export function language(acceptLanguage) {
-  return /^\s*zh/i.test(String(acceptLanguage ?? "")) ? "zh" : "en";
+  const requested = String(acceptLanguage ?? "").trim().toLowerCase();
+  if (/^zh-(tw|hk|mo|hant)/.test(requested)) return "zh-TW";
+  if (requested.startsWith("zh")) return "zh";
+  if (requested.startsWith("ja")) return "ja";
+  if (requested.startsWith("es")) return "es";
+  return "en";
 }
 
 const escape = (value) =>
@@ -198,10 +213,12 @@ button.link{background:none;color:#d70015;padding:4px;margin:0}.note{background:
 button.plain{background:#e8e8ed;color:#1d1d1f;margin-top:8px}details{margin-top:8px;font-size:14px}table{border-collapse:collapse}td{padding:4px 6px;vertical-align:top;border-top:1px solid #e5e5ea}`;
 
 /** The voice picker: ElevenLabs' default voices by gender. */
-function voiceField(t, current) {
+function voiceField(t, current, lang) {
   const listed = current ? voiceById(current) : null;
   const previous = current && !listed;
-  const describe = (voice) => `${voice.name} — ${t.genders[voice.gender]}, ${t.ages[voice.age]}, ${t.accents[voice.accent] ?? voice.accent}: ${voice.title}`;
+  const localeIndex = { zh: 0, "zh-TW": 1, ja: 2, es: 3 }[lang];
+  const character = (voice) => localeIndex === undefined ? voice.title : (voiceLocales[voice.name]?.[localeIndex] ?? voice.title);
+  const describe = (voice) => `${voice.name} — ${t.genders[voice.gender]}, ${t.ages[voice.age]}, ${t.accents[voice.accent] ?? voice.accent}: ${character(voice)}`;
   // Voices made for conversation first.
   const order = (voice) => (voice.use === "conversational" ? 0 : 1);
   const groups = ["female", "male", "neutral"].map((gender) => {
@@ -211,7 +228,7 @@ function voiceField(t, current) {
       .join("")}</optgroup>`;
   });
   const about = VOICES.map(
-    (voice) => `<tr><td><b>${escape(voice.name)}</b></td><td>${escape(`${t.genders[voice.gender]}, ${t.ages[voice.age]}, ${t.accents[voice.accent] ?? voice.accent}`)}</td><td>${escape(voice.description)}</td></tr>`,
+    (voice) => `<tr><td><b>${escape(voice.name)}</b></td><td>${escape(`${t.genders[voice.gender]}, ${t.ages[voice.age]}, ${t.accents[voice.accent] ?? voice.accent}`)}</td><td>${escape(localeIndex === undefined ? voice.description : character(voice))}</td></tr>`,
   ).join("");
   return `<label for="voice">${escape(t.voice)}</label><small>${escape(t.voiceHint)}</small>
 <select id="voice" name="voice"><option value=""${current ? "" : " selected"}>${escape(t.voiceDefault)}</option>${groups.join("")}${previous ? `<option value="previous" selected>${escape(t.voicePrevious)}</option>` : ""}</select>
@@ -237,7 +254,7 @@ ${current ? `<span class="current">${escape(mask(current))}</span><button class=
 ${secretField("anthropic_key", t.anthropic, t.anthropicHint)}
 <label for="model">${escape(t.model)}</label><select id="model" name="model">${MODELS.map((name) => `<option${name === model ? " selected" : ""}>${escape(name)}</option>`).join("")}</select>
 ${secretField("elevenlabs_key", t.elevenlabs, t.elevenlabsHint)}
-${voiceField(t, values.voice)}
+${voiceField(t, values.voice, lang)}
 ${text("greeting", t.greeting, t.greetingHint, MAX_GREETING, { placeholder: greetingTemplate(lang, session.name) })}
 ${text("instructions", t.instructions, t.instructionsHint, MAX_INSTRUCTIONS, { rows: 7, placeholder: TEMPLATE[lang] })}
 <button class="plain" name="template" value="1" type="submit">${escape(t.template)}</button>
@@ -287,7 +304,7 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
   return async (request, response) => {
     const url = new URL(request.url ?? "/", "http://bot.local");
     if (url.pathname !== PATH) return false;
-    const lang = language(request.headers["accept-language"]);
+    let lang = language(request.headers["accept-language"]);
     const send = (status, html, extra = {}) => {
       response.writeHead(status, { ...SECURITY_HEADERS, "content-type": "text/html; charset=utf-8", ...extra });
       response.end(html);
@@ -303,7 +320,7 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
           send(403, renderPage({ lang, message: TEXT[lang].failed }));
           return true;
         }
-        const cookie = signSession(key, { installation: visitor.installation, user: visitor.user.id, name: visitor.user.name }, nowSeconds);
+        const cookie = signSession(key, { installation: visitor.installation, user: visitor.user.id, name: visitor.user.name, language: visitor.user.language }, nowSeconds);
         log(`settings: ${visitor.user.name} opened installation ${visitor.installation}`);
         // On to the plain page: the code leaves the address bar and history.
         response.writeHead(303, {
@@ -319,6 +336,7 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
         send(401, renderPage({ lang, message: TEXT[lang].expired }));
         return true;
       }
+      if (session.language) lang = language(session.language);
       if (request.method === "POST") {
         const form = await readForm(request);
         if (!same(form.get("csrf") ?? "", csrfToken(key, session))) {
@@ -330,7 +348,7 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
           // fills it in and saves. What they typed elsewhere stays on the page
           // (keys excepted: those are never sent back).
           const { anthropic_key: _a, elevenlabs_key: _e, ...typed } = changesFrom(form);
-          const values = { ...(await store.get(session.installation)), ...typed, instructions: TEMPLATE[lang] };
+          const values = { ...(await store.get(session.installation)), ...typed, instructions: TEMPLATE[lang] ?? extraLocales[lang]?.templateText ?? TEMPLATE.en };
           if (!values.greeting) values.greeting = greetingTemplate(lang, session.name);
           send(200, renderPage({ lang, session, csrf: csrfToken(key, session), values, notice: TEXT[lang].templated }));
           return true;
@@ -342,14 +360,14 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
         return true;
       }
       if (request.method !== "GET") {
-        send(405, renderPage({ lang, message: "Method not allowed" }), { allow: "GET, POST" });
+        send(405, renderPage({ lang, message: TEXT[lang].methodNotAllowed }), { allow: "GET, POST" });
         return true;
       }
       const values = await store.get(session.installation);
       send(200, renderPage({ lang, session, csrf: csrfToken(key, session), values }));
     } catch (error) {
       log(`settings: ${error.message}`);
-      send(500, renderPage({ lang, message: "Something went wrong. Please try again." }));
+      send(500, renderPage({ lang, message: TEXT[lang].error }));
     }
     return true;
   };

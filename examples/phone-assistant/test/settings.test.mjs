@@ -100,6 +100,37 @@ test("the template button fills the instructions without saving", async () => {
   assert.equal(cookieValue(`phone_settings=${cookie}`), cookie);
 });
 
+test("the signed account language takes precedence over the browser and is saved", async () => {
+  const key = sessionKey("secret");
+  const cookie = signSession(key, { installation: INSTALLATION, user: "u", name: "Jay", language: "zh-CN" }, 1000);
+  const session = readSession(key, cookie, 1000);
+  assert.equal(session.language, "zh-CN");
+  const saved = [];
+  const store = { get: async () => ({}), update: async (_, changes) => { saved.push(changes); return changes; } };
+  const handle = settingsHandler({ store, appId: "a", secret: "secret", nextoffyUrl: "https://nextoffy.test", now: () => 1000_000 });
+  let html = "";
+  const response = { writeHead: () => {}, end: (text) => (html = text) };
+  await handle({ url: "/settings", method: "GET", headers: { cookie: `phone_settings=${cookie}`, "accept-language": "en-US" } }, response);
+  assert.match(html, /电话助理设置/);
+  const body = new URLSearchParams({ csrf: csrfToken(key, session), greeting: "My custom greeting" }).toString();
+  const post = Object.assign([Buffer.from(body)], { url: "/settings", method: "POST", headers: { cookie: `phone_settings=${cookie}`, "accept-language": "en-US" } });
+  await handle(post, response);
+  assert.equal(saved[0].language, "zh");
+  assert.equal(saved[0].greeting, "My custom greeting");
+  assert.match(html, /已保存/);
+});
+
+test("all profile languages render the corresponding provider settings", async () => {
+  const key = sessionKey("secret");
+  for (const [locale, heading] of [["zh-CN", "电话助理设置"], ["zh-TW", "電話助理設定"], ["ja", "電話アシスタントの設定"], ["es", "Configuración del asistente telefónico"], ["en", "Phone Assistant settings"]]) {
+    const cookie = signSession(key, { installation: INSTALLATION, user: "u", name: "Jay", language: locale }, 1000);
+    const handle = settingsHandler({ store: { get: async () => ({}) }, appId: "a", secret: "secret", nextoffyUrl: "https://n", now: () => 1000_000 });
+    let html = "";
+    await handle({ url: "/settings", method: "GET", headers: { cookie: `phone_settings=${cookie}`, "accept-language": "en-US" } }, { writeHead: () => {}, end: (text) => (html = text) });
+    assert.ok(html.includes(heading));
+  }
+});
+
 test("the page never shows a saved key", () => {
   const key = sessionKey("secret");
   const session = readSession(key, signSession(key, { installation: INSTALLATION, user: "u", name: "Jay" }, 1000), 1000);

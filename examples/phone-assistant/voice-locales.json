@@ -1,0 +1,23 @@
+{
+  "Sarah": ["成熟、自信、让人安心", "成熟、自信、令人安心", "落ち着きと自信、安心感", "madura, segura y tranquilizadora"],
+  "Jessica": ["活泼、明亮、温暖", "活潑、明亮、溫暖", "明るく遊び心があり温かい", "alegre, luminosa y cálida"],
+  "Bella": ["专业、明亮、温暖", "專業、明亮、溫暖", "プロらしく明るく温かい", "profesional, luminosa y cálida"],
+  "Matilda": ["知性、专业的中低音", "知性、專業的中低音", "知的でプロらしいアルト", "profesional, informada y de tono grave"],
+  "Alice": ["清晰、亲切的教育者", "清晰、親切的教育者", "明瞭で親しみやすい教育者", "educadora clara y cercana"],
+  "Lily": ["柔和、温暖的叙述声音", "柔和、溫暖的敘述聲音", "なめらかで温かい語り声", "voz aterciopelada y cálida"],
+  "Laura": ["热情、活泼、有个性", "熱情、活潑、有個性", "熱意があり個性的", "entusiasta y original"],
+  "Eric": ["平稳、值得信赖的男中音", "平穩、值得信賴的男中音", "滑らかで信頼感のあるテノール", "tenor suave y fiable"],
+  "Chris": ["自然、亲切、平易近人", "自然、親切、平易近人", "自然で親しみやすい", "natural, cercano y atractivo"],
+  "Roger": ["悠闲、随和、共鸣丰富", "悠閒、隨和、共鳴豐富", "くつろいだ響きのある声", "relajada, informal y resonante"],
+  "Will": ["放松、乐观、适合对话", "放鬆、樂觀、適合對話", "リラックスした楽観的な声", "relajada y optimista"],
+  "Charlie": ["低沉、自信、充满活力", "低沉、自信、充滿活力", "低く自信に満ちた元気な声", "profunda, segura y enérgica"],
+  "Brian": ["低沉、洪亮、温暖", "低沉、洪亮、溫暖", "低く響きがあり安心感のある声", "profunda, resonante y reconfortante"],
+  "George": ["温暖、有感染力的叙述者", "溫暖、有感染力的敘述者", "温かく引き込まれる語り手", "narrador cálido y cautivador"],
+  "Daniel": ["沉稳的播音声音", "沉穩的播音聲音", "落ち着いたアナウンサーの声", "voz firme de locutor"],
+  "Bill": ["睿智、成熟、平和", "睿智、成熟、平和", "賢く成熟した穏やかな声", "sensata, madura y equilibrada"],
+  "Liam": ["年轻、热情、有活力", "年輕、熱情、有活力", "若々しく温かく元気", "joven, cálida y enérgica"],
+  "Adam": ["坚定、有力度的男声", "堅定、有力度的男聲", "力強くはっきりした男性の声", "voz masculina firme y dominante"],
+  "Callum": ["沙哑、带戏剧感", "沙啞、帶戲劇感", "かすれた劇的な声", "ronca y con carácter dramático"],
+  "Harry": ["激昂、适合角色演绎", "激昂、適合角色演繹", "力強いキャラクター向けの声", "intensa, para personajes"],
+  "River": ["放松、中性、清晰", "放鬆、中性、清晰", "落ち着いた中性的で明瞭な声", "relajada, neutra e informativa"]
+}

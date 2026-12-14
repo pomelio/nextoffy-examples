@@ -18,7 +18,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { FIELDS, MODELS, mask } from "./settings-store.mjs";
 import { greeting as defaultGreeting } from "./lib.mjs";
-import { VOICES, isVoiceId, voiceById } from "./voices.mjs";
+import { VOICES, voiceById } from "./voices.mjs";
 
 export const PATH = "/settings";
 const COOKIE = "phone_settings";
@@ -111,9 +111,7 @@ const TEXT = {
     voice: "Voice",
     voiceHint: "ElevenLabs' default voices, which every plan may use. Each speaks the caller's language.",
     voiceDefault: "Default: Sarah (female, young, American: mature, reassuring, confident)",
-    voiceOwn: "Your own voice id…",
-    voiceOwnLabel: "Your own voice id",
-    voiceOwnHint: "Only used when \"Your own voice id…\" is chosen above: a cloned or library voice (library voices need a paid ElevenLabs plan).",
+    voicePrevious: "Previously selected voice",
     voicesAbout: "Voice descriptions (gender, age and accent)",
     genders: { female: "Female", male: "Male", neutral: "Neutral" },
     ages: { young: "young", middle_aged: "middle-aged", old: "older" },
@@ -144,9 +142,7 @@ const TEXT = {
     voice: "声音",
     voiceHint: "ElevenLabs 的默认声音，所有套餐都能用。每个声音都会用来电者的语言说话。",
     voiceDefault: "默认：Sarah（女声，年轻，美式：成熟、让人安心、自信）",
-    voiceOwn: "自己的声音 id…",
-    voiceOwnLabel: "自己的声音 id",
-    voiceOwnHint: "只有在上面选了「自己的声音 id…」时才用：克隆的声音或声音库里的声音（声音库需要 ElevenLabs 付费套餐）。",
+    voicePrevious: "之前选择的声音",
     voicesAbout: "声音介绍（性别、年龄和口音）",
     genders: { female: "女声", male: "男声", neutral: "中性" },
     ages: { young: "年轻", middle_aged: "中年", old: "年长" },
@@ -201,10 +197,10 @@ button{font:inherit;padding:10px 16px;border-radius:10px;border:0;background:#5b
 button.link{background:none;color:#d70015;padding:4px;margin:0}.note{background:#eef6ee;padding:10px;border-radius:10px}
 button.plain{background:#e8e8ed;color:#1d1d1f;margin-top:8px}details{margin-top:8px;font-size:14px}table{border-collapse:collapse}td{padding:4px 6px;vertical-align:top;border-top:1px solid #e5e5ea}`;
 
-/** The voice picker: ElevenLabs' default voices by gender, then the owner's own id. */
+/** The voice picker: ElevenLabs' default voices by gender. */
 function voiceField(t, current) {
   const listed = current ? voiceById(current) : null;
-  const own = current && !listed ? current : "";
+  const previous = current && !listed;
   const describe = (voice) => `${voice.name} — ${t.genders[voice.gender]}, ${t.ages[voice.age]}, ${t.accents[voice.accent] ?? voice.accent}: ${voice.title}`;
   // Voices made for conversation first.
   const order = (voice) => (voice.use === "conversational" ? 0 : 1);
@@ -218,10 +214,8 @@ function voiceField(t, current) {
     (voice) => `<tr><td><b>${escape(voice.name)}</b></td><td>${escape(`${t.genders[voice.gender]}, ${t.ages[voice.age]}, ${t.accents[voice.accent] ?? voice.accent}`)}</td><td>${escape(voice.description)}</td></tr>`,
   ).join("");
   return `<label for="voice">${escape(t.voice)}</label><small>${escape(t.voiceHint)}</small>
-<select id="voice" name="voice"><option value=""${current ? "" : " selected"}>${escape(t.voiceDefault)}</option>${groups.join("")}<option value="custom"${own ? " selected" : ""}>${escape(t.voiceOwn)}</option></select>
-<details><summary>${escape(t.voicesAbout)}</summary><table>${about}</table></details>
-<label for="voice_custom">${escape(t.voiceOwnLabel)}</label><small>${escape(t.voiceOwnHint)}</small>
-<input id="voice_custom" name="voice_custom" autocomplete="off" value="${escape(own)}">`;
+<select id="voice" name="voice"><option value=""${current ? "" : " selected"}>${escape(t.voiceDefault)}</option>${groups.join("")}${previous ? `<option value="previous" selected>${escape(t.voicePrevious)}</option>` : ""}</select>
+<details><summary>${escape(t.voicesAbout)}</summary><table>${about}</table></details>`;
 }
 
 /** The settings page (or a message page when `message` alone is given). */
@@ -265,13 +259,10 @@ export function changesFrom(form) {
   const model = form.get("model");
   if (MODELS.includes(model)) changes.model = model;
   if (form.has("voice")) {
-    // Empty: the default voice. "custom": the id typed below, if it is one.
+    // An older unlisted voice remains unchanged until the owner chooses a voice.
     const choice = form.get("voice");
-    const own = (form.get("voice_custom") ?? "").trim();
     if (choice === "") changes.voice = null;
-    else if (choice === "custom") {
-      if (isVoiceId(own)) changes.voice = own;
-    } else if (voiceById(choice)) changes.voice = choice;
+    else if (voiceById(choice)) changes.voice = choice;
   }
   for (const [field, max] of [["greeting", MAX_GREETING], ["instructions", MAX_INSTRUCTIONS]]) {
     if (form.has(field)) changes[field] = form.get(field).trim().slice(0, max) || null;

@@ -37,5 +37,5 @@ export const DEFAULT_VOICE = "EXAVITQu4vr4xnSDxMaL";
 /** A listed voice by id. */
 export const voiceById = (id) => VOICES.find((voice) => voice.id === id);
 
-/** A voice id the owner may type (a cloned or library voice on a paid plan). */
+/** Validate a saved voice id, including one selected by older versions. */
 export const isVoiceId = (id) => /^[A-Za-z0-9_-]{1,64}$/.test(String(id ?? ""));

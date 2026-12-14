@@ -33,15 +33,13 @@ test("the form sets keys, voice, greeting and instructions", () => {
   assert.deepEqual(changesFrom(new URLSearchParams({ remove: "greeting" })), {});
 });
 
-test("the voice is one of the listed voices, or the owner's own id", () => {
+test("the form selects listed voices and preserves an older unlisted voice", () => {
   const voice = (fields) => changesFrom(new URLSearchParams(fields)).voice;
-  assert.equal(voice({ voice: "cjVigY5qzO86Huf0OWal", voice_custom: "ignored" }), "cjVigY5qzO86Huf0OWal");
+  assert.equal(voice({ voice: "cjVigY5qzO86Huf0OWal" }), "cjVigY5qzO86Huf0OWal");
   assert.equal(voice({ voice: "" }), null);
-  assert.equal(voice({ voice: "custom", voice_custom: " myClone_1 " }), "myClone_1");
-  // An id not on the list counts only through "your own voice id".
+  assert.equal("voice" in changesFrom(new URLSearchParams({ voice: "previous" })), false);
   assert.equal("voice" in changesFrom(new URLSearchParams({ voice: "unlistedVoice" })), false);
-  assert.equal("voice" in changesFrom(new URLSearchParams({ voice: "custom", voice_custom: "bad voice!" })), false);
-  assert.equal("voice" in changesFrom(new URLSearchParams({ voice: "custom", voice_custom: "" })), false);
+  assert.equal("voice" in changesFrom(new URLSearchParams({ voice: "custom", voice_custom: "myClone_1" })), false);
 });
 
 test("the page lists the voices with ElevenLabs' descriptions", () => {
@@ -54,10 +52,11 @@ test("the page lists the voices with ElevenLabs' descriptions", () => {
   assert.match(html, /<optgroup label="Female">/);
   assert.match(html, /Voice descriptions \(gender, age and accent\)/);
   assert.match(html, /A smooth tenor pitch from a man in his 40s/);
-  // A voice of their own shows in its own field.
+  assert.doesNotMatch(html, /voice_custom|Your own voice id/);
+  // Previously saved voices continue working until a listed voice is chosen.
   const own = renderPage({ session, csrf: "c", values: { voice: "myClone_1" } });
-  assert.match(own, /<option value="custom" selected>/);
-  assert.match(own, /name="voice_custom" autocomplete="off" value="myClone_1"/);
+  assert.match(own, /<option value="previous" selected>Previously selected voice<\/option>/);
+  assert.doesNotMatch(own, /myClone_1|voice_custom|Your own voice id/);
   const chinese = renderPage({ lang: "zh", session, csrf: "c", values: { voice: "cjVigY5qzO86Huf0OWal" } });
   assert.match(chinese, /<optgroup label="男声">/);
   assert.match(chinese, /Eric — 男声, 中年, 美式/);

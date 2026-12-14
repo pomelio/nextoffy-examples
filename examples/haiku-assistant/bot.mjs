@@ -91,12 +91,14 @@ async function claudeFor(installation) {
 const allowReply = rateLimiter(15_000);
 /** Media belongs to an installation, including when two owners share a room. */
 const rooms = new Map();
+// Personal calls use media.2 and may coexist with a Bot Ball media.1 session.
+const personalRooms = new Map();
 const roomKey = (installation, meeting) => `${installation}:${meeting}`;
 
 async function waitForStage(key) {
   const deadline = Date.now() + 3000;
   do {
-    const room = rooms.get(key);
+    const room = [rooms.get(key), personalRooms.get(key)].find((candidate) => candidate?.seesVideo);
     if (room?.seesVideo) return room;
     await pause(100);
   } while (Date.now() < deadline);
@@ -264,7 +266,7 @@ function eventHandler(call) {
     const key = roomKey(installation, meeting);
     const currentRoom = async () => {
       if (!meeting || !picture) throw new Error("The meeting stage is unavailable. Turn on Audio and Video in the Bot Ball.");
-      const room = rooms.get(key) ?? await waitForStage(key);
+      const room = await waitForStage(key);
       if (!room?.seesVideo) throw new Error("The meeting stage is unavailable. Turn on Audio and Video in the Bot Ball.");
       return room;
     };
@@ -381,12 +383,26 @@ async function personalMediaSession(socket, signedInstallation) {
     socket.close(1000); return;
   }
   const snapshots = new StageSnapshots(() => socket.send(JSON.stringify({ type: "keyframe" })));
+  const key = roomKey(start.installation, start.meeting);
+  const room = {
+    seesVideo: Boolean(start.video?.receive),
+    freshPicture: () => snapshots.capture(),
+    recordClip: async () => null,
+  };
+  personalRooms.set(key, room);
+  const stop = () => {
+    snapshots.close();
+    if (personalRooms.get(key) === room) personalRooms.delete(key);
+  };
   socket.on("message", (data, binary) => {
-    if (!binary) return;
+    if (!binary) {
+      try { if (JSON.parse(String(data)).type === "stop") stop(); } catch { /* Ignore malformed control frames. */ }
+      return;
+    }
     const video = parseVideoFrame(data);
     if (video && start.video?.receive) snapshots.offer(video.accessUnit);
   });
-  socket.on("close", () => snapshots.close());
+  socket.on("close", stop);
   const { client, model } = await claudeFor(start.installation);
   const read = (name, params = {}) => call(name, { installation: start.installation, ...params });
   const phone = new PhoneCall({

@@ -33,8 +33,9 @@ for (const kind of ["haiku", "haiku-legacy", "phone"]) test(`${kind}: personal v
     if (req.url === "/v1/messages") {
       requests.push(body);
       const initial = typeof body.messages.at(-1).content === "string";
+      const failed = !initial && body.messages.at(-1).content.some((item) => item.is_error);
       return send({ id: "msg", type: "message", role: "assistant", model: body.model,
-        content: initial ? [{ type: "tool_use", id: "look", name: "view_stage", input: {} }] : [{ type: "text", text: "# Sydney Opera House\nIt is the Sydney Opera House." }],
+        content: initial ? [{ type: "tool_use", id: "look", name: "view_stage", input: {} }] : [{ type: "text", text: failed ? "# Photo unavailable\nNo image was captured." : "# Sydney Opera House\nIt is the Sydney Opera House." }],
         stop_reason: initial ? "tool_use" : "end_turn", usage: { input_tokens: 1, output_tokens: 1 } });
     }
     if (body.query.includes("exchangeBotToken")) return send({ data: { exchangeBotToken: { accessToken: installation, expiresAt: "2100-01-01T00:00:00Z" } } });
@@ -86,5 +87,40 @@ for (const kind of ["haiku", "haiku-legacy", "phone"]) test(`${kind}: personal v
   assert.equal(uploads.length, 1);
   assert.deepEqual(commands.map(({ name }) => name), ["files.upload", "files.complete", "assist.card"]);
   assert.match(commands[2].params.markdown, /Sydney Opera House[\s\S]+!\[Meeting stage\]\(attachment:image\)/);
-  ws.close(); await once(ws, "close");
+  if (isHaiku) {
+    // A typed or on-device-dictated Bot Ball question shares this personal
+    // call's live video; it is a separate signed webhook from call audio.
+    const body = JSON.stringify({ installation, id: "ask-personal", type: "copilot.asked",
+      data: { ask: "ask-personal", context: "meeting.camera", meeting, text: "Take a photo", picture: true } });
+    const signature = createHmac("sha256", secret).update(`${seconds}.${body}`).digest("hex");
+    const response = await fetch(`http://127.0.0.1:${port}/events`, { method: "POST", body,
+      headers: { "x-nextoffy-app": app, "x-nextoffy-signature": `t=${seconds},v1=${signature}` } });
+    assert.equal(response.status, 204);
+    await t.waitFor(() => assert.equal(keyframes, 2), { timeout: 5000 });
+    ws.send(Buffer.concat([header, video.stdout]));
+    await t.waitFor(() => assert.ok(commands.some(({ name, params }) => name === "assist.card" && params.reply_to === "ask-personal")), { timeout: 6000 });
+    assert.match(commands.find(({ params }) => params.reply_to === "ask-personal").params.markdown, /Sydney Opera House[\s\S]+!\[Meeting stage\]\(attachment:image\)/);
+    const otherOwner = JSON.stringify({ installation: randomUUID(), id: "ask-other-owner", type: "copilot.asked",
+      data: { ask: "ask-other-owner", context: "meeting.camera", meeting, text: "Take a photo", picture: true } });
+    const otherSignature = createHmac("sha256", secret).update(`${seconds}.${otherOwner}`).digest("hex");
+    const otherResponse = await fetch(`http://127.0.0.1:${port}/events`, { method: "POST", body: otherOwner,
+      headers: { "x-nextoffy-app": app, "x-nextoffy-signature": `t=${seconds},v1=${otherSignature}` } });
+    assert.equal(otherResponse.status, 204);
+    await t.waitFor(() => assert.ok(commands.some(({ params }) => params.reply_to === "ask-other-owner")), { timeout: 6000 });
+    assert.match(commands.find(({ params }) => params.reply_to === "ask-other-owner").params.markdown, /Photo unavailable/);
+    assert.equal(keyframes, 2, "another installation must not access the call's video");
+    const stopped = once(ws, "close");
+    ws.send(JSON.stringify({ type: "stop", reason: "owner_left" }));
+    await stopped;
+    const afterStop = JSON.stringify({ installation, id: "ask-after-stop", type: "copilot.asked",
+      data: { ask: "ask-after-stop", context: "meeting.camera", meeting, text: "Take a photo", picture: true } });
+    const stopSignature = createHmac("sha256", secret).update(`${seconds}.${afterStop}`).digest("hex");
+    const stoppedResponse = await fetch(`http://127.0.0.1:${port}/events`, { method: "POST", body: afterStop,
+      headers: { "x-nextoffy-app": app, "x-nextoffy-signature": `t=${seconds},v1=${stopSignature}` } });
+    assert.equal(stoppedResponse.status, 204);
+    await t.waitFor(() => assert.ok(commands.some(({ params }) => params.reply_to === "ask-after-stop")), { timeout: 6000 });
+    assert.match(commands.find(({ params }) => params.reply_to === "ask-after-stop").params.markdown, /Photo unavailable/);
+    assert.equal(keyframes, 2, "a stopped call must not capture any more images");
+  }
+  if (ws.readyState !== WebSocket.CLOSED) { ws.close(); await once(ws, "close"); }
 });

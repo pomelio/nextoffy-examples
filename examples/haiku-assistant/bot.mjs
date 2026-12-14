@@ -39,7 +39,7 @@ import {
 } from "./lib.mjs";
 import { StageRecorder, clipToMp4, parseAudioFrame } from "./clip.mjs";
 import { settingsHandler } from "./settings.mjs";
-import { transcribe } from "./speech.mjs";
+import { speechErrorCard, transcribe } from "./speech.mjs";
 import { SettingsStore, settingsKey } from "./settings-store.mjs";
 import { StageSnapshots } from "./stage.mjs";
 import { cardMarkdown, runAgent, runDraftAgent } from "./agent.mjs";
@@ -254,7 +254,7 @@ function eventHandler(call) {
         text = [text, heard].filter(Boolean).join("\n");
       } catch (error) {
         log(`speech to text failed: ${error.message}`);
-        await call("assist.card", { installation: event.installation, markdown: "# Sorry\n\nI could not understand the recording. Please try again or type it.", ...where }).catch(() => undefined);
+        await call("assist.card", { installation: event.installation, markdown: speechErrorCard(error), ...where }).catch(() => undefined);
         return;
       }
     }

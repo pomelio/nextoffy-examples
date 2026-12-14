@@ -20,7 +20,7 @@ import {
   signSession,
 } from "../settings.mjs";
 import { SettingsStore, mask, open, seal, settingsKey } from "../settings-store.mjs";
-import { transcribe } from "../speech.mjs";
+import { speechErrorCard, transcribe } from "../speech.mjs";
 
 const INSTALLATION = "0193f2c5-0b1e-7f00-8c61-2d4e9a7b3c10";
 const OTHER = "0193f2c5-0b1e-7f00-8c61-2d4e9a7b3c11";
@@ -197,4 +197,20 @@ test("speech uses the owner's ElevenLabs key", async () => {
   assert.equal(await transcribe({ key: "el", bytes: Buffer.from([0]), contentType: "audio/mp4", fetch }), "hello");
   assert.equal(calls.length, 1);
   assert.equal(calls[0].init.headers["xi-api-key"], "el");
+});
+
+test("voice failures explain rejected keys without exposing provider details", async () => {
+  for (const status of [401, 403, 500]) {
+    await assert.rejects(
+      transcribe({ key: "secret", bytes: Buffer.from([0]), fetch: async () => new Response("private", { status }) }),
+      (error) => {
+        assert.equal(error.status, status);
+        const card = speechErrorCard(error);
+        assert.doesNotMatch(card, /secret|private/);
+        if (status === 401 || status === 403) assert.match(card, /key rejected/);
+        else assert.match(card, /Could not transcribe/);
+        return true;
+      },
+    );
+  }
 });

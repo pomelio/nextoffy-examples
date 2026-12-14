@@ -50,14 +50,18 @@ test("the page lists the voices with ElevenLabs' descriptions", () => {
   const html = renderPage({ session, csrf: "c", values: { voice: "cjVigY5qzO86Huf0OWal" } });
   assert.equal(VOICES.length, 21);
   for (const voice of VOICES) assert.match(html, new RegExp(`value="${voice.id}"`));
-  assert.match(html, /<option value="cjVigY5qzO86Huf0OWal" selected>Eric — middle-aged, American: Smooth, Trustworthy<\/option>/);
+  assert.match(html, /<option value="cjVigY5qzO86Huf0OWal" selected>Eric — Male, middle-aged, American: Smooth, Trustworthy<\/option>/);
   assert.match(html, /<optgroup label="Female">/);
+  assert.match(html, /Voice descriptions \(gender, age and accent\)/);
   assert.match(html, /A smooth tenor pitch from a man in his 40s/);
   // A voice of their own shows in its own field.
   const own = renderPage({ session, csrf: "c", values: { voice: "myClone_1" } });
   assert.match(own, /<option value="custom" selected>/);
   assert.match(own, /name="voice_custom" autocomplete="off" value="myClone_1"/);
-  assert.match(renderPage({ lang: "zh", session, csrf: "c" }), /<optgroup label="男声">/);
+  const chinese = renderPage({ lang: "zh", session, csrf: "c", values: { voice: "cjVigY5qzO86Huf0OWal" } });
+  assert.match(chinese, /<optgroup label="男声">/);
+  assert.match(chinese, /Eric — 男声, 中年, 美式/);
+  assert.match(chinese, /声音介绍（性别、年龄和口音）/);
 });
 
 test("the template button fills the instructions without saving", async () => {

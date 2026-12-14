@@ -114,7 +114,7 @@ const TEXT = {
     voiceOwn: "Your own voice id…",
     voiceOwnLabel: "Your own voice id",
     voiceOwnHint: "Only used when \"Your own voice id…\" is chosen above: a cloned or library voice (library voices need a paid ElevenLabs plan).",
-    voicesAbout: "About the voices",
+    voicesAbout: "Voice descriptions (gender, age and accent)",
     genders: { female: "Female", male: "Male", neutral: "Neutral" },
     ages: { young: "young", middle_aged: "middle-aged", old: "older" },
     accents: { American: "American", British: "British", Australian: "Australian" },
@@ -147,7 +147,7 @@ const TEXT = {
     voiceOwn: "自己的声音 id…",
     voiceOwnLabel: "自己的声音 id",
     voiceOwnHint: "只有在上面选了「自己的声音 id…」时才用：克隆的声音或声音库里的声音（声音库需要 ElevenLabs 付费套餐）。",
-    voicesAbout: "声音介绍",
+    voicesAbout: "声音介绍（性别、年龄和口音）",
     genders: { female: "女声", male: "男声", neutral: "中性" },
     ages: { young: "年轻", middle_aged: "中年", old: "年长" },
     accents: { American: "美式", British: "英式", Australian: "澳式" },
@@ -205,7 +205,7 @@ button.plain{background:#e8e8ed;color:#1d1d1f;margin-top:8px}details{margin-top:
 function voiceField(t, current) {
   const listed = current ? voiceById(current) : null;
   const own = current && !listed ? current : "";
-  const describe = (voice) => `${voice.name} — ${t.ages[voice.age]}, ${t.accents[voice.accent] ?? voice.accent}: ${voice.title}`;
+  const describe = (voice) => `${voice.name} — ${t.genders[voice.gender]}, ${t.ages[voice.age]}, ${t.accents[voice.accent] ?? voice.accent}: ${voice.title}`;
   // Voices made for conversation first.
   const order = (voice) => (voice.use === "conversational" ? 0 : 1);
   const groups = ["female", "male", "neutral"].map((gender) => {

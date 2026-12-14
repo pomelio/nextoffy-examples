@@ -39,13 +39,13 @@ import {
 } from "./lib.mjs";
 import { StageRecorder, clipToMp4, parseAudioFrame } from "./clip.mjs";
 import { settingsHandler } from "./settings.mjs";
-import { speak, spokenText, transcribe } from "./speech.mjs";
+import { transcribe } from "./speech.mjs";
 import { SettingsStore, settingsKey } from "./settings-store.mjs";
 import { StageSnapshots } from "./stage.mjs";
 import { cardMarkdown, runAgent, runDraftAgent } from "./agent.mjs";
 import { parseVideoFrame } from "./video.mjs";
 import { PhoneCall } from "../phone-assistant/call.mjs";
-import { speak as streamSpeech, transcribe as transcribePcm } from "../phone-assistant/speech.mjs";
+import { transcribe as transcribePcm } from "../phone-assistant/speech.mjs";
 
 const PORT = Number(process.env.BOT_PORT ?? 53710);
 const SECRET = process.env.BOT_SECRET;
@@ -317,18 +317,7 @@ function eventHandler(call) {
       log(`question failed: ${error.message}`);
       answer = { answer: "# Unable to answer\n\nPlease try again.", attachments: [] };
     }
-    const attachments = [...answer.attachments];
-    // With the owner's own text-to-speech key: the answer, spoken, on the card.
-    if (own.tts_key) {
-      try {
-        const mp3 = await speak({ key: own.tts_key, voice: own.tts_voice, text: spokenText(answer.answer) });
-        const spoken = await uploadFile(event.installation, mp3, "answer.mp3", "audio/mpeg");
-        if (spoken) attachments.push(`![Spoken answer](attachment:${spoken})`);
-      } catch (error) {
-        log(`text to speech failed: ${error.message}`);
-      }
-    }
-    const markdown = cardMarkdown(answer.answer, attachments);
+    const markdown = cardMarkdown(answer.answer, answer.attachments);
     try {
       await call("assist.card", {
         installation: event.installation,
@@ -386,9 +375,9 @@ async function personalMediaSession(socket, signedInstallation) {
     socket.close(1008); return;
   }
   const own = await settingsOf(start.installation);
-  if (!own.stt_key || !own.tts_key) {
+  if (!own.stt_key) {
     await call("assist.card", { installation: start.installation, meeting: start.meeting,
-      markdown: "# Voice keys needed\n\nAdd speech-to-text and text-to-speech keys in provider settings to use personal calls." }).catch(() => {});
+      markdown: "# Speech-to-text key needed\n\nAdd an ElevenLabs speech-to-text key in provider settings to use personal calls." }).catch(() => {});
     socket.close(1000); return;
   }
   const snapshots = new StageSnapshots(() => socket.send(JSON.stringify({ type: "keyframe" })));
@@ -401,10 +390,9 @@ async function personalMediaSession(socket, signedInstallation) {
   const { client, model } = await claudeFor(start.installation);
   const read = (name, params = {}) => call(name, { installation: start.installation, ...params });
   const phone = new PhoneCall({
-    ws: socket, start, own: {}, log,
+    ws: socket, start, own: {}, log, cardOnly: true,
     command: read,
     transcribe: (pcm, signal, language) => transcribePcm({ key: own.stt_key, pcm, language, signal }),
-    speak: (text, signal) => streamSpeech({ key: own.tts_key, voice: own.tts_voice, text, signal }),
     async *think({ messages }, signal) {
       const question = messages.at(-1)?.content ?? "";
       const result = await runAgent({ client, model, question, context: "a private call with the owner", handlers: {
@@ -425,7 +413,7 @@ async function personalMediaSession(socket, signedInstallation) {
       } });
       if (signal.aborted) return;
       await read("assist.card", { meeting: start.meeting, markdown: cardMarkdown(result.answer, result.attachments) });
-      yield spokenText(result.answer);
+      yield result.answer;
     },
     write: async () => "",
   });

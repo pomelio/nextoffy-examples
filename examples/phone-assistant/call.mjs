@@ -103,10 +103,11 @@ export class PhoneCall {
    * @param {(pcm: Buffer, signal: AbortSignal, language?: string) => Promise<{text: string, language: string} | string>} options.transcribe
    * @param {(text: string, signal: AbortSignal) => AsyncIterable<Buffer>} options.speak
    * @param {(text: string, signal: AbortSignal) => AsyncIterable<Buffer>} [options.greet] speaks the greeting (from a cache), else `speak`
+   * @param {boolean} [options.cardOnly] return model responses without generating or sending speech
    * @param {(name: string, params: object) => Promise<unknown>} options.command a NextOffy bot command
    */
-  constructor({ ws, start, callerName, own, think, write, transcribe, speak, greet, command, log = () => {}, pickup = { wait: 2_000, lead: 500 } }) {
-    Object.assign(this, { ws, own, think, write, transcribe, speak, greet: greet ?? speak, command, log, pickup });
+  constructor({ ws, start, callerName, own, think, write, transcribe, speak, greet, command, cardOnly = false, log = () => {}, pickup = { wait: 2_000, lead: 500 } }) {
+    Object.assign(this, { ws, own, think, write, transcribe, speak, greet: greet ?? speak, command, cardOnly, log, pickup });
     // The caller's audio arriving means their side of the call is connected.
     this.connected = new Promise((resolve) => (this.onConnected = resolve));
     // The greeting's language until the caller's first full sentence settles it.
@@ -136,6 +137,7 @@ export class PhoneCall {
 
   /** Pick up: say hello. */
   async begin() {
+    if (this.cardOnly) return;
     const hello = this.personal ? "Hello! How can I help you?" : greeting({ ownerName: this.ownerName, custom: this.own.greeting, language: this.own.language });
     this.greeted = hello;
     this.log(`answered a call from ${this.callerName || "someone"}`);
@@ -210,6 +212,16 @@ export class PhoneCall {
     }
     this.transcript.push({ who: "caller", text });
     this.log(`caller (${Date.now() - heard} ms to text): ${text}`);
+    if (this.cardOnly) {
+      try {
+        let answer = "";
+        for await (const chunk of this.think(this.prompt(), signal)) answer += chunk;
+        if (!signal.aborted && answer.trim()) this.transcript.push({ who: "assistant", text: answer.trim() });
+      } catch (error) {
+        if (!signal.aborted) this.log(`reply failed: ${error.message}`);
+      }
+      return;
+    }
     const splitter = new SentenceSplitter();
     let spoken = "";
     let end = false;

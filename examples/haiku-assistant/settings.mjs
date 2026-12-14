@@ -103,9 +103,8 @@ const TEXT = {
     model: "Model",
     stt: "Speech-to-text key (ElevenLabs)",
     sttHint: "Lets the bot understand your voice questions.",
-    tts: "Text-to-speech key (ElevenLabs)",
-    ttsHint: "Adds a spoken version of answers to the bot's cards (bots never speak in meetings).",
-    voice: "Voice id (optional)",
+    tts: "Previously saved text-to-speech key",
+    ttsHint: "Haiku no longer uses this key. You may remove it.",
     keep: "Leave empty to keep the current key",
     none: "Not set",
     save: "Save",
@@ -148,12 +147,11 @@ ${current ? `<span class="current">${escape(mask(current))}</span><button class=
 ${secretField("anthropic_key", t.anthropic, t.anthropicHint)}
 <label for="model">${escape(t.model)}</label><select id="model" name="model">${MODELS.map((name) => `<option${name === model ? " selected" : ""}>${escape(name)}</option>`).join("")}</select>
 ${secretField("stt_key", t.stt, t.sttHint)}
-${secretField("tts_key", t.tts, t.ttsHint)}
-<label for="tts_voice">${escape(t.voice)}</label><input id="tts_voice" name="tts_voice" autocomplete="off" value="${escape(values.tts_voice ?? "")}">
+${values.tts_key ? `<label>${escape(t.tts)}</label><small>${escape(t.ttsHint)}</small><span class="current">${escape(mask(values.tts_key))}</span> <button class="link" name="remove" value="tts_key" type="submit">${escape(t.remove)}</button>` : ""}
 <button name="save" value="1" type="submit">${escape(t.save)}</button></form></body></html>`;
 }
 
-/** What a submitted form changes: new keys, the model and voice, a removal. */
+/** What a submitted form changes: new keys, the model, or a removal. */
 export function changesFrom(form) {
   const changes = {};
   const removal = form.get("remove");
@@ -161,16 +159,12 @@ export function changesFrom(form) {
     changes[removal] = null;
     return changes;
   }
-  for (const field of ["anthropic_key", "stt_key", "tts_key"]) {
+  for (const field of ["anthropic_key", "stt_key"]) {
     const value = (form.get(field) ?? "").trim();
     if (value) changes[field] = value.slice(0, 500);
   }
   const model = form.get("model");
   if (MODELS.includes(model)) changes.model = model;
-  if (form.has("tts_voice")) {
-    const voice = form.get("tts_voice").trim();
-    if (/^[A-Za-z0-9_-]{0,64}$/.test(voice)) changes.tts_voice = voice || null;
-  }
   return changes;
 }
 

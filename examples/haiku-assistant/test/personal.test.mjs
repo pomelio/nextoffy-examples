@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { createHmac, randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,12 +14,13 @@ import { SettingsStore as PhoneSettings } from "../../phone-assistant/settings-s
 import { encodeAudio } from "../../phone-assistant/lib.mjs";
 import { frame } from "../../phone-assistant/test/helpers.mjs";
 
-for (const kind of ["haiku", "phone"]) test(`${kind}: personal video call hears the owner and looks only when asked`, { timeout: 20_000, skip: spawnSync("ffmpeg", ["-version"]).status !== 0 }, async (t) => {
+for (const kind of ["haiku", "haiku-legacy", "phone"]) test(`${kind}: personal video call hears the owner and looks only when asked`, { timeout: 20_000, skip: spawnSync("ffmpeg", ["-version"]).status !== 0 }, async (t) => {
   const app = "test-app", secret = "test-secret", installation = randomUUID(), meeting = randomUUID();
+  const isHaiku = kind.startsWith("haiku");
   const dir = await mkdtemp(join(tmpdir(), "nextoffy-personal-test-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const key = Buffer.alloc(32, 7);
-  if (kind === "haiku") await new SettingsStore({ dir, key }).update(installation, { stt_key: "test-stt", tts_key: "test-tts" });
+  if (isHaiku) await new SettingsStore({ dir, key }).update(installation, { stt_key: "test-stt", ...(kind === "haiku-legacy" ? { tts_key: "legacy-tts" } : {}) });
   else await new PhoneSettings({ dir, key }).update(installation, { anthropic_key: "test", elevenlabs_key: "test-speech" });
   const commands = [], requests = [], uploads = [];
   let origin;
@@ -43,10 +44,11 @@ for (const kind of ["haiku", "phone"]) test(`${kind}: personal video call hears 
   mock.listen(0, "127.0.0.1"); await once(mock, "listening");
   t.after(() => { mock.closeAllConnections(); mock.close(); });
   origin = `http://127.0.0.1:${mock.address().port}`;
-  const botPath = kind === "haiku" ? new URL("../bot.mjs", import.meta.url) : new URL("../../phone-assistant/bot.mjs", import.meta.url);
+  const botPath = isHaiku ? new URL("../bot.mjs", import.meta.url) : new URL("../../phone-assistant/bot.mjs", import.meta.url);
   const bot = spawn(process.execPath, [botPath.pathname], { env: {
     PATH: process.env.PATH, BOT_PORT: "0", BOT_APP_ID: app, BOT_SECRET: secret, ANTHROPIC_API_KEY: "test",
     ANTHROPIC_BASE_URL: origin, NEXTOFFY_URL: origin, SETTINGS_DIR: dir, SETTINGS_KEY: key.toString("base64"),
+    FAKE_SPEECH_TRACE: join(dir, "tts-trace"),
     NODE_OPTIONS: `--import=${new URL("./fake-eleven.mjs", import.meta.url).pathname}`,
   }, stdio: ["ignore", "pipe", "inherit"] });
   t.after(() => bot.kill());
@@ -72,7 +74,13 @@ for (const kind of ["haiku", "phone"]) test(`${kind}: personal video call hears 
   assert.equal(video.status, 0);
   const header = Buffer.alloc(10); header[0] = 3; header[1] = 1;
   ws.send(Buffer.concat([header, video.stdout]));
-  await t.waitFor(() => assert.ok(commands.some(({ name }) => name === "assist.card") && outgoing > 0), { timeout: 6000 });
+  await t.waitFor(() => assert.ok(commands.some(({ name }) => name === "assist.card") && (isHaiku || outgoing > 0)), { timeout: 6000 });
+  if (isHaiku) {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    assert.equal(outgoing, 0, "Haiku must not send any audio frames");
+    const trace = await readFile(join(dir, "tts-trace"), "utf8").catch((error) => { if (error.code === "ENOENT") return ""; throw error; });
+    assert.equal(trace, "", "Haiku must not call text-to-speech even with a legacy key");
+  }
   assert.equal(requests.length, 2);
   assert.ok(requests[0].tools.some((tool) => tool.name === "view_stage"));
   assert.equal(uploads.length, 1);

@@ -2,7 +2,7 @@
   "name": "Haiku Assistant",
   "description": "Your bot drafts chat replies and answers questions about the meeting stage and your work.",
   "abilities": [
-    "llm", "stt", "tts"
+    "llm", "stt"
   ],
   "personal_call_version": 1,
   "personal_call_video": true,
@@ -62,7 +62,7 @@
     }
   ],
   "privacy_url": null,
-  "data_retention": "Each message, the recent conversation, and requested pictures of what the stage shows are sent to Anthropic's API (under your own key if you set one). Voice questions and spoken answers go to ElevenLabs only if you add your own ElevenLabs keys. Photos and clips you ask for go to your NextOffy bot history; pending Webhook events are encrypted until processed or expire after 30 minutes, then only delivery IDs remain for up to seven days; the bot keeps operational logs for up to 30 days, and, if you add them on its settings page, your own keys, model and voice, encrypted, until you remove them.",
+  "data_retention": "Each message, the recent conversation, and requested pictures of what the stage shows are sent to Anthropic's API (under your own key if you set one). Voice questions go to ElevenLabs for speech-to-text only if you add your own key. Answers are shown in private cards. Photos and clips you ask for go to your NextOffy bot history; pending Webhook events are encrypted until processed or expire after 30 minutes, then only delivery IDs remain for up to seven days; the bot keeps operational logs for up to 30 days, and, if you add them on its settings page, your own keys, model and voice, encrypted, until you remove them.",
   "media_url": "ws://127.0.0.1:53710/media",
   "icon_url": "https://haiku.nextoffy.com/icon.png",
   "copilot": [

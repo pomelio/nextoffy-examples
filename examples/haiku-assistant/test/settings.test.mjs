@@ -20,7 +20,7 @@ import {
   signSession,
 } from "../settings.mjs";
 import { SettingsStore, mask, open, seal, settingsKey } from "../settings-store.mjs";
-import { speak, spokenText, transcribe } from "../speech.mjs";
+import { transcribe } from "../speech.mjs";
 
 const INSTALLATION = "0193f2c5-0b1e-7f00-8c61-2d4e9a7b3c10";
 const OTHER = "0193f2c5-0b1e-7f00-8c61-2d4e9a7b3c11";
@@ -79,11 +79,12 @@ test("a form changes only what was filled in", () => {
   assert.deepEqual(changesFrom(new URLSearchParams("anthropic_key=&stt_key=+el-key+&model=claude-opus-5-5&tts_voice=")), {
     stt_key: "el-key",
     model: "claude-opus-5-5",
-    tts_voice: null,
   });
   assert.deepEqual(changesFrom(new URLSearchParams("model=gpt-9&tts_voice=<script>")), {});
   assert.deepEqual(changesFrom(new URLSearchParams("remove=stt_key&stt_key=new")), { stt_key: null });
   assert.deepEqual(changesFrom(new URLSearchParams("remove=model")), {});
+  assert.deepEqual(changesFrom(new URLSearchParams("tts_key=new&tts_voice=voice")), {});
+  assert.deepEqual(changesFrom(new URLSearchParams("remove=tts_key")), { tts_key: null });
 });
 
 test("the page shows masked keys and escapes what it prints", () => {
@@ -91,6 +92,11 @@ test("the page shows masked keys and escapes what it prints", () => {
   assert.ok(html.includes("••••9876") && !html.includes("sk-ant-abcdefgh9876"));
   assert.ok(html.includes("&lt;Jay&gt;") && !html.includes("<Jay>"));
   assert.ok(html.includes('name="csrf" value="tok"'));
+  assert.ok(!html.includes('name="tts_key"'));
+  const legacy = renderPage({ session: { name: "Jay" }, csrf: "tok", values: { tts_key: "old-secret-1234" } });
+  assert.ok(legacy.includes("••••1234") && !legacy.includes("old-secret-1234"));
+  assert.ok(legacy.includes('name="remove" value="tts_key"'));
+  assert.ok(!legacy.includes('name="tts_key"'));
 });
 
 test("the code is redeemed with the app's id and secret", async () => {
@@ -189,9 +195,6 @@ test("speech uses the owner's ElevenLabs key", async () => {
       : new Response(Buffer.from([1, 2, 3]), { status: 200 });
   };
   assert.equal(await transcribe({ key: "el", bytes: Buffer.from([0]), contentType: "audio/mp4", fetch }), "hello");
-  const mp3 = await speak({ key: "el", voice: "bad/voice", text: "Hi", fetch });
-  assert.deepEqual([...mp3], [1, 2, 3]);
+  assert.equal(calls.length, 1);
   assert.equal(calls[0].init.headers["xi-api-key"], "el");
-  assert.match(calls[1].url, /text-to-speech\/21m00Tcm4TlvDq8ikWAM\?/);
-  assert.equal(spokenText("# Title\n\n- **one** [link](https://x)\n![pic](attachment:1)"), "Title\none link");
 });

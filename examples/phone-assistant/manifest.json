@@ -5,11 +5,11 @@
   "delegation_version": 1,
   "personal_call_version": 1,
   "personal_call_video": true,
-  "webhook_url": "https://phone.nextoffy.com/events",
-  "media_url": "wss://phone.nextoffy.com/media",
-  "settings_url": "https://phone.nextoffy.com/settings",
-  "privacy_url": "https://phone.nextoffy.com/privacy",
-  "icon_url": "https://phone.nextoffy.com/icon.png",
+  "webhook_url": "https://phoneassistant.52.65.4.240.sslip.io/events",
+  "media_url": "wss://phoneassistant.52.65.4.240.sslip.io/media",
+  "settings_url": "https://phoneassistant.52.65.4.240.sslip.io/settings",
+  "privacy_url": "https://phoneassistant.52.65.4.240.sslip.io/privacy",
+  "icon_url": "https://phoneassistant.52.65.4.240.sslip.io/icon.png",
   "data_retention": "During a call it answers, the caller's voice goes to ElevenLabs (speech to text), the conversation to Anthropic (Claude), and its replies to ElevenLabs (text to speech), all under your own keys. In a private call you start, your voice goes to ElevenLabs and your questions to Anthropic the same way; when you share video and ask about it, one picture of what you show goes to Anthropic and is attached to the answer card in your NextOffy bot history. Audio and video are handled in memory and never stored by the bot. After a call it answers it sends you a note in NextOffy. It keeps your keys, voice, greeting and instructions, encrypted, until you remove them, and operational logs (including what was said) for up to 30 days.",
   "features": [
     {

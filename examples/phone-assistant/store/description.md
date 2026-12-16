@@ -29,7 +29,7 @@ Start a private voice or video call with it from your profile and ask your quest
 - In a private call, a picture of what you show goes to Anthropic only when you ask about it, and is attached to the answer card in your NextOffy bot history.
 - Your keys, voice, greeting and instructions are kept encrypted until you remove them. Operational logs, including what was said, are kept for up to 30 days.
 
-Read the full [privacy policy](https://phone.nextoffy.com/privacy).
+Read the full [privacy policy](https://phoneassistant.52.65.4.240.sslip.io/privacy).
 
 ## Questions
 

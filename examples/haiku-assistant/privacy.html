@@ -22,16 +22,16 @@
 <ul>
 <li><b>Draft replies.</b> The message and the recent conversation are sent to Anthropic's API (Claude Haiku) to write a draft. The draft waits in NextOffy until you send, edit or discard it; the bot never sends anything for you.</li>
 <li><b>Questions about your work.</b> Your question and the calendar entries, tasks, workspaces and meetings needed to answer it are sent to Anthropic's API. The answer is a private card that only you see.</li>
-<li><b>Typed questions only.</b> It takes no voice questions and no private calls, and sends nothing to a speech service. Meeting audio is handled in memory only, for clips you ask for.</li>
+<li><b>Typed questions only.</b> It takes no voice questions and no private calls, and sends nothing to a speech service. Meeting audio is handled in memory and used only as the sound of clips you ask for.</li>
 <li><b>Pictures.</b> The bot never sends a video stream anywhere. Only when you ask about what the meeting, your camera or your screen shows does it take a still picture and send it to Anthropic's API with your question.</li>
-<li><b>Photos and clips you ask for.</b> When you ask it to take a photo or record a short clip (up to 30 seconds) of what a meeting shows, it uploads them to your NextOffy bot history (only you can see them there, until you delete them) and sends the photo, or one frame of the clip, to Anthropic's API to describe it.</li>
+<li><b>Photos and clips you ask for.</b> When you ask it to take a photo or record a short clip (up to 30 seconds, with the meeting's sound) of what a meeting shows, it uploads them to your NextOffy bot history (only you can see them there, until you delete them) and sends the photo, or one frame of the clip, to Anthropic's API to describe it.</li>
 </ul>
 <p>Anthropic processes this data under its commercial API terms, under your own key when you add one.</p>
 
 <h2>What it keeps</h2>
 <ul>
 <li>Pending webhook events are encrypted on this host until processed or until they expire after 30 minutes. Only delivery IDs are kept for up to seven days, to prevent duplicate processing.</li>
-<li>Audio, pictures and video from meetings and calls are processed in memory and never stored by the bot.</li>
+<li>The bot itself stores no meeting audio, pictures or video. Only the photos and clips you ask for are kept, in your NextOffy bot history, until you delete them; all other meeting audio and video is handled in memory and discarded.</li>
 <li>Your saved settings, encrypted, for your installation only, until you remove them there or uninstall it. NextOffy never sees your keys.</li>
 <li>Operational logs for up to 30 days, to fix problems.</li>
 </ul>

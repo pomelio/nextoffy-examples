@@ -37,7 +37,7 @@ Start a private voice or video call with it from your profile and ask your quest
 - Voice questions go to ElevenLabs under your own key.
 - Photos and clips you ask for are kept in your NextOffy bot history until you delete them. Operational logs are kept for up to 30 days, and your own keys encrypted until you remove them.
 
-Read the full [privacy policy](https://haiku.nextoffy.com/privacy).
+Read the full [privacy policy](https://haikuassistant.52.65.4.240.sslip.io/privacy).
 
 ## Questions
 

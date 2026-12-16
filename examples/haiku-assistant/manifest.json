@@ -23,7 +23,7 @@
     {
       "id": "account-queries",
       "name": "Answer questions about your work",
-      "description": "Reads authorized calendar entries, tasks, workspaces and meetings to answer questions.",
+      "description": "Reads authorized calendar entries, tasks and meetings to answer questions (and the names of your workspaces, to find them in).",
       "commands": ["assist.card"],
       "scopes": ["calendar.read", "tasks.read", "meetings.read"]
     }

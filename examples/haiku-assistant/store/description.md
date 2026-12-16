@@ -12,7 +12,7 @@ When a message arrives, it reads the recent conversation and prepares a reply. T
 
 ### Answers questions about your work
 
-Open the bot ball and ask "What's on tomorrow?" or "Which tasks are due this week?". It reads the calendar entries, tasks, workspaces and meetings you allowed it to see and answers on a private card.
+Open the bot ball and ask "What's on tomorrow?" or "Which tasks are due this week?". It reads the calendar entries, tasks and meetings you allowed it to see (and the names of your workspaces, to find them in) and answers on a private card.
 
 ### Helps in meetings
 

@@ -49,6 +49,12 @@ export function webhookHandler({ appId, verify, onEvent, accept, onError = () =>
         reply(400);
         return true;
       }
+      // The developer site's review checks the endpoint with a signed `ping`
+      // for a made-up installation: acknowledge it and do nothing else.
+      if (event.type === "ping") {
+        reply(204);
+        return true;
+      }
       const key = `${event.installation}:${event.id}`;
       if (accept) {
         try {

@@ -83,3 +83,7 @@ Each turn costs one speech-to-text request, one Claude request and text to speec
 ## Privacy
 
 Audio is handled in memory only. The caller's words go to ElevenLabs and Claude under the owner's keys, and only for this call. The bot logs the conversation for operations. Say so in your `data_retention` and privacy policy, and tell callers they're speaking with an assistant (the default greeting does).
+
+## Store listing
+
+`store/` holds what the bot store shows: `listing.json` (subtitle, category, monthly price, support page), `description.md` (the product page), `icon.png` (1024×1024) and three 1920×1080 screenshots taken in NextOffy. To list the bot, open it on the developer site, upload the icon and screenshots in its **Store listing** panel, paste the fields and the product page, save, and send it for review. See [Store listing](https://developer.nextoffy.com/docs/store-listing) for the rules.

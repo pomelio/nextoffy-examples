@@ -87,3 +87,7 @@ acknowledging them, and retains only delivery IDs after processing. Its
 
 Build the container from the examples repository root with
 `docker build -f examples/haiku-assistant/Dockerfile -t haiku-assistant .`.
+
+## Store listing
+
+`store/` holds what the bot store shows: `listing.json` (subtitle, category, monthly price, support page), `description.md` (the product page), `icon.png` (1024×1024) and three 1920×1080 screenshots taken in NextOffy. To list the bot, open it on the developer site, upload the icon and screenshots in its **Store listing** panel, paste the fields and the product page, save, and send it for review. See [Store listing](https://developer.nextoffy.com/docs/store-listing) for the rules.

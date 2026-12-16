@@ -2,7 +2,7 @@
 # The base must contain the exact dependencies in package-lock.json.
 ARG BASE_IMAGE=haiku-assistant:0303773
 FROM ${BASE_IMAGE}
-COPY examples/haiku-assistant/*.mjs examples/haiku-assistant/icon.png /bot/
+COPY examples/haiku-assistant/*.mjs examples/haiku-assistant/icon.png examples/haiku-assistant/privacy.html /bot/
 COPY examples/haiku-assistant/settings-locales.json /bot/
 COPY examples/phone-assistant/call.mjs examples/phone-assistant/lib.mjs examples/phone-assistant/speech.mjs examples/phone-assistant/voices.mjs /phone-assistant/
 COPY examples/phone-assistant/call-locales.json /phone-assistant/

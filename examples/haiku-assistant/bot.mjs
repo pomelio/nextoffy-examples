@@ -107,6 +107,8 @@ async function waitForStage(key) {
 // NextOffy takes PNG, JPEG, WebP or GIF icons (icon.svg is the source;
 // icon.png is it rendered at 256 × 256).
 const ICON = readFileSync(new URL("./icon.png", import.meta.url));
+// The privacy policy the manifest links to (`privacy_url`).
+const PRIVACY = readFileSync(new URL("./privacy.html", import.meta.url));
 const log = (...parts) => console.log(new Date().toISOString().slice(11, 19), ...parts);
 
 /** One media channel for owner-requested stage captures. */
@@ -456,6 +458,10 @@ const server = createServer(async (request, response) => {
     return;
   }
   // The picture on the bot ball (manifest `icon_url`).
+  if (request.url === "/privacy") {
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=3600" }).end(PRIVACY);
+    return;
+  }
   if (request.url === "/icon.png") {
     response.writeHead(200, { "content-type": "image/png", "cache-control": "public, max-age=86400" }).end(ICON);
     return;

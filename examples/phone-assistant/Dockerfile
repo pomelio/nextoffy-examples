@@ -7,7 +7,7 @@ RUN apt-get update \
 WORKDIR /bot
 COPY examples/phone-assistant/package.json examples/phone-assistant/package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund && mkdir -p /bot/data && chown node:node /bot/data
-COPY examples/phone-assistant/*.mjs examples/phone-assistant/icon.png ./
+COPY examples/phone-assistant/*.mjs examples/phone-assistant/icon.png examples/phone-assistant/privacy.html ./
 COPY examples/phone-assistant/settings-locales.json ./
 COPY examples/phone-assistant/call-locales.json ./
 COPY examples/phone-assistant/voice-locales.json ./

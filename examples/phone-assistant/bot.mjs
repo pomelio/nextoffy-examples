@@ -220,12 +220,18 @@ const settingsRoutes = settingsHandler({
   },
 });
 const ICON = readFileSync(new URL("./icon.png", import.meta.url));
+// The privacy policy the manifest links to (`privacy_url`).
+const PRIVACY = readFileSync(new URL("./privacy.html", import.meta.url));
 
 const server = createServer(async (request, response) => {
   if (await receiveEvent(request, response)) return;
   if (await settingsRoutes(request, response)) return;
   if (request.url === "/healthz") {
     response.writeHead(200, { "cache-control": "no-store" }).end("ready\n");
+    return;
+  }
+  if (request.url === "/privacy") {
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=3600" }).end(PRIVACY);
     return;
   }
   if (request.url === "/icon.png") {

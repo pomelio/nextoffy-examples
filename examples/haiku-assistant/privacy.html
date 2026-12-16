@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Haiku Assistant privacy policy</title>
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:42rem;margin:3rem auto;padding:0 1rem;color:#1c2230}h1{font-size:1.6rem}h2{font-size:1.15rem;margin-top:2rem}</style>
+</head>
+<body>
+<h1>Haiku Assistant: privacy policy</h1>
+<p>Haiku Assistant is an example bot for NextOffy, run by the NextOffy team. It is an AI assistant. It acts only for the one person who installed it, with the permissions that person granted in NextOffy, and only for the features they turned on.</p>
+
+<h2>What it receives</h2>
+<ul>
+<li><b>Chats.</b> Messages sent to you, and the recent messages of that conversation, to draft a reply.</li>
+<li><b>Your work.</b> When you ask about it: the calendar entries, tasks, workspaces and meetings you allowed it to read.</li>
+<li><b>Meetings it joins beside you.</b> The meeting's audio and the stage: the active speaker, a shared screen, or in a video call the stage video.</li>
+<li><b>Private calls you start with it.</b> When you call it from your profile: your voice, and, only if you share your camera or screen in that call, its video.</li>
+<li><b>Your settings.</b> What you save on its settings page: your own Anthropic or ElevenLabs keys, a model, and any older voice setting.</li>
+</ul>
+
+<h2>What it does with it</h2>
+<ul>
+<li><b>Draft replies.</b> The message and the recent conversation are sent to Anthropic's API (Claude Haiku) to write a draft. The draft waits in NextOffy until you send, edit or discard it; the bot never sends anything for you.</li>
+<li><b>Questions about your work.</b> Your question and the calendar entries, tasks, workspaces and meetings needed to answer it are sent to Anthropic's API. The answer is a private card that only you see.</li>
+<li><b>Voice questions</b> in meetings and private calls are sent to ElevenLabs to turn them into text, under your own ElevenLabs key; without that key it takes no voice questions. Audio is otherwise handled in memory only.</li>
+<li><b>Pictures.</b> The bot never sends a video stream anywhere. Only when you ask about what the meeting, your camera or your screen shows does it take a still picture and send it to Anthropic's API with your question.</li>
+<li><b>Photos and clips you ask for.</b> When you ask it to take a photo or record a short clip (up to 30 seconds) of what a meeting shows, it uploads them to your NextOffy bot history (only you can see them there, until you delete them) and sends the photo, or one frame of the clip, to Anthropic's API to describe it.</li>
+</ul>
+<p>Anthropic and ElevenLabs process this data under their commercial API terms, under your own keys when you add them.</p>
+
+<h2>What it keeps</h2>
+<ul>
+<li>Pending webhook events are encrypted on this host until processed or until they expire after 30 minutes. Only delivery IDs are kept for up to seven days, to prevent duplicate processing.</li>
+<li>Audio, pictures and video from meetings and calls are processed in memory and never stored by the bot.</li>
+<li>Your saved settings, encrypted, for your installation only, until you remove them there or uninstall it. NextOffy never sees your keys.</li>
+<li>Operational logs for up to 30 days, to fix problems.</li>
+</ul>
+<p>Nothing is sold or shared for any other purpose.</p>
+
+<h2>Your choices</h2>
+<p>In NextOffy, Settings → Bots, you can turn each feature off, narrow what it may read, pause the bot or uninstall it at any time; it then receives nothing more.</p>
+
+<h2>Contact</h2>
+<p>Questions about your data: <a href="mailto:nextoffy@gmail.com">nextoffy@gmail.com</a>.</p>
+<p>Last updated 16 December 2026.</p>
+</body>
+</html>

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone Assistant privacy policy</title>
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:42rem;margin:3rem auto;padding:0 1rem;color:#1c2230}h1{font-size:1.6rem}h2{font-size:1.15rem;margin-top:2rem}</style>
+</head>
+<body>
+<h1>Phone Assistant: privacy policy</h1>
+<p>Phone Assistant is an example bot for NextOffy, run by the NextOffy team. It is an AI assistant. It acts only for the one person who installed it, with the permissions that person granted in NextOffy, and only for the features they turned on.</p>
+
+<h2>What it receives</h2>
+<ul>
+<li><b>Calls it answers for you.</b> Only while you have Calls delegation turned on in NextOffy and have saved your keys: who is calling, and the sound of the call (everyone but the assistant itself).</li>
+<li><b>Private calls you start with it.</b> When you call it from your profile: your voice, and, only if you share your camera or screen in that call, its video.</li>
+<li><b>Your settings.</b> What you save on its settings page: your Anthropic and ElevenLabs API keys, a model, a voice, a greeting and instructions.</li>
+</ul>
+
+<h2>What it does with it</h2>
+<ul>
+<li><b>Calls it answers.</b> The caller's voice is sent to ElevenLabs to turn it into text, the conversation is sent to Anthropic's API (Claude) to write the assistant's replies, and the replies are sent to ElevenLabs to turn them into speech, all under your own keys and only for that call. Afterwards it sends you a short note in NextOffy about who called and why.</li>
+<li><b>Private calls you start.</b> Your voice is sent to ElevenLabs to turn it into text, your question to Anthropic's API to answer it, and the answer to ElevenLabs to read it out, under your own keys. The answer is also shown on a private card that only you see.</li>
+<li><b>Video in private calls.</b> The bot never sends the video stream anywhere. Only when you ask a question about what you show does it take one still picture of the current video, send it to Anthropic's API with your question, and attach it to the answer card in your NextOffy bot history (only you can see it there, until you delete it).</li>
+</ul>
+<p>Anthropic and ElevenLabs process this data under their commercial API terms, with your keys.</p>
+
+<h2>What it keeps</h2>
+<ul>
+<li>Audio and video are handled in memory and never stored by the bot.</li>
+<li>Your saved settings, encrypted, for your installation only, until you remove them on its settings page or uninstall it.</li>
+<li>Operational logs, including what was said in calls, for up to 30 days, to fix problems.</li>
+</ul>
+<p>Nothing is sold or shared for any other purpose.</p>
+
+<h2>Your choices</h2>
+<p>In NextOffy, Settings → Bots, you can turn each feature off, pause the bot or uninstall it at any time; it then receives nothing more. Turning Calls delegation off in the bot ball stops it answering calls. Remove your keys on its settings page to delete them.</p>
+
+<h2>Contact</h2>
+<p>Questions about your data: <a href="mailto:nextoffy@gmail.com">nextoffy@gmail.com</a>.</p>
+<p>Last updated 16 December 2026.</p>
+</body>
+</html>

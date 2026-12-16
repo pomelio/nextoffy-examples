@@ -1,9 +1,16 @@
 {
   "subtitle": "Chat drafts and meeting help",
   "category": "productivity",
-  "price": "usd_299",
+  "price": "usd_100",
   "icon": "icon.png",
-  "screenshots": ["screenshot-1-install.png", "screenshot-2-bots.png", "screenshot-3-ball.png"],
+  "screenshots": [
+    "screenshot-1-draft-reply.png",
+    "screenshot-2-your-day.png",
+    "screenshot-3-meeting-slide.png"
+  ],
   "description_md": "description.md",
-  "support_url": "https://github.com/pomelio/nextoffy-examples/issues"
+  "support_url": "https://github.com/pomelio/nextoffy-examples/issues",
+  "images": [
+    "how-it-works.png"
+  ]
 }

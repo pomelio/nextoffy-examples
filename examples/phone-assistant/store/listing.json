@@ -1,9 +1,15 @@
 {
   "subtitle": "Answers your calls for you",
   "category": "communication",
-  "price": "usd_499",
+  "price": "usd_100",
   "icon": "icon.png",
-  "screenshots": ["screenshot-1-install.png", "screenshot-2-bots.png", "screenshot-3-ball.png"],
+  "screenshots": [
+    "screenshot-1-call-note.png",
+    "screenshot-2-private-call.png"
+  ],
   "description_md": "description.md",
-  "support_url": "https://github.com/pomelio/nextoffy-examples/issues"
+  "support_url": "https://github.com/pomelio/nextoffy-examples/issues",
+  "images": [
+    "how-it-works.png"
+  ]
 }

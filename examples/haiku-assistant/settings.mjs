@@ -102,8 +102,8 @@ const TEXT = {
     anthropic: "Anthropic API key",
     anthropicHint: "Your own key for Claude. Without one, the provider's key is used.",
     model: "Model",
-    stt: "Speech-to-text key (ElevenLabs)",
-    sttHint: "Lets the bot understand your voice questions.",
+    stt: "Previously saved speech-to-text key (ElevenLabs)",
+    sttHint: "Haiku understands typed questions only and no longer uses this key. You may remove it.",
     tts: "Previously saved text-to-speech key",
     ttsHint: "Haiku no longer uses this key. You may remove it.",
     keep: "Leave empty to keep the current key",
@@ -152,13 +152,17 @@ export function renderPage({ lang = "en", session, csrf, values = {}, notice, me
 <div class="row"><input id="${field}" name="${field}" type="password" autocomplete="off" placeholder="${escape(current ? t.keep : t.none)}">
 ${current ? `<span class="current">${escape(mask(current))}</span><button class="link" name="remove" value="${field}" type="submit">${escape(t.remove)}</button>` : ""}</div>`;
   };
+  // Keys Haiku no longer uses: shown only so they can be removed.
+  const legacyField = (field, label, hint) => values[field]
+    ? `<label>${escape(label)}</label><small>${escape(hint)}</small><span class="current">${escape(mask(values[field]))}</span> <button class="link" name="remove" value="${field}" type="submit">${escape(t.remove)}</button>`
+    : "";
   const model = values.model && MODELS.includes(values.model) ? values.model : MODELS[0];
   return `${head}<p>${escape(t.intro(session.name))}</p>${notice ? `<p class="note">${escape(notice)}</p>` : ""}
 <form method="post" action="${PATH}"><input type="hidden" name="csrf" value="${escape(csrf)}">
 ${secretField("anthropic_key", t.anthropic, t.anthropicHint)}
 <label for="model">${escape(t.model)}</label><select id="model" name="model">${MODELS.map((name) => `<option${name === model ? " selected" : ""}>${escape(name)}</option>`).join("")}</select>
-${secretField("stt_key", t.stt, t.sttHint)}
-${values.tts_key ? `<label>${escape(t.tts)}</label><small>${escape(t.ttsHint)}</small><span class="current">${escape(mask(values.tts_key))}</span> <button class="link" name="remove" value="tts_key" type="submit">${escape(t.remove)}</button>` : ""}
+${legacyField("stt_key", t.stt, t.sttHint)}
+${legacyField("tts_key", t.tts, t.ttsHint)}
 <button name="save" value="1" type="submit">${escape(t.save)}</button></form></body></html>`;
 }
 
@@ -170,10 +174,8 @@ export function changesFrom(form) {
     changes[removal] = null;
     return changes;
   }
-  for (const field of ["anthropic_key", "stt_key"]) {
-    const value = (form.get(field) ?? "").trim();
-    if (value) changes[field] = value.slice(0, 500);
-  }
+  const value = (form.get("anthropic_key") ?? "").trim();
+  if (value) changes.anthropic_key = value.slice(0, 500);
   const model = form.get("model");
   if (MODELS.includes(model)) changes.model = model;
   return changes;

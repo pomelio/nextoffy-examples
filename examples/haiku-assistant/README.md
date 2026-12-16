@@ -1,9 +1,7 @@
 # Haiku Assistant: a NextOffy bot with Claude Haiku
 
-The owner can also start a personal voice or video conversation from their NextOffy profile when that feature is available to their account. Save a speech-to-text key in provider settings. Haiku answers only in cards; it does not generate speech. In a video call the bot takes a fresh stage image only when a question calls for it, and includes the image and answer in a private card. The call is separate from unattended delegation.
-
 A small Node.js bot that drafts chat replies and answers questions in meetings with **Claude Haiku 5.5**
-(`claude-haiku-5-5`).
+(`claude-haiku-5-5`). It understands typed questions only, so an Anthropic API key is all it needs.
 
 NextOffy delivers signed events to the bot's Webhook. The bot runs commands through GraphQL. For each
 message someone sends to the person who installed it, the bot reads the
@@ -30,7 +28,6 @@ Explicit requests such as “Take a picture” or “Record a 3 second video” 
 | `still.mjs` | one JPEG frame of a clip (ffmpeg on the PATH) |
 | `settings.mjs` | the provider settings page: redeems NextOffy's one-time code, a signed session cookie, CSRF, security headers, the form |
 | `settings-store.mjs` | each installation's own keys and model, sealed with AES-256-GCM (installation and field as additional data) |
-| `speech.mjs` | ElevenLabs speech-to-text for voice questions using the owner's key |
 | `manifest.json` | the bot's manifest, with its bot ball entries (`copilot`) and icon |
 | `scripts/register-local.mjs` | local setup: create, approve and install the bot, write its secret |
 | `.env.example` | Configuration template. Copy it to the git-ignored `.env` |
@@ -41,7 +38,7 @@ For Bot Ball questions, Claude can call tools to read the current conversation, 
 
 ## Provider settings
 
-The bot's settings page (`settings_url`, here `/settings` on the bot's own HTTP server) is where each owner sets what the provider keeps for them: their own **Anthropic API key and model** (otherwise the server's key and `claude-haiku-5-5`), an **ElevenLabs speech-to-text key** (voice questions; without one the bot asks for it); its answers always appear in cards.
+The bot's settings page (`settings_url`, here `/settings` on the bot's own HTTP server) is where each owner sets what the provider keeps for them: their own **Anthropic API key and model** (otherwise the server's key and `claude-haiku-5-5`). Nothing else: Haiku understands typed questions only (its manifest declares no `stt` ability, so NextOffy offers no voice questions for it, and it takes no private calls), so the owner's Anthropic key is the only key it can use. A speech-to-text or text-to-speech key saved by an earlier version is shown masked with **Remove** only. Its answers always appear in cards.
 
 1. In NextOffy, the bot's **Provider settings ↗** opens `/settings?nextoffy_code=…&installation=…` in the browser.
 2. The bot redeems the code (GraphQL `redeemBotSettings` with HTTP Basic `BOT_APP_ID:BOT_SECRET`) and learns the installation and who came (id, name).

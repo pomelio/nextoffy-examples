@@ -20,13 +20,9 @@ Open the bot ball and ask "What's on tomorrow?" or "Which tasks are due this wee
 - Ask it to take a photo or a short clip (up to 30 seconds) of the stage. They go to your NextOffy bot history.
 - Point your camera at something and ask "What am I looking at?" or "Read this sign for me".
 
-### Talks with you in a private call
-
-Start a private voice or video call with it from your profile and ask your questions out loud. It answers on private cards. Share your camera or screen and ask about what you show, and it looks at a picture of it.
-
 ## Before you start
 
-- **Voice questions** need your own ElevenLabs key for speech-to-text, added on its settings page. Typed questions work without it.
+- **Typed questions only.** Ask it by typing; it takes no voice questions or calls, so no speech key is needed.
 - **Your own Claude key** is optional: add an Anthropic key and choose a model on its settings page, and your requests use it.
 - **Price.** Try it free for 7 days, then **$1.00 a month**. Cancel any time in the bot store.
 
@@ -34,7 +30,6 @@ Start a private voice or video call with it from your profile and ask your quest
 
 - Messages and the recent conversation go to Anthropic's API to draft a reply; the calendar entries, tasks and meetings needed for an answer go there too.
 - Audio, pictures and video are handled in memory. A picture goes to Anthropic only when you ask about it.
-- Voice questions go to ElevenLabs under your own key.
 - Photos and clips you ask for are kept in your NextOffy bot history until you delete them. Operational logs are kept for up to 30 days, and your own keys encrypted until you remove them.
 
 Read the full [privacy policy](https://haikuassistant.52.65.4.240.sslip.io/privacy).

@@ -1,9 +1,7 @@
 {
   "name": "Haiku Assistant",
-  "description": "Drafts replies to your chat messages, answers your questions about a meeting's stage and your calendar and tasks, and talks with you in a private voice or video call you start from your profile. Its answers are private cards only you see.",
-  "abilities": ["llm", "stt"],
-  "personal_call_version": 1,
-  "personal_call_video": true,
+  "description": "Drafts replies to your chat messages and answers your typed questions about a meeting's stage and your calendar and tasks. Its answers are private cards only you see.",
+  "abilities": ["llm"],
   "scopes": ["chats.read", "chats.write", "meetings.read", "meetings.join", "meetings.listen", "meetings.video", "calendar.read", "tasks.read"],
   "settings_url": "http://127.0.0.1:53710/settings",
   "features": [
@@ -28,17 +26,10 @@
       "description": "Reads authorized calendar entries, tasks, workspaces and meetings to answer questions.",
       "commands": ["assist.card"],
       "scopes": ["calendar.read", "tasks.read", "meetings.read"]
-    },
-    {
-      "id": "private-call",
-      "name": "Talk with me in a private call",
-      "description": "Start a private voice or video call with it from your profile and ask questions aloud. It answers on private cards. If you share your camera or screen and ask about it, it looks at a picture of what you show.",
-      "commands": ["assist.card"],
-      "scopes": ["meetings.join", "meetings.listen", "meetings.video"]
     }
   ],
   "privacy_url": null,
-  "data_retention": "Each message and the recent conversation are sent to Anthropic's API (Claude Haiku) to draft a reply. When you ask about your work, the calendar entries, tasks, workspaces and meetings needed for the answer are sent to Anthropic. In meetings and in private calls you start, audio is handled in memory; your voice questions go to ElevenLabs for speech-to-text under your own key, and pictures of what the stage, camera or screen shows go to Anthropic only when you ask about them. Answers are shown in private cards. Photos and clips you ask for go to your NextOffy bot history. Pending webhook events are encrypted until processed or expire after 30 minutes, then only delivery IDs remain for up to seven days; the bot keeps operational logs for up to 30 days, and, if you add them on its settings page, your own keys and model, plus any legacy voice setting, encrypted, until you remove them.",
+  "data_retention": "Each message and the recent conversation are sent to Anthropic's API (Claude Haiku) to draft a reply. When you ask about your work, the calendar entries, tasks, workspaces and meetings needed for the answer are sent to Anthropic. It understands typed questions only and sends nothing to a speech service. In meetings, audio is handled in memory, and pictures of what the stage or camera shows go to Anthropic only when you ask about them. Answers are shown in private cards. Photos and clips you ask for go to your NextOffy bot history. Pending webhook events are encrypted until processed or expire after 30 minutes, then only delivery IDs remain for up to seven days; the bot keeps operational logs for up to 30 days, and, if you add them on its settings page, your own Anthropic key and model, plus any voice key or setting an earlier version kept, encrypted, until you remove them.",
   "media_url": "ws://127.0.0.1:53710/media",
   "icon_url": "https://haikuassistant.52.65.4.240.sslip.io/icon.png",
   "copilot": [

@@ -39,13 +39,10 @@ import {
 } from "./lib.mjs";
 import { StageRecorder, clipToMp4, parseAudioFrame } from "./clip.mjs";
 import { settingsHandler } from "./settings.mjs";
-import { speechErrorCard, transcribe } from "./speech.mjs";
 import { SettingsStore, settingsKey } from "./settings-store.mjs";
 import { StageSnapshots } from "./stage.mjs";
 import { cardMarkdown, runAgent, runDraftAgent } from "./agent.mjs";
 import { parseVideoFrame } from "./video.mjs";
-import { PhoneCall } from "../phone-assistant/call.mjs";
-import { transcribe as transcribePcm } from "../phone-assistant/speech.mjs";
 
 const PORT = Number(process.env.BOT_PORT ?? 53710);
 const SECRET = process.env.BOT_SECRET;
@@ -91,14 +88,12 @@ async function claudeFor(installation) {
 const allowReply = rateLimiter(15_000);
 /** Media belongs to an installation, including when two owners share a room. */
 const rooms = new Map();
-// Personal calls use media.2 and may coexist with a Bot Ball media.1 session.
-const personalRooms = new Map();
 const roomKey = (installation, meeting) => `${installation}:${meeting}`;
 
 async function waitForStage(key) {
   const deadline = Date.now() + 3000;
   do {
-    const room = [rooms.get(key), personalRooms.get(key)].find((candidate) => candidate?.seesVideo);
+    const room = rooms.get(key);
     if (room?.seesVideo) return room;
     await pause(100);
   } while (Date.now() < deadline);
@@ -239,28 +234,15 @@ function eventHandler(call) {
     const where = { reply_to: ask, ...(meeting ? { meeting } : {}), ...(conversation ? { conversation } : {}) };
     const own = await settingsOf(event.installation);
     let text = String(event.data.text ?? "").trim();
-    // A voice question: the owner's own speech-to-text key turns it into text.
-    if (audio?.file) {
-      if (!own.stt_key) {
-        await call("assist.card", {
-          installation: event.installation,
-          markdown: "# Voice questions need a key\n\nOpen Provider settings and add an ElevenLabs speech-to-text key, or type your question.",
-          ...where,
-        }).catch((error) => log(`the card was not shown: ${error.message}`));
-        return;
-      }
-      try {
-        const { url } = await call("files.download", { installation: event.installation, file: audio.file });
-        const recording = await fetch(url);
-        if (!recording.ok) throw new Error(`download answered ${recording.status}`);
-        const heard = await transcribe({ key: own.stt_key, bytes: Buffer.from(await recording.arrayBuffer()), contentType: audio.content_type });
-        await call("copilot.transcript", { installation: event.installation, ask, text: heard || "…" });
-        text = [text, heard].filter(Boolean).join("\n");
-      } catch (error) {
-        log(`speech to text failed: ${error.message}`);
-        await call("assist.card", { installation: event.installation, markdown: speechErrorCard(error), ...where }).catch(() => undefined);
-        return;
-      }
+    // Haiku Assistant understands typed questions only: it keeps no
+    // speech-to-text key, so a recording is never downloaded.
+    if (audio?.file && !text) {
+      await call("assist.card", {
+        installation: event.installation,
+        markdown: "# Please type your question\n\nHaiku Assistant understands typed questions only.",
+        ...where,
+      }).catch((error) => log(`the card was not shown: ${error.message}`));
+      return;
     }
     if (!text) return;
     log(`question (${context})`);
@@ -365,78 +347,6 @@ const { command: call } = botClient({
   appId, secret: SECRET, privateKey, origin: process.env.NEXTOFFY_URL ?? "http://localhost:53173",
 });
 
-/** An explicit owner-initiated call: process pictures only on a tool request. */
-async function personalMediaSession(socket, signedInstallation) {
-  const start = await new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(null), 10_000);
-    socket.once("message", (data, binary) => {
-      clearTimeout(timer);
-      try { resolve(binary ? null : JSON.parse(String(data))); } catch { resolve(null); }
-    });
-    socket.once("close", () => { clearTimeout(timer); resolve(null); });
-  });
-  if (start?.type !== "start" || !start.personal_call || start.installation !== signedInstallation || !start.meeting) {
-    socket.close(1008); return;
-  }
-  const own = await settingsOf(start.installation);
-  if (!own.stt_key) {
-    await call("assist.card", { installation: start.installation, meeting: start.meeting,
-      markdown: "# Speech-to-text key needed\n\nAdd an ElevenLabs speech-to-text key in provider settings to use personal calls." }).catch(() => {});
-    socket.close(1000); return;
-  }
-  const snapshots = new StageSnapshots(() => socket.send(JSON.stringify({ type: "keyframe" })));
-  const key = roomKey(start.installation, start.meeting);
-  const room = {
-    seesVideo: Boolean(start.video?.receive),
-    freshPicture: () => snapshots.capture(),
-    recordClip: async () => null,
-  };
-  personalRooms.set(key, room);
-  const stop = () => {
-    snapshots.close();
-    if (personalRooms.get(key) === room) personalRooms.delete(key);
-  };
-  socket.on("message", (data, binary) => {
-    if (!binary) {
-      try { if (JSON.parse(String(data)).type === "stop") stop(); } catch { /* Ignore malformed control frames. */ }
-      return;
-    }
-    const video = parseVideoFrame(data);
-    if (video && start.video?.receive) snapshots.offer(video.accessUnit);
-  });
-  socket.on("close", stop);
-  const { client, model } = await claudeFor(start.installation);
-  const read = (name, params = {}) => call(name, { installation: start.installation, ...params });
-  const phone = new PhoneCall({
-    ws: socket, start, own: {}, log, cardOnly: true,
-    command: read,
-    transcribe: (pcm, signal, language) => transcribePcm({ key: own.stt_key, pcm, language, signal }),
-    async *think({ messages }, signal) {
-      const question = messages.at(-1)?.content ?? "";
-      const result = await runAgent({ client, model, question, context: "a private call with the owner", handlers: {
-        async view_stage() {
-          if (!start.video?.receive) throw new Error("Video is not shared in this call.");
-          const image = await snapshots.capture();
-          if (!image || signal.aborted) throw new Error("No fresh stage image is available.");
-          const ticket = await read("files.upload", { name: "meeting-stage.jpg", content_type: "image/jpeg", size: image.length });
-          const put = await fetch(ticket.upload_url, { method: "PUT", body: image, headers: { "content-type": "image/jpeg" }, signal });
-          if (!put.ok) throw new Error(`Upload answered ${put.status}`);
-          await read("files.complete", { file: ticket.file, sha256: createHash("sha256").update(image).digest("hex") });
-          return { image, attachment: `![Meeting stage](attachment:${ticket.file})` };
-        },
-        async list_calendar({ from, until, search }) { return { data: await read("calendar.list", { from, until, ...(search ? { search } : {}) }) }; },
-        async list_tasks({ workspace }) { return { data: await read("tasks.list", { workspace }) }; },
-        async list_workspaces() { return { data: await read("workspaces.list") }; },
-        async list_meetings({ workspace }) { return { data: await read("meetings.list", workspace ? { workspace } : {}) }; },
-      } });
-      if (signal.aborted) return;
-      await read("assist.card", { meeting: start.meeting, markdown: cardMarkdown(result.answer, result.attachments) });
-      yield result.answer;
-    },
-    write: async () => "",
-  });
-  await phone.begin();
-}
 const handleEvent = eventHandler(call);
 const inbox = process.env.BOT_WEBHOOK_DB
   ? (await import("./webhook-inbox.mjs")).webhookInbox({ file: process.env.BOT_WEBHOOK_DB, secret: SECRET, handleEvent,
@@ -470,7 +380,7 @@ const server = createServer(async (request, response) => {
 });
 const mediaSockets = new WebSocketServer({
   noServer: true,
-  handleProtocols: (protocols) => protocols.has("nextoffy.media.2") ? "nextoffy.media.2" : protocols.has("nextoffy.media.1") ? "nextoffy.media.1" : false,
+  handleProtocols: (protocols) => protocols.has("nextoffy.media.1") ? "nextoffy.media.1" : false,
 });
 
 server.on("upgrade", (request, socket, head) => {
@@ -480,16 +390,13 @@ server.on("upgrade", (request, socket, head) => {
     const session = String(request.headers["x-nextoffy-session"] ?? "");
     const protocols = request.headers["sec-websocket-protocol"]?.split(",").map((p) => p.trim()) ?? [];
     if (request.headers["x-nextoffy-app"] !== appId ||
-        !protocols.some((p) => p === "nextoffy.media.1" || p === "nextoffy.media.2") ||
+        !protocols.includes("nextoffy.media.1") ||
         !verifySignature(SECRET, request.headers["x-nextoffy-signature"], `${installation}.${session}`)) {
       socket.end("HTTP/1.1 401 Unauthorized\r\n\r\n");
       log("refused a media connection with a bad signature");
       return;
     }
-    mediaSockets.handleUpgrade(request, socket, head, (ws) => {
-      if (ws.protocol === "nextoffy.media.2") personalMediaSession(ws, installation).catch((error) => { log(`personal call failed: ${error.message}`); ws.close(1011); });
-      else mediaSession(ws, installation);
-    });
+    mediaSockets.handleUpgrade(request, socket, head, (ws) => mediaSession(ws, installation));
     return;
   }
   socket.end("HTTP/1.1 404 Not Found\r\n\r\n");

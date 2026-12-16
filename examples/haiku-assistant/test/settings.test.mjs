@@ -20,7 +20,6 @@ import {
   signSession,
 } from "../settings.mjs";
 import { SettingsStore, mask, open, seal, settingsKey } from "../settings-store.mjs";
-import { speechErrorCard, transcribe } from "../speech.mjs";
 
 const INSTALLATION = "0193f2c5-0b1e-7f00-8c61-2d4e9a7b3c10";
 const OTHER = "0193f2c5-0b1e-7f00-8c61-2d4e9a7b3c11";
@@ -76,10 +75,12 @@ test("sessions are signed and expire", () => {
 });
 
 test("a form changes only what was filled in", () => {
-  assert.deepEqual(changesFrom(new URLSearchParams("anthropic_key=&stt_key=+el-key+&model=claude-opus-5-5&tts_voice=")), {
-    stt_key: "el-key",
+  assert.deepEqual(changesFrom(new URLSearchParams("anthropic_key=+sk-new+&model=claude-opus-5-5&tts_voice=")), {
+    anthropic_key: "sk-new",
     model: "claude-opus-5-5",
   });
+  // Haiku is text-only: a speech key is never taken, only removed.
+  assert.deepEqual(changesFrom(new URLSearchParams("stt_key=el-key")), {});
   assert.deepEqual(changesFrom(new URLSearchParams("model=gpt-9&tts_voice=<script>")), {});
   assert.deepEqual(changesFrom(new URLSearchParams("remove=stt_key&stt_key=new")), { stt_key: null });
   assert.deepEqual(changesFrom(new URLSearchParams("remove=model")), {});
@@ -92,11 +93,12 @@ test("the page shows masked keys and escapes what it prints", () => {
   assert.ok(html.includes("••••9876") && !html.includes("sk-ant-abcdefgh9876"));
   assert.ok(html.includes("&lt;Jay&gt;") && !html.includes("<Jay>"));
   assert.ok(html.includes('name="csrf" value="tok"'));
-  assert.ok(!html.includes('name="tts_key"'));
-  const legacy = renderPage({ session: { name: "Jay" }, csrf: "tok", values: { tts_key: "old-secret-1234" } });
+  assert.ok(!html.includes('name="tts_key"') && !html.includes('name="stt_key"') && !html.includes("ElevenLabs"));
+  const legacy = renderPage({ session: { name: "Jay" }, csrf: "tok", values: { tts_key: "old-secret-1234", stt_key: "old-speech-5678" } });
   assert.ok(legacy.includes("••••1234") && !legacy.includes("old-secret-1234"));
-  assert.ok(legacy.includes('name="remove" value="tts_key"'));
-  assert.ok(!legacy.includes('name="tts_key"'));
+  assert.ok(legacy.includes("••••5678") && !legacy.includes("old-speech-5678"));
+  assert.ok(legacy.includes('name="remove" value="tts_key"') && legacy.includes('name="remove" value="stt_key"'));
+  assert.ok(!legacy.includes('name="tts_key"') && !legacy.includes('name="stt_key"'));
 });
 
 test("provider settings use the profile language over the browser language", async () => {
@@ -198,34 +200,5 @@ test("open with a code, get a session, save with the CSRF token", async () => {
     assert.equal(bad.response.headers["set-cookie"], undefined);
   } finally {
     await rm(dir, { recursive: true, force: true });
-  }
-});
-
-test("speech uses the owner's ElevenLabs key", async () => {
-  const calls = [];
-  const fetch = async (url, init) => {
-    calls.push({ url, init });
-    return url.includes("speech-to-text")
-      ? new Response(JSON.stringify({ text: " hello " }), { status: 200 })
-      : new Response(Buffer.from([1, 2, 3]), { status: 200 });
-  };
-  assert.equal(await transcribe({ key: "el", bytes: Buffer.from([0]), contentType: "audio/mp4", fetch }), "hello");
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].init.headers["xi-api-key"], "el");
-});
-
-test("voice failures explain rejected keys without exposing provider details", async () => {
-  for (const status of [401, 403, 500]) {
-    await assert.rejects(
-      transcribe({ key: "secret", bytes: Buffer.from([0]), fetch: async () => new Response("private", { status }) }),
-      (error) => {
-        assert.equal(error.status, status);
-        const card = speechErrorCard(error);
-        assert.doesNotMatch(card, /secret|private/);
-        if (status === 401 || status === 403) assert.match(card, /key rejected/);
-        else assert.match(card, /Could not transcribe/);
-        return true;
-      },
-    );
   }
 });

@@ -15,19 +15,18 @@
 <li><b>Chats.</b> Messages sent to you, and the recent messages of that conversation, to draft a reply.</li>
 <li><b>Your work.</b> When you ask about it: the calendar entries, tasks, workspaces and meetings you allowed it to read.</li>
 <li><b>Meetings it joins beside you.</b> The meeting's audio and the stage: the active speaker, a shared screen, or in a video call the stage video.</li>
-<li><b>Private calls you start with it.</b> When you call it from your profile: your voice, and, only if you share your camera or screen in that call, its video.</li>
-<li><b>Your settings.</b> What you save on its settings page: your own Anthropic or ElevenLabs keys, a model, and any older voice setting.</li>
+<li><b>Your settings.</b> What you save on its settings page: your own Anthropic key and a model (and any voice key or setting an earlier version kept, until you remove it).</li>
 </ul>
 
 <h2>What it does with it</h2>
 <ul>
 <li><b>Draft replies.</b> The message and the recent conversation are sent to Anthropic's API (Claude Haiku) to write a draft. The draft waits in NextOffy until you send, edit or discard it; the bot never sends anything for you.</li>
 <li><b>Questions about your work.</b> Your question and the calendar entries, tasks, workspaces and meetings needed to answer it are sent to Anthropic's API. The answer is a private card that only you see.</li>
-<li><b>Voice questions</b> in meetings and private calls are sent to ElevenLabs to turn them into text, under your own ElevenLabs key; without that key it takes no voice questions. Audio is otherwise handled in memory only.</li>
+<li><b>Typed questions only.</b> It takes no voice questions and no private calls, and sends nothing to a speech service. Meeting audio is handled in memory only, for clips you ask for.</li>
 <li><b>Pictures.</b> The bot never sends a video stream anywhere. Only when you ask about what the meeting, your camera or your screen shows does it take a still picture and send it to Anthropic's API with your question.</li>
 <li><b>Photos and clips you ask for.</b> When you ask it to take a photo or record a short clip (up to 30 seconds) of what a meeting shows, it uploads them to your NextOffy bot history (only you can see them there, until you delete them) and sends the photo, or one frame of the clip, to Anthropic's API to describe it.</li>
 </ul>
-<p>Anthropic and ElevenLabs process this data under their commercial API terms, under your own keys when you add them.</p>
+<p>Anthropic processes this data under its commercial API terms, under your own key when you add one.</p>
 
 <h2>What it keeps</h2>
 <ul>

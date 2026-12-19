@@ -199,13 +199,15 @@ export function takeLanguage(text) {
 
 /** What the bot says first: who it is, and an open question, never "leave a message". */
 export function greeting({ ownerName, custom, language }) {
-  if (custom?.trim()) return custom.trim();
   const input = String(language ?? "").toLowerCase();
   const requested = /^zh[-_](tw|hk|mo|hant)/.test(input) ? "zh-TW" : input.split(/[-_]/)[0];
   const locale = Object.hasOwn(greetings.delegated, requested) ? requested : "en";
-  const template = greetings.delegated[locale];
   const fallback = locale === "zh" || locale === "zh-TW" ? "TA" : "the person you called";
-  return template.replace("{owner}", ownerName || fallback).replace("{subject}", ownerName || (locale === "en" ? "They" : fallback));
+  const intro = greetings.disclosure[locale].replace("{owner}", ownerName || fallback);
+  if (custom?.trim().startsWith(intro)) return custom.trim();
+  const template = greetings.delegated[locale];
+  const body = custom?.trim() || template.replace("{subject}", ownerName || (locale === "en" ? "They" : fallback));
+  return `${intro} ${body}`;
 }
 
 /** The system prompt for one call: how to talk, and the agenda by why they call. */

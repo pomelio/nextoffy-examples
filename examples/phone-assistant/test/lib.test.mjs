@@ -116,9 +116,11 @@ test("the end marker hangs up and is never spoken", () => {
 });
 
 test("the greeting and prompts carry the owner, caller and instructions", () => {
-  assert.equal(greeting({ ownerName: "Jay" }), "Hi, this is Jay's assistant. Jay has just stepped away — what's this about?");
+  assert.equal(greeting({ ownerName: "Jay" }), "Hi, I'm Jay's AI assistant. Jay has just stepped away — what's this about?");
   assert.doesNotMatch(greeting({ ownerName: "Jay" }), /message/i);
-  assert.equal(greeting({ ownerName: "Jay", custom: " 你好，我是 Jay 的助理。 " }), "你好，我是 Jay 的助理。");
+  const defaultGreeting = greeting({ ownerName: "Jay" });
+  assert.equal(greeting({ ownerName: "Jay", custom: defaultGreeting }), defaultGreeting);
+  assert.equal(greeting({ ownerName: "Jay", custom: " 你好，我是 Jay 的助理。 " }), "Hi, I'm Jay's AI assistant. 你好，我是 Jay 的助理。");
   const prompt = callPrompt({ ownerName: "Jay", callerName: "Ann", instructions: "Back on Monday.", greeted: "Hi!", now: new Date("2026-12-11T09:00:00Z") });
   assert.match(prompt, /Jay's phone assistant/);
   assert.match(prompt, /talking with Ann/);

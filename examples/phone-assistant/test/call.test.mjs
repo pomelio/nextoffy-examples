@@ -122,7 +122,7 @@ test("a delegated call preserves the owner's custom greeting", async () => {
   const { call } = phone({ start: { ...START, owner: { ...START.owner, language: "zh-CN" } }, own: { language: "en", greeting: "Custom greeting" } });
   await call.begin();
   assert.equal(call.language, "zh");
-  assert.equal(call.greeted, "Custom greeting");
+  assert.match(call.greeted, /^你好，我是 .* 的 AI 助理。 Custom greeting$/);
   await call.leave("test");
   await call.done;
 });

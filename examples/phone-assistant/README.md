@@ -1,6 +1,6 @@
 # Phone Assistant (NextOffy example bot, Node.js)
 
-Calls delegation is currently available only to private test accounts. An owner-only call from your profile is a meeting with just you; it does not connect a bot as a second participant.
+Every delegated call begins with a localized introduction that identifies the bot as the owner’s AI assistant, even when the owner sets a custom greeting. Calls delegation is currently available only to private test accounts. An owner-only call from your profile is a meeting with just you; it does not connect a bot as a second participant.
 
 A bot that **answers your calls while you are away**. It picks up, greets the caller, talks with them in their language, follows your instructions, and hangs up when they're done. Afterwards it sends you a short note in NextOffy: who called, what they wanted, and anything it promised.
 

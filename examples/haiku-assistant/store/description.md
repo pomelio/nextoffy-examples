@@ -22,7 +22,7 @@ Open the bot ball and ask "What's on tomorrow?" or "Which tasks are due this wee
 
 ## Before you start
 
-- **Typed questions only.** Ask it by typing; it takes no voice questions or calls, so no speech key is needed.
+- **Text questions.** Type your question, or use available on-device dictation on iPhone, iPad or Mac. Haiku receives the resulting text, takes no private calls and needs no speech key.
 - **Your own Claude key** is optional: add an Anthropic key and choose a model on its settings page, and your requests use it.
 - **Price.** Free to install during the Bot Store beta. Your own AI provider may charge for usage under its terms.
 

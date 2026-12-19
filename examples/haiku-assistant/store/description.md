@@ -24,7 +24,7 @@ Open the bot ball and ask "What's on tomorrow?" or "Which tasks are due this wee
 
 - **Typed questions only.** Ask it by typing; it takes no voice questions or calls, so no speech key is needed.
 - **Your own Claude key** is optional: add an Anthropic key and choose a model on its settings page, and your requests use it.
-- **Price.** Try it free for 7 days, then **$1.00 a month**. Cancel any time in the bot store.
+- **Price.** Free to install during the Bot Store beta. Your own AI provider may charge for usage under its terms.
 
 ## Your data
 

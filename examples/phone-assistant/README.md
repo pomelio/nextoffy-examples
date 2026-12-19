@@ -1,6 +1,6 @@
 # Phone Assistant (NextOffy example bot, Node.js)
 
-When personal conversations are available, the owner can also call the assistant directly from their profile, without enabling unattended delegation. A personal video call can look at the shared stage when the owner asks and display the screenshot with its answer in a private card. Personal calls require the owner's configured Claude and ElevenLabs keys.
+Calls delegation is currently available only to private test accounts. An owner-only call from your profile is a meeting with just you; it does not connect a bot as a second participant.
 
 A bot that **answers your calls while you are away**. It picks up, greets the caller, talks with them in their language, follows your instructions, and hangs up when they're done. Afterwards it sends you a short note in NextOffy: who called, what they wanted, and anything it promised.
 
@@ -86,4 +86,4 @@ Audio is handled in memory only. The caller's words go to ElevenLabs and Claude 
 
 ## Store listing
 
-`store/` holds what the bot store shows: `listing.json` (subtitle, category, monthly price, support page), `description.md` (the product page), `icon.png` (1024×1024), two 1920×1080 screenshots of the bot at work in NextOffy, and `how-it-works.png`, a picture the product page shows. To list the bot, open it on the developer site, upload the icon and screenshots in its **Store listing** panel and the picture as an image, paste the fields and the product page (replace `how-it-works.png` with the picture's `media:` reference), save, and send it for review. See [Store listing](https://developer.nextoffy.com/docs/store-listing) for the rules.
+`store/` holds what the bot store shows: `listing.json` (subtitle, category, monthly price, support page), `description.md` (the product page), `icon.png` (1024×1024), one current 1920×1080 screenshot of the bot at work in NextOffy, and `how-it-works.png`, a picture the product page shows. Before submitting, capture and add a second current screenshot: the older private-call screenshot does not describe the current product and the store requires at least two. To list the bot, open it on the developer site, upload the icon and screenshots in its **Store listing** panel and the picture as an image, paste the fields and the product page (replace `how-it-works.png` with the picture's `media:` reference), save, and send it for review. See [Store listing](https://developer.nextoffy.com/docs/store-listing) for the rules.

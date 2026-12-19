@@ -4,8 +4,7 @@
   "price": "usd_100",
   "icon": "icon.png",
   "screenshots": [
-    "screenshot-1-call-note.png",
-    "screenshot-2-private-call.png"
+    "screenshot-1-call-note.png"
   ],
   "description_md": "description.md",
   "support_url": "https://github.com/pomelio/nextoffy-examples/issues",

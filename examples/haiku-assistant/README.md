@@ -1,7 +1,7 @@
 # Haiku Assistant: a NextOffy bot with Claude Haiku
 
 A small Node.js bot that drafts chat replies and answers questions in meetings with **Claude Haiku 5.5**
-(`claude-haiku-5-5`). It understands typed questions only, so an Anthropic API key is all it needs.
+(`claude-haiku-5-5`). It receives text questions, so an Anthropic API key is all it needs. Available on-device dictation on iPhone, iPad and Mac can turn speech into text.
 
 NextOffy delivers signed events to the bot's Webhook. The bot runs commands through GraphQL. For each
 message someone sends to the person who installed it, the bot reads the
@@ -38,7 +38,7 @@ For Bot Ball questions, Claude can call tools to read the current conversation, 
 
 ## Provider settings
 
-The bot's settings page (`settings_url`, here `/settings` on the bot's own HTTP server) is where each owner sets what the provider keeps for them: their own **Anthropic API key and model** (otherwise the server's key and `claude-haiku-5-5`). Nothing else: Haiku understands typed questions only (its manifest declares no `stt` ability, so NextOffy offers no voice questions for it, and it takes no private calls), so the owner's Anthropic key is the only key it can use. A speech-to-text or text-to-speech key saved by an earlier version is shown masked with **Remove** only. Its answers always appear in cards.
+The bot's settings page (`settings_url`, here `/settings` on the bot's own HTTP server) is where each owner sets what the provider keeps for them: their own **Anthropic API key and model** (otherwise the server's key and `claude-haiku-5-5`). Nothing else: Haiku receives text questions (its manifest declares no `stt` ability; on supported Apple devices, on-device dictation can turn speech into text, while web voice recording requires bot `stt`) and takes no private calls, so the owner's Anthropic key is the only key it can use. A speech-to-text or text-to-speech key saved by an earlier version is shown masked with **Remove** only. Its answers always appear in cards.
 
 1. In NextOffy, the bot's **Provider settings ↗** opens `/settings?nextoffy_code=…&installation=…` in the browser.
 2. The bot redeems the code (GraphQL `redeemBotSettings` with HTTP Basic `BOT_APP_ID:BOT_SECRET`) and learns the installation and who came (id, name).

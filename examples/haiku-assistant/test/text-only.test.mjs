@@ -25,7 +25,7 @@ test("haiku: no private calls, and voice questions are asked to be typed", { tim
   t.after(() => { mock.closeAllConnections(); mock.close(); });
   const origin = `http://127.0.0.1:${mock.address().port}`;
   const bot = spawn(process.execPath, [new URL("../bot.mjs", import.meta.url).pathname], { env: {
-    PATH: process.env.PATH, BOT_PORT: "0", BOT_APP_ID: app, BOT_SECRET: secret, ANTHROPIC_API_KEY: "test",
+    PATH: process.env.PATH, BOT_PORT: "0", BOT_APP_ID: app, BOT_SECRET: secret, SETTINGS_KEY: Buffer.alloc(32, 7).toString("base64"),
     ANTHROPIC_BASE_URL: origin, NEXTOFFY_URL: origin,
   }, stdio: ["ignore", "pipe", "inherit"] });
   t.after(() => bot.kill());

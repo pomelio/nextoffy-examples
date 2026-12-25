@@ -1,7 +1,7 @@
 # Haiku Assistant: a NextOffy bot with Claude Haiku
 
 A small Node.js bot that drafts chat replies and answers questions in meetings with **Claude Haiku 5.5**
-(`claude-haiku-5-5`). It receives text questions, so an Anthropic API key is all it needs. Available on-device dictation on iPhone, iPad and Mac can turn speech into text.
+(`claude-haiku-5-5`). It receives text questions, so each owner's own Anthropic API key is all it needs; the bot has none itself, and tells an owner without a key on a card. Available on-device dictation on iPhone, iPad and Mac can turn speech into text.
 
 NextOffy delivers signed events to the bot's Webhook. The bot runs commands through GraphQL. For each
 message someone sends to the person who installed it, the bot reads the
@@ -26,6 +26,7 @@ Explicit requests such as “Take a picture” or “Record a 3 second video” 
 | `stage.mjs` | decoding a fresh H.264 keyframe into the screenshot used for a question and its card |
 | `clip.mjs` | recording clips from the media channel: frames since the last keyframe, the room's sound, the MP4 (ffmpeg) |
 | `still.mjs` | one JPEG frame of a clip (ffmpeg on the PATH) |
+| `errors.mjs` | the cards that tell the owner what went wrong: no key, a refused key, no credit, too many requests |
 | `settings.mjs` | the provider settings page: redeems NextOffy's one-time code, a signed session cookie, CSRF, security headers, the form |
 | `settings-store.mjs` | each installation's own keys and model, sealed with AES-256-GCM (installation and field as additional data) |
 | `manifest.json` | the bot's manifest, with its bot ball entries (`copilot`) and icon |
@@ -38,7 +39,7 @@ For Bot Ball questions, Claude can call tools to read the current conversation, 
 
 ## Provider settings
 
-The bot's settings page (`settings_url`, here `/settings` on the bot's own HTTP server) is where each owner sets what the provider keeps for them: their own **Anthropic API key and model** (otherwise the server's key and `claude-haiku-5-5`). Nothing else: Haiku receives text questions (its manifest declares no `stt` ability; on supported Apple devices, on-device dictation can turn speech into text, while web voice recording requires bot `stt`) and takes no private calls, so the owner's Anthropic key is the only key it can use. A speech-to-text or text-to-speech key saved by an earlier version is shown masked with **Remove** only. Its answers always appear in cards.
+The bot's settings page (`settings_url`, here `/settings` on the bot's own HTTP server) is where each owner sets what the provider keeps for them: their own **Anthropic API key and model** (the key is required, the model defaults to `claude-haiku-5-5`). Nothing else: Haiku receives text questions (its manifest declares no `stt` ability; on supported Apple devices, on-device dictation can turn speech into text, while web voice recording requires bot `stt`) and takes no private calls, so the owner's Anthropic key is the only key it can use. A speech-to-text or text-to-speech key saved by an earlier version is shown masked with **Remove** only. Its answers always appear in cards.
 
 1. In NextOffy, the bot's **Provider settings ↗** opens `/settings?nextoffy_code=…&installation=…` in the browser.
 2. The bot redeems the code (GraphQL `redeemBotSettings` with HTTP Basic `BOT_APP_ID:BOT_SECRET`) and learns the installation and who came (id, name).
@@ -53,13 +54,13 @@ Use Node.js 22.12 or later. Install `ffmpeg` on the bot server for stage screens
 
 1. Create a draft in [Your bots](https://developer.nextoffy.com/bots) using
    `manifest.json`. Point `webhook_url` at your public HTTPS `/events` endpoint and
-   `media_url` at `wss://…/media`. Supply your privacy policy before publishing. You can leave out
-   `settings_url` unless you enable provider settings.
-2. Copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY`, `BOT_APP_ID`,
-   and `BOT_SECRET`. For production provider settings, set
-   `NEXTOFFY_URL=https://nextoffy.com`.
+   `media_url` at `wss://…/media`. Point
+   `settings_url` at `/settings`: owners add their Anthropic key there. Supply
+   your privacy policy before publishing.
+2. Copy `.env.example` to `.env` and set `BOT_APP_ID`, `BOT_SECRET`
+   and `SETTINGS_KEY`. In production, set `NEXTOFFY_URL=https://nextoffy.com`.
 3. Run `npm ci` and `npm start`. Install the draft for yourself from its
-   developer page. Open the Bot Ball to wake it and try a chat question or
+   developer page and save your Anthropic key in its provider settings. Open the Bot Ball to wake it and try a chat question or
    share meeting media with it.
 
 For local NextOffy and developer platform checkouts, the manifest's loopback

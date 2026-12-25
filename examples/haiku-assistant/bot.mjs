@@ -19,7 +19,10 @@
 // Claude chooses tools for current context, stage snapshots and clips, and
 // authorized NextOffy reads. Answers and attachments appear on private cards.
 //
-//   cp .env.example .env    # ANTHROPIC_API_KEY, BOT_SECRET
+// The bot has no Anthropic key of its own: each owner saves theirs on the
+// settings page. Without one, the bot says so on a card (errors.mjs).
+//
+//   cp .env.example .env    # BOT_APP_ID, BOT_SECRET, SETTINGS_KEY
 //   npm install && npm start
 
 import { createHash } from "node:crypto";
@@ -37,6 +40,7 @@ import {
   rateLimiter,
   verifySignature,
 } from "./lib.mjs";
+import { MissingKey, errorCard, errorKind, languageOf } from "./errors.mjs";
 import { StageRecorder, clipToMp4, parseAudioFrame } from "./clip.mjs";
 import { settingsHandler } from "./settings.mjs";
 import { SettingsStore, settingsKey } from "./settings-store.mjs";
@@ -50,42 +54,33 @@ if (!SECRET) throw new Error("Set BOT_SECRET to the app signing secret");
 if (process.env.BOT_WEBHOOK_DB && !process.env.BOT_PRIVATE_KEY_FILE) {
   throw new Error("The production webhook worker requires an Ed25519 key");
 }
-// Reads ANTHROPIC_API_KEY (or an `ant auth login` profile).
-const anthropic = new Anthropic();
-/** Each owner's own settings (keys, model) from the settings page, when
- * SETTINGS_KEY is set (settings.mjs, settings-store.mjs). */
-const settings = process.env.SETTINGS_KEY
-  ? new SettingsStore({ dir: process.env.SETTINGS_DIR ?? "./data", key: settingsKey(process.env.SETTINGS_KEY) })
-  : null;
+if (!process.env.SETTINGS_KEY) throw new Error("Set SETTINGS_KEY (openssl rand -base64 32): owners' keys are sealed with it");
+/** Each owner's own settings (key, model) from the settings page
+ * (settings.mjs, settings-store.mjs). */
+const settings = new SettingsStore({ dir: process.env.SETTINGS_DIR ?? "./data", key: settingsKey(process.env.SETTINGS_KEY) });
 /** Anthropic clients for owners' own keys, by key. */
 const ownClients = new Map();
 
-/** The installation's settings (empty without a store or for none). */
+/** The installation's settings (throws when they cannot be read). */
 async function settingsOf(installation) {
-  if (!settings || !installation) return {};
-  try {
-    return await settings.get(installation);
-  } catch (error) {
-    console.log(`settings for ${installation} could not be read: ${error.message}`);
-    return {};
-  }
+  return installation ? settings.get(installation) : {};
 }
 
-/** The Claude client and model to use for an installation: its owner's own
- * key and model when set, otherwise the server's. */
+/** The Claude client and model for an installation, with its owner's own key;
+ * throws `MissingKey` when they saved none. */
 async function claudeFor(installation) {
   const own = await settingsOf(installation);
-  let client = anthropic;
-  if (own.anthropic_key) {
-    client = ownClients.get(own.anthropic_key);
-    if (!client) {
-      client = new Anthropic({ apiKey: own.anthropic_key });
-      ownClients.set(own.anthropic_key, client);
-    }
+  if (!own.anthropic_key) throw new MissingKey();
+  let client = ownClients.get(own.anthropic_key);
+  if (!client) {
+    client = new Anthropic({ apiKey: own.anthropic_key });
+    ownClients.set(own.anthropic_key, client);
   }
-  return { client, model: own.model || MODEL, own: Boolean(own.anthropic_key) };
+  return { client, model: own.model || MODEL };
 }
 const allowReply = rateLimiter(15_000);
+/** A draft that fails over the owner's key is reported once a day, not for every message. */
+const allowDraftError = rateLimiter(24 * 60 * 60 * 1000);
 /** Media belongs to an installation, including when two owners share a room. */
 const rooms = new Map();
 const roomKey = (installation, meeting) => `${installation}:${meeting}`;
@@ -211,6 +206,11 @@ function eventHandler(call) {
       });
     } catch (error) {
       log(`draft preparation failed: ${error.message}`);
+      const kind = errorKind(error);
+      if (!["missing", "rejected", "credit"].includes(kind) || !allowDraftError(`${event.installation}:${kind}`)) return;
+      await call("assist.card", {
+        installation: event.installation, conversation, markdown: errorCard(error, languageOf(text)),
+      }).catch((failure) => log(`the card was not shown: ${failure.message}`));
     }
   }
 
@@ -232,8 +232,7 @@ function eventHandler(call) {
   async function onAsked(event) {
     const { ask, context, meeting, conversation, picture, audio } = event.data;
     const where = { reply_to: ask, ...(meeting ? { meeting } : {}), ...(conversation ? { conversation } : {}) };
-    const own = await settingsOf(event.installation);
-    let text = String(event.data.text ?? "").trim();
+    const text = String(event.data.text ?? "").trim();
     // Haiku Assistant understands typed questions only: it keeps no
     // speech-to-text key, so a recording is never downloaded.
     if (audio?.file && !text) {
@@ -301,7 +300,7 @@ function eventHandler(call) {
       });
     } catch (error) {
       log(`question failed: ${error.message}`);
-      answer = { answer: "# Unable to answer\n\nPlease try again.", attachments: [] };
+      answer = { answer: errorCard(error, languageOf(text)), attachments: [] };
     }
     const markdown = cardMarkdown(answer.answer, answer.attachments);
     try {
@@ -329,16 +328,14 @@ function eventHandler(call) {
   };
 }
 
-/** The settings page (manifest `settings_url`), when SETTINGS_KEY is set. */
-const settingsRoutes = settings
-  ? settingsHandler({
+/** The settings page (manifest `settings_url`). */
+const settingsRoutes = settingsHandler({
       store: settings,
       appId: process.env.BOT_APP_ID ?? "",
       secret: SECRET,
       nextoffyUrl: process.env.NEXTOFFY_URL ?? "http://localhost:53173",
       log,
-    })
-  : null;
+    });
 
 const appId = process.env.BOT_APP_ID;
 const privateKeyPath = process.env.BOT_PRIVATE_KEY_FILE;
@@ -362,7 +359,7 @@ const receiveEvent = webhookHandler({
 
 const server = createServer(async (request, response) => {
   if (await receiveEvent(request, response)) return;
-  if (settingsRoutes && (await settingsRoutes(request, response))) return;
+  if (await settingsRoutes(request, response)) return;
   if (request.url === "/healthz") {
     response.writeHead(200, { "cache-control": "no-store" }).end("ready\n");
     return;
@@ -405,6 +402,5 @@ server.on("upgrade", (request, socket, head) => {
 server.listen(PORT, "127.0.0.1", () => {
   const port = server.address().port;
   log(`Haiku assistant on http://127.0.0.1:${port}/events (model ${MODEL})`);
-  if (settings) log(`settings page on http://127.0.0.1:${port}/settings`);
-  else log("SETTINGS_KEY is not set: no settings page; everyone uses the server's key and model");
+  log(`settings page on http://127.0.0.1:${port}/settings`);
 });

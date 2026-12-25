@@ -48,7 +48,9 @@ test("signed stage question uploads the same fresh screenshot shown to the model
   const dir = await mkdtemp(join(tmpdir(), "haiku-card-test-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const key = Buffer.alloc(32, 9);
-  await new SettingsStore({ dir, key }).update(firstOwner, { tts_key: "legacy-tts" });
+  const store = new SettingsStore({ dir, key });
+  await store.update(firstOwner, { anthropic_key: "mock", tts_key: "legacy-tts" });
+  await store.update(secondOwner, { anthropic_key: "mock" });
   const modelRequests = [], commands = [], uploads = [];
   const mock = createServer(async (req, res) => {
     const chunks = [];
@@ -98,7 +100,7 @@ test("signed stage question uploads the same fresh screenshot shown to the model
   const bot = spawn(process.execPath, [new URL("../bot.mjs", import.meta.url).pathname], {
     env: {
       PATH: process.env.PATH, BOT_PORT: "0", BOT_APP_ID: app, BOT_SECRET: secret,
-      ANTHROPIC_API_KEY: "mock", ANTHROPIC_BASE_URL: origin, NEXTOFFY_URL: origin,
+      ANTHROPIC_BASE_URL: origin, NEXTOFFY_URL: origin,
       SETTINGS_DIR: dir, SETTINGS_KEY: key.toString("base64"), FAKE_SPEECH_TRACE: join(dir, "tts-trace"),
       NODE_OPTIONS: `--import=${new URL("./fake-eleven.mjs", import.meta.url).pathname}`,
     },

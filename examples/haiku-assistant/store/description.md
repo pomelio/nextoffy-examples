@@ -23,8 +23,8 @@ Open the bot ball and ask "What's on tomorrow?" or "Which tasks are due this wee
 ## Before you start
 
 - **Text questions.** Type your question, or use available on-device dictation on iPhone, iPad or Mac. Haiku receives the resulting text, takes no private calls and needs no speech key.
-- **Your own Claude key** is optional: add an Anthropic key and choose a model on its settings page, and your requests use it.
-- **Price.** Free to install during the Bot Store beta. Your own AI provider may charge for usage under its terms.
+- **Your own Claude key** is required: add an Anthropic API key (and choose a model) on its settings page. Without one, the bot tells you so instead of answering.
+- **Price.** The subscription does not include AI usage: Anthropic charges your own account for it.
 
 ## Your data
 

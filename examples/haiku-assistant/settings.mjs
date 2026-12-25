@@ -100,7 +100,7 @@ const TEXT = {
     title: "Haiku Assistant settings",
     intro: (name) => `Signed in from NextOffy as ${name}. These settings are kept by Haiku Assistant's provider, encrypted, for this installation only. NextOffy never sees them.`,
     anthropic: "Anthropic API key",
-    anthropicHint: "Your own key for Claude. Without one, the provider's key is used.",
+    anthropicHint: "Required: the bot works with your own Claude key and does not answer without one.",
     model: "Model",
     stt: "Previously saved speech-to-text key (ElevenLabs)",
     sttHint: "Haiku understands typed questions only and no longer uses this key. You may remove it.",

@@ -46,6 +46,8 @@ The bot's settings page (`settings_url`, here `/settings` on the bot's own HTTP 
 3. It sets a signed cookie (30 minutes, that installation only) and redirects to `/settings`, dropping the code.
 4. Keys are sealed on disk (`SETTINGS_DIR`, `SETTINGS_KEY`) and shown back only as `••••last4`; forms carry a CSRF token; responses send a strict CSP, `no-referrer`, `no-store` and `DENY` framing.
 
+The bot's log is one file a day in `SETTINGS_DIR/logs`, without names, deleted within 30 days (`day-log.mjs`).
+
 Set `BOT_APP_ID`, `SETTINGS_KEY` and `NEXTOFFY_URL` (see `.env.example`). In production the page must be served over https.
 
 ## Run it

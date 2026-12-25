@@ -28,6 +28,7 @@
 import { createHash } from "node:crypto";
 import { botClient } from "../bot-graphql/client.mjs";
 import { webhookHandler } from "../bot-graphql/webhook.mjs";
+import { DayLog } from "./day-log.mjs";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { setTimeout as pause } from "node:timers/promises";
@@ -99,14 +100,20 @@ async function waitForStage(key) {
 const ICON = readFileSync(new URL("./icon.png", import.meta.url));
 // The privacy policy the manifest links to (`privacy_url`).
 const PRIVACY = readFileSync(new URL("./privacy.html", import.meta.url));
-const log = (...parts) => console.log(new Date().toISOString().slice(11, 19), ...parts);
+/** For the process log: starting, and trouble with the log files. */
+const say = (...parts) => console.log(new Date().toISOString().slice(11, 19), ...parts);
+// What the bot did, without names: files deleted within 30 days (day-log.mjs).
+const dayLog = new DayLog({ dir: process.env.SETTINGS_DIR ?? "./data" });
+const log = (...parts) => void dayLog.write(parts.join(" ")).catch((error) => say(`log: ${error.code ?? error.name}`));
+const sweepLog = () => dayLog.sweep().catch((error) => say(`old logs were not deleted: ${error.code ?? error.name}`));
+sweepLog();
+setInterval(sweepLog, 86_400_000).unref();
 
 /** One media channel for owner-requested stage captures. */
 function mediaSession(socket, signedInstallation) {
   let meeting = null;
   let installation = null;
   let ownerName = "you";
-  let title = "";
   let incomingVideoFrames = 0;
   let incomingVideoWindow = Date.now();
   let room = null;
@@ -159,7 +166,6 @@ function mediaSession(socket, signedInstallation) {
       meeting = message.meeting;
       installation = message.installation;
       ownerName = message.owner?.name || "you";
-      title = message.title ?? "";
       room = {
         ownerName,
         seesVideo: Boolean(message.video?.receive),
@@ -173,7 +179,7 @@ function mediaSession(socket, signedInstallation) {
         },
       };
       rooms.set(roomKey(installation, meeting), room);
-      log(`beside ${ownerName} in "${title}"; stage video: ${message.video?.receive ? "yes" : "no"}`);
+      log(`in a meeting beside its owner; stage video: ${message.video?.receive ? "yes" : "no"}`);
     } else if (message.type === "stop") {
       stop();
       log(`left the meeting (${message.reason ?? ""})`);
@@ -401,6 +407,6 @@ server.on("upgrade", (request, socket, head) => {
 
 server.listen(PORT, "127.0.0.1", () => {
   const port = server.address().port;
-  log(`Haiku assistant on http://127.0.0.1:${port}/events (model ${MODEL})`);
-  log(`settings page on http://127.0.0.1:${port}/settings`);
+  say(`Haiku assistant on http://127.0.0.1:${port}/events (model ${MODEL})`);
+  say(`settings page on http://127.0.0.1:${port}/settings`);
 });

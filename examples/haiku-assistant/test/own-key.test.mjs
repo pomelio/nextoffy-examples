@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHmac, randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -88,7 +88,10 @@ test("only the owner's key is used, and its absence is shown in the app", { time
   await message("Hello"); await cardCount(2);
   assert.match(cards[1].markdown, /^# No Anthropic API key/);
   await message("Are you there?");
-  await t.waitFor(() => assert.equal(lines.filter((line) => line.includes("draft preparation failed")).length, 2), { timeout: 6000 });
+  // The bot's log is in its daily file; the process output has only the start.
+  const logged = async () => (await Promise.all((await readdir(join(dir, "logs"))).map((name) => readFile(join(dir, "logs", name), "utf8")))).join("");
+  await t.waitFor(async () => assert.equal((await logged()).split("draft preparation failed").length - 1, 2), { timeout: 6000 });
+  assert.ok(lines.every((line) => /Haiku assistant on|settings page on/.test(line)), lines.join("\n"));
   assert.equal(cards.length, 2);
   assert.deepEqual(keys, []);
 

@@ -12,7 +12,7 @@
   "settings_url": "https://phoneassistant.52.65.4.240.sslip.io/settings",
   "privacy_url": "https://phoneassistant.52.65.4.240.sslip.io/privacy",
   "icon_url": "https://phoneassistant.52.65.4.240.sslip.io/icon.png",
-  "data_retention": "During a call it answers, the caller's voice goes to ElevenLabs (speech to text), the conversation to Anthropic (Claude), and its replies to ElevenLabs (text to speech), all under your own keys. Audio is handled in memory and never stored by the bot. After a call it answers it sends you a note in NextOffy. It keeps your keys, voice, greeting and instructions, encrypted, until you remove them, and operational logs (including what was said) for up to 30 days.",
+  "data_retention": "During a call it answers, the caller's voice goes to ElevenLabs (speech to text), the conversation to Anthropic (Claude), and its replies to ElevenLabs (text to speech), all under your own keys. The caller's audio is handled in memory and never stored by the bot; speech generated for its own sentences is kept to be played again, and deleted when it was not played for 30 days. After a call it answers it sends you a note in NextOffy. It keeps your keys, voice, greeting and instructions, encrypted, until you remove them, and what was said in calls, as text, for up to 30 days; it tells callers so when it picks up.",
   "features": [
     {
       "id": "answer-calls",

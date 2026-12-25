@@ -46,7 +46,7 @@ function callerSays(ws, seq = { n: 0 }, speech = 20) {
   for (let i = 0; i < 40; i += 1) ws.emit("message", encodeAudio(seq.n++, frame(20), 1), true);
 }
 
-function phone({ reply = ["Sure, I'll tell him. ", "Goodbye! [[END]]"], start = START, own = { instructions: "Back on Monday." } } = {}) {
+function phone({ reply = ["Sure, I'll tell him. ", "Goodbye! [[END]]"], start = START, own = { instructions: "Back on Monday." }, log, said } = {}) {
   const ws = new FakeSocket();
   const commands = [];
   const prompts = [];
@@ -67,6 +67,8 @@ function phone({ reply = ["Sure, I'll tell him. ", "Goodbye! [[END]]"], start = 
     },
     write: async () => "Ann will be late.",
     pickup: { wait: 0, lead: 0 },
+    log,
+    said,
   });
   return { ws, call, commands, prompts };
 }
@@ -118,11 +120,24 @@ test("the account language controls a personal greeting and overrides old provid
   await call.done;
 });
 
+test("names and words go to the call log only", async () => {
+  const logged = [];
+  const said = [];
+  const { ws, call } = phone({ log: (...parts) => logged.push(parts.join(" ")), said: (line) => said.push(line) });
+  await call.begin();
+  callerSays(ws);
+  await wait(400);
+  await call.done;
+  assert.deepEqual(said.slice(0, 2), ["answered a call from Ann", "caller: Please tell Jay I'll be late. Bye!"]);
+  assert.match(said[2], /^assistant: Sure, I'll tell him\./);
+  assert.doesNotMatch(logged.join("\n"), /Ann|late|tell him/);
+});
+
 test("a delegated call preserves the owner's custom greeting", async () => {
   const { call } = phone({ start: { ...START, owner: { ...START.owner, language: "zh-CN" } }, own: { language: "en", greeting: "Custom greeting" } });
   await call.begin();
   assert.equal(call.language, "zh");
-  assert.match(call.greeted, /^你好，我是 .* 的 AI 助理。 Custom greeting$/);
+  assert.match(call.greeted, /^你好，我是 .* 的 AI 助理。 通话会转成文字，最多保存 30 天。 Custom greeting$/);
   await call.leave("test");
   await call.done;
 });

@@ -321,7 +321,7 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
           return true;
         }
         const cookie = signSession(key, { installation: visitor.installation, user: visitor.user.id, name: visitor.user.name, language: visitor.user.language }, nowSeconds);
-        log(`settings: ${visitor.user.name} opened installation ${visitor.installation}`);
+        log(`settings: opened for installation ${visitor.installation}`);
         // On to the plain page: the code leaves the address bar and history.
         response.writeHead(303, {
           ...SECURITY_HEADERS,

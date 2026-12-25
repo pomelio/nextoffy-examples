@@ -197,16 +197,28 @@ export function takeLanguage(text) {
   return { text: rest.trim(), language };
 }
 
-/** What the bot says first: who it is, and an open question, never "leave a message". */
+/** The owner's own greeting without the introduction it may hold (one saved
+ * from the template), so that nothing is said twice. */
+function withoutIntro(custom, owner) {
+  let text = custom?.trim() ?? "";
+  for (const locale of Object.keys(greetings.disclosure)) {
+    for (const part of [greetings.disclosure[locale].replace("{owner}", owner), greetings.notice[locale]]) {
+      if (text.startsWith(part)) text = text.slice(part.length).trim();
+    }
+  }
+  return text;
+}
+
+/** What the bot says first: that it is an AI and the call is transcribed, then
+ * an open question, never "leave a message". */
 export function greeting({ ownerName, custom, language }) {
   const input = String(language ?? "").toLowerCase();
   const requested = /^zh[-_](tw|hk|mo|hant)/.test(input) ? "zh-TW" : input.split(/[-_]/)[0];
   const locale = Object.hasOwn(greetings.delegated, requested) ? requested : "en";
   const fallback = locale === "zh" || locale === "zh-TW" ? "TA" : "the person you called";
-  const intro = greetings.disclosure[locale].replace("{owner}", ownerName || fallback);
-  if (custom?.trim().startsWith(intro)) return custom.trim();
+  const intro = `${greetings.disclosure[locale].replace("{owner}", ownerName || fallback)} ${greetings.notice[locale]}`;
   const template = greetings.delegated[locale];
-  const body = custom?.trim() || template.replace("{subject}", ownerName || (locale === "en" ? "They" : fallback));
+  const body = withoutIntro(custom, ownerName || fallback) || template.replace("{subject}", ownerName || (locale === "en" ? "They" : fallback));
   return `${intro} ${body}`;
 }
 

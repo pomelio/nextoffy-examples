@@ -24,6 +24,7 @@ import { WebSocketServer } from "ws";
 
 import { botClient } from "../bot-graphql/client.mjs";
 import { webhookHandler } from "../bot-graphql/webhook.mjs";
+import { CallLog } from "./call-log.mjs";
 import { PhoneCall } from "./call.mjs";
 import { MODEL, greeting, speechOptions, verifySignature } from "./lib.mjs";
 import { phoneTurn } from "./phone-agent.mjs";
@@ -57,6 +58,16 @@ const sweepVoices = () =>
   );
 sweepVoices();
 setInterval(sweepVoices, 86_400_000).unref();
+
+/** What was said in calls: callers are told it is kept for up to 30 days. */
+const callLog = new CallLog({ dir: process.env.SETTINGS_DIR ?? "./data" });
+const sweepCalls = () =>
+  callLog.sweep().then(
+    (gone) => gone && log(`call log: deleted ${gone} days`),
+    (error) => log(`call log: ${error.message}`),
+  );
+sweepCalls();
+setInterval(sweepCalls, 86_400_000).unref();
 
 async function ownSettings(installation) {
   try {
@@ -103,7 +114,7 @@ async function onEvent(event) {
     setTimeout(() => answering.delete(data.call), ANSWER_WAIT_MS).unref();
     try {
       await call("calls.answer", { installation: event.installation, call: data.call });
-      log(`answering a call from ${data.caller?.name || "someone"}`);
+      log("answering a call");
     } catch (error) {
       answering.delete(data.call);
       log(`calls.answer failed: ${error.message}`);
@@ -160,6 +171,7 @@ async function onMedia(ws) {
     callerName: waiting?.caller,
     own,
     log: (...parts) => log(`[${start.meeting.slice(-6)}]`, ...parts),
+    said: (line) => void callLog.write(`[${start.meeting.slice(-6)}] ${line}`).catch((error) => log(`call log: ${error.message}`)),
     command: call,
     transcribe: (pcm, signal, language) => transcribe({ key: own.elevenlabs_key, pcm, language, signal }),
     speak: (text, signal) => voices.speak({ installation: start.installation, key: own.elevenlabs_key, voice: own.voice, text, signal }),

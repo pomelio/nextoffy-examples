@@ -116,11 +116,17 @@ test("the end marker hangs up and is never spoken", () => {
 });
 
 test("the greeting and prompts carry the owner, caller and instructions", () => {
-  assert.equal(greeting({ ownerName: "Jay" }), "Hi, I'm Jay's AI assistant. Jay has just stepped away — what's this about?");
+  assert.equal(greeting({ ownerName: "Jay" }), "Hi, I'm Jay's AI assistant. This call is transcribed, and the text is kept for up to 30 days. Jay has just stepped away — what's this about?");
   assert.doesNotMatch(greeting({ ownerName: "Jay" }), /message/i);
   const defaultGreeting = greeting({ ownerName: "Jay" });
   assert.equal(greeting({ ownerName: "Jay", custom: defaultGreeting }), defaultGreeting);
-  assert.equal(greeting({ ownerName: "Jay", custom: " 你好，我是 Jay 的助理。 " }), "Hi, I'm Jay's AI assistant. 你好，我是 Jay 的助理。");
+  assert.equal(greeting({ ownerName: "Jay", custom: " 你好，我是 Jay 的助理。 " }), "Hi, I'm Jay's AI assistant. This call is transcribed, and the text is kept for up to 30 days. 你好，我是 Jay 的助理。");
+  // One saved from the template before callers were told about the text.
+  assert.equal(greeting({ ownerName: "Jay", custom: "Hi, I'm Jay's AI assistant. Jay has just stepped away — what's this about?" }), defaultGreeting);
+  // The template of another language: introduced once.
+  assert.equal(greeting({ ownerName: "Jay", custom: greeting({ ownerName: "Jay", language: "zh" }) }), "Hi, I'm Jay's AI assistant. This call is transcribed, and the text is kept for up to 30 days. Jay 刚好走开了——请问有什么事？");
+  // Every language tells it.
+  for (const language of ["en", "zh", "zh-TW", "ja", "es"]) assert.match(greeting({ ownerName: "Jay", language, custom: "x" }), /30/);
   const prompt = callPrompt({ ownerName: "Jay", callerName: "Ann", instructions: "Back on Monday.", greeted: "Hi!", now: new Date("2026-12-11T09:00:00Z") });
   assert.match(prompt, /Jay's phone assistant/);
   assert.match(prompt, /talking with Ann/);

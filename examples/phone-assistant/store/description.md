@@ -1,6 +1,6 @@
 ## Never miss what a call was about
 
-When you can't pick up, Phone Assistant answers for you. It is an AI assistant: it first tells the caller it is your AI assistant, talks with them in their language, follows the instructions you gave it and hangs up when they are done. A moment later you get a short note in NextOffy: who called and what they wanted.
+When you can't pick up, Phone Assistant answers for you. It is an AI assistant: it first tells the caller that it is your AI assistant and that the call is transcribed, talks with them in their language, follows the instructions you gave it and hangs up when they are done. A moment later you get a short note in NextOffy: who called and what they wanted.
 
 ## What it does
 
@@ -18,9 +18,9 @@ When you can't pick up, Phone Assistant answers for you. It is an AI assistant: 
 
 ## Your data
 
-- Audio and video are handled in memory and never stored by the bot.
+- The caller's audio is handled in memory and never stored by the bot. Speech it generated for its own sentences is kept to be played again, and deleted when it was not played for 30 days.
 - During a call, speech goes to ElevenLabs (speech-to-text and text-to-speech) and the conversation to Anthropic, all under your keys and only for that call.
-- Your keys, voice, greeting and instructions are kept encrypted until you remove them. Operational logs, including what was said, are kept for up to 30 days.
+- Your keys, voice, greeting and instructions are kept encrypted until you remove them. What was said in calls is kept as text for up to 30 days, and the bot tells callers so when it picks up.
 
 Read the full [privacy policy](https://phoneassistant.52.65.4.240.sslip.io/privacy).
 

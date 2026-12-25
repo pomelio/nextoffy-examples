@@ -1,6 +1,6 @@
 # Phone Assistant (NextOffy example bot, Node.js)
 
-Every delegated call begins with a localized introduction that identifies the bot as the owner’s AI assistant, even when the owner sets a custom greeting. Calls delegation is currently available only to private test accounts. An owner-only call from your profile is a meeting with just you; it does not connect a bot as a second participant.
+Every delegated call begins with a localized introduction that identifies the bot as the owner’s AI assistant and says that the call is transcribed and the text kept for up to 30 days, even when the owner sets a custom greeting. Calls delegation is currently available only to private test accounts. An owner-only call from your profile is a meeting with just you; it does not connect a bot as a second participant.
 
 A bot that **answers your calls while you are away**. It picks up, greets the caller, talks with them in their language, follows your instructions, and hangs up when they're done. Afterwards it sends you a short note in NextOffy: who called, what they wanted, and anything it promised.
 
@@ -29,7 +29,7 @@ caller ──► NextOffy ──call.ringing──► bot (keys saved?) ──ca
    - `{id: 1, kind: "audio", direction: "from_meeting", source: "mix_minus"}`: everyone but the bot, so it never hears itself;
    - `{id: 4, kind: "audio", direction: "to_meeting"}`: the bot's voice.
 4. **Audio** is PCM16 LE, 24 kHz, mono, in 20 ms frames of 480 samples: `[stream u8][kind u8 = 0][seq u32 BE][960 bytes]`. The bot sends its voice on stream 4 **in real time**: one frame every 20 ms, a few frames ahead at most (`Player` in `call.mjs`).
-5. **The greeting and the agenda.** It picks up like a person, not voicemail: "Hi, this is Jay's assistant. Jay has just stepped away — what's this about?" (the owner may write their own, in any language). Claude then follows an agenda (`callPrompt` in `lib.mjs`):
+5. **The greeting and the agenda.** It picks up like a person, not voicemail: "Hi, I'm Jay's AI assistant. This call is transcribed, and the text is kept for up to 30 days. Jay has just stepped away — what's this about?" (the owner may write their own, in any language). Claude then follows an agenda (`callPrompt` in `lib.mjs`):
    - find out why they're calling, and recognise the kind of call: work, a friend, family or school, a delivery or appointment, sales, or something urgent;
    - get only what that kind needs, one question at a time, briefly and without repeating itself;
    - steer back politely when the caller drifts; never promise a callback or a time, never share private details;
@@ -82,7 +82,7 @@ Each turn costs one speech-to-text request, one Claude request and text to speec
 
 ## Privacy
 
-Audio is handled in memory only. The caller's words go to ElevenLabs and Claude under the owner's keys, and only for this call. The bot logs the conversation for operations. Say so in your `data_retention` and privacy policy, and tell callers they're speaking with an assistant (the default greeting does).
+Audio is handled in memory only. The caller's words go to ElevenLabs and Claude under the owner's keys, and only for this call. The bot keeps the conversation as text, one file a day in `SETTINGS_DIR/calls`, deleted within 30 days (`call-log.mjs`), and tells callers so when it picks up; its process log holds no names or words. Say so in your `data_retention` and privacy policy, and tell callers they're speaking with an assistant (the default greeting does).
 
 ## Store listing
 

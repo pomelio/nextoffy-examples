@@ -107,9 +107,10 @@ export class PhoneCall {
    * @param {(text: string, signal: AbortSignal) => AsyncIterable<Buffer>} [options.greet] speaks the greeting (from a cache), else `speak`
    * @param {boolean} [options.cardOnly] return model responses without generating or sending speech
    * @param {(name: string, params: object) => Promise<unknown>} options.command a NextOffy bot command
+   * @param {(line: string) => void} [options.said] keeps what was said (`log` never gets names or words)
    */
-  constructor({ ws, start, callerName, own, think, write, transcribe, speak, greet, command, cardOnly = false, log = () => {}, pickup = { wait: 2_000, lead: 500 } }) {
-    Object.assign(this, { ws, own, think, write, transcribe, speak, greet: greet ?? speak, command, cardOnly, log, pickup });
+  constructor({ ws, start, callerName, own, think, write, transcribe, speak, greet, command, cardOnly = false, log = () => {}, said = () => {}, pickup = { wait: 2_000, lead: 500 } }) {
+    Object.assign(this, { ws, own, think, write, transcribe, speak, greet: greet ?? speak, command, cardOnly, log, said, pickup });
     // The caller's audio arriving means their side of the call is connected.
     this.connected = new Promise((resolve) => (this.onConnected = resolve));
     // The greeting's language until the caller's first full sentence settles it.
@@ -146,7 +147,8 @@ export class PhoneCall {
       ? (personalGreetings.personal[locale] ?? personalGreetings.personal.en)
       : greeting({ ownerName: this.ownerName, custom: this.own.greeting, language: this.locale || this.language });
     this.greeted = hello;
-    this.log(`answered a call from ${this.callerName || "someone"}`);
+    this.log("answered a call");
+    this.said(`answered a call from ${this.callerName || "someone"}`);
     this.transcript.push({ who: "assistant", text: hello });
     this.turn = new AbortController();
     // Audio sent before the caller's phone is connected is lost (they'd hear
@@ -217,7 +219,8 @@ export class PhoneCall {
       this.log(`the call's language: ${this.language}`);
     }
     this.transcript.push({ who: "caller", text });
-    this.log(`caller (${Date.now() - heard} ms to text): ${text}`);
+    this.log(`caller: ${Date.now() - heard} ms to text`);
+    this.said(`caller: ${text}`);
     if (this.cardOnly) {
       try {
         let answer = "";
@@ -267,7 +270,8 @@ export class PhoneCall {
     }
     if (spoken) this.transcript.push({ who: "assistant", text: spoken });
     if (signal.aborted) return;
-    this.log(`assistant (${firstAt ? firstAt - heard : "?"} ms to first words): ${spoken}${end ? " [end]" : ""}`);
+    this.log(`assistant: ${firstAt ? firstAt - heard : "?"} ms to first words${end ? " [end]" : ""}`);
+    this.said(`assistant: ${spoken}${end ? " [end]" : ""}`);
     if (end) {
       await this.player.drained();
       await this.leave("goodbye");

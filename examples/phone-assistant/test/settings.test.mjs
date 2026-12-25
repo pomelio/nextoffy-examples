@@ -94,8 +94,8 @@ test("the template button fills the instructions without saving", async () => {
   let filled = "";
   const again = Object.assign([Buffer.from(body)], { url: "/settings", method: "POST", headers: { cookie: `phone_settings=${cookie}`, "accept-language": "zh-CN" } });
   await empty(again, { writeHead: () => {}, end: (text) => (filled = text) });
-  assert.match(filled, /<textarea id="greeting"[^>]*>你好，我是 Jay 的 AI 助理。 Jay 刚好走开了——请问有什么事？<\/textarea>/);
-  assert.match(greetingTemplate("en", "Jay"), /^Hi, I'm Jay's AI assistant\. Jay has just stepped away/);
+  assert.match(filled, /<textarea id="greeting"[^>]*>你好，我是 Jay 的 AI 助理。 通话会转成文字，最多保存 30 天。 Jay 刚好走开了——请问有什么事？<\/textarea>/);
+  assert.match(greetingTemplate("en", "Jay"), /^Hi, I'm Jay's AI assistant\. This call is transcribed, and the text is kept for up to 30 days\. Jay has just stepped away/);
   assert.doesNotMatch(html, /sk-typed/);
   assert.equal(cookieValue(`phone_settings=${cookie}`), cookie);
 });

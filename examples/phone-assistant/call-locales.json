@@ -19,5 +19,12 @@
     "zh-TW": "你好，我是 {owner} 的 AI 助理。",
     "ja": "こんにちは、{owner} の AI アシスタントです。",
     "es": "Hola, soy el asistente de inteligencia artificial de {owner}."
+  },
+  "notice": {
+    "en": "This call is transcribed, and the text is kept for up to 30 days.",
+    "zh": "通话会转成文字，最多保存 30 天。",
+    "zh-TW": "通話會轉成文字，最多保存 30 天。",
+    "ja": "この通話は文字に起こされ、最長30日間保存されます。",
+    "es": "Esta llamada se transcribe y el texto se conserva hasta 30 días."
   }
 }

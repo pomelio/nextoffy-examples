@@ -1,6 +1,6 @@
 {
   "name": "Phone Assistant",
-  "description": "Answers your calls while you are away: it talks with the caller in their language, follows your instructions and sends you a short note after each call. It uses your own Claude and ElevenLabs keys, which you add on its settings page. Turn on Calls delegation in the bot ball to let it answer calls. Delegation is currently limited to private test accounts.",
+  "description": "Answers your calls while you are away: it talks with the caller in their language, follows your instructions and sends you a short note after each call. It uses your own Claude and ElevenLabs keys, which you add on its settings page. Turn on Calls delegation in the bot ball to let it answer calls.",
   "abilities": [
     "llm",
     "stt",

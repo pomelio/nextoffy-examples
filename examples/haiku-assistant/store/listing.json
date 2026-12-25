@@ -2,6 +2,7 @@
   "subtitle": "Chat drafts and meeting help",
   "category": "productivity",
   "price": "usd_100",
+  "age_rating": "13+",
   "icon": "icon.png",
   "screenshots": [
     "screenshot-1-draft-reply.png",

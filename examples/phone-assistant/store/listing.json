@@ -2,6 +2,7 @@
   "subtitle": "Answers your calls for you",
   "category": "communication",
   "price": "usd_100",
+  "age_rating": "13+",
   "icon": "icon.png",
   "screenshots": [
     "screenshot-1-call-note.png",

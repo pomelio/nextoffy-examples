@@ -16,6 +16,7 @@ Open the bot ball and ask "What's on tomorrow?" or "Which tasks are due this wee
 
 ### Helps in meetings
 
+- When you join a meeting with the bot awake and its Audio on, it comes in beside you by itself and hears the meeting's audio (and sees the stage with Video on). It is not a participant and never speaks. Everyone sees a **bot** badge on your tile, and you or the meeting's owner can remove it. It joins no meeting without you.
 - Ask about what the meeting shows: "Summarise this slide", "What does the chart say?".
 - Ask it to take a photo or a short clip (up to 30 seconds) of the stage. They go to your NextOffy bot history.
 - Point your camera at something and ask "What am I looking at?" or "Read this sign for me".

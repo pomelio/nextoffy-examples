@@ -16,7 +16,7 @@ When you can't pick up, Phone Assistant answers for you. It is an AI assistant: 
 ## Before you start
 
 - **Your own keys.** It uses your own Anthropic (Claude) and ElevenLabs keys, which you add on its settings page in NextOffy. Calls are billed to those accounts.
-- **Price.** Free to install during the Bot Store beta. Anthropic and ElevenLabs may charge for usage under their terms.
+- **Price.** Try it free for 7 days, then subscribe monthly at the price shown on this page. AI and voice usage is not included: Anthropic and ElevenLabs charge your own accounts for it.
 
 ## Your data
 

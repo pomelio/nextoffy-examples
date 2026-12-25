@@ -10,8 +10,5 @@
   ],
   "description_md": "description.md",
   "support_url": "https://github.com/pomelio/nextoffy-examples/issues",
-  "images": [
-    "how-it-works.png"
-  ],
   "ai_disclosure": "Hi, I'm {owner}'s AI assistant."
 }

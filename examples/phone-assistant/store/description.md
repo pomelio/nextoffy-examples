@@ -2,8 +2,6 @@
 
 When you can't pick up, Phone Assistant answers for you. It is an AI assistant: it first tells the caller it is your AI assistant, talks with them in their language, follows the instructions you gave it and hangs up when they are done. A moment later you get a short note in NextOffy: who called and what they wanted.
 
-![How Phone Assistant works](how-it-works.png)
-
 ## What it does
 
 ### Answers your calls
@@ -15,7 +13,7 @@ When you can't pick up, Phone Assistant answers for you. It is an AI assistant: 
 
 ## Before you start
 
-- **Your own keys.** It uses your own Anthropic (Claude) and ElevenLabs keys. You open its settings page from NextOffy, but the page is the developer's own website (phoneassistant.52.65.4.240.sslip.io): the keys you enter go to the developer's server, not to NextOffy, and are kept there encrypted until you remove them. Calls are billed to those accounts.
+- **Your own keys.** It uses your own Anthropic (Claude) and ElevenLabs keys. You enter them on a settings page that opens from NextOffy but belongs to this bot's developer, Jay (phoneassistant.52.65.4.240.sslip.io). **Your keys leave NextOffy:** they are sent to Jay's server and kept there encrypted until you remove them. Calls are billed to those accounts.
 - **Price.** Try it free for 7 days, then subscribe monthly at the price shown on this page. AI and voice usage is not included: Anthropic and ElevenLabs charge your own accounts for it.
 
 ## Your data

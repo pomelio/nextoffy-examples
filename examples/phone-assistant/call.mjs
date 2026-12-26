@@ -27,6 +27,7 @@ import {
   takeLanguage,
   summaryPrompt,
 } from "./lib.mjs";
+import { serviceText } from "./problems.mjs";
 const personalGreetings = JSON.parse(readFileSync(new URL("./call-locales.json", import.meta.url), "utf8"));
 
 /** Speech shorter than this is a cough or a click, not a turn. */
@@ -133,6 +134,8 @@ export class PhoneCall {
     this.turn = null;
     this.ended = false;
     this.leaving = false;
+    /** The first service failure of this call, for the owner's note. */
+    this.problem = null;
     this.timer = setInterval(() => this.watch(), 1_000);
     ws.on("message", (data, isBinary) => (isBinary ? this.onAudio(data) : this.onText(data)));
     ws.on("close", () => this.finish("closed"));
@@ -161,7 +164,7 @@ export class PhoneCall {
     try {
       await this.say(hello, this.turn.signal, this.greet);
     } catch (error) {
-      if (!this.turn.signal.aborted) this.log(`greeting failed: ${error.message}`);
+      if (!this.turn.signal.aborted) this.fault("ElevenLabs", error, "greeting failed");
     }
   }
 
@@ -195,6 +198,13 @@ export class PhoneCall {
     this.answer(found.pcm).catch((error) => this.log(`turn failed: ${error.message}`));
   }
 
+  /** A service failed: log it, and keep the first for the owner's note. */
+  fault(service, error, what) {
+    this.log(`${what}: ${error.message}`);
+    // Anthropic says "out of credit" with a 400.
+    this.problem ??= { service, status: /credit balance/i.test(error.message) ? 402 : error.status };
+  }
+
   /** One turn: understand the caller, think, and speak the reply. */
   async answer(pcm) {
     this.turn?.abort();
@@ -207,7 +217,7 @@ export class PhoneCall {
     // freely, so a caller asking for another language comes through.
     const short = pcm.length < SAMPLE_RATE * 2 * 1.2;
     const result = await this.transcribe(pcm, signal, short ? this.language || undefined : undefined).catch((error) => {
-      if (!signal.aborted) this.log(`speech to text failed: ${error.message}`);
+      if (!signal.aborted) this.fault("ElevenLabs", error, "speech to text failed");
       return "";
     });
     const text = typeof result === "string" ? result : result.text;
@@ -227,7 +237,7 @@ export class PhoneCall {
         for await (const chunk of this.think(this.prompt(), signal)) answer += chunk;
         if (!signal.aborted && answer.trim()) this.transcript.push({ who: "assistant", text: answer.trim() });
       } catch (error) {
-        if (!signal.aborted) this.log(`reply failed: ${error.message}`);
+        if (!signal.aborted) this.fault("Anthropic (Claude)", error, "reply failed");
       }
       return;
     }
@@ -255,7 +265,7 @@ export class PhoneCall {
           spoken += `${spoken ? " " : ""}${part.text}`;
         } catch (error) {
           unspoken = true;
-          if (!signal.aborted) this.log(`speaking failed: ${error.message}`);
+          if (!signal.aborted) this.fault("ElevenLabs", error, "speaking failed");
         }
       });
     };
@@ -266,7 +276,7 @@ export class PhoneCall {
       for (const sentence of splitter.flush()) queue(sentence);
       await speaking;
     } catch (error) {
-      if (!signal.aborted) this.log(`reply failed: ${error.message}`);
+      if (!signal.aborted) this.fault("Anthropic (Claude)", error, "reply failed");
     }
     if (spoken) this.transcript.push({ who: "assistant", text: spoken });
     if (signal.aborted) return;
@@ -336,11 +346,14 @@ export class PhoneCall {
     const said = this.transcript.filter((turn) => turn.who === "caller").map((turn) => turn.text);
     let note = "They hung up without saying anything.";
     if (said.length) {
-      const summary = (await this.write(summaryPrompt({ ownerName: this.ownerName, callerName: this.callerName, transcript: this.transcript, seconds }))).trim();
+      const summary = (await this.write(summaryPrompt({ ownerName: this.ownerName, callerName: this.callerName, transcript: this.transcript, seconds })).catch((error) => {
+        this.fault("Anthropic (Claude)", error, "summary failed");
+        return "";
+      })).trim();
       // Without a summary, pass on what they said.
       note = summary || `They said: ${said.join(" ").slice(0, 600)}`;
     }
     const title = `📞 ${this.callerName || "Someone"} called (${Math.max(1, Math.round(seconds))} s)`;
-    await this.command("owner.notify", { installation: this.installation, text: `${title}\n\n${note}` });
+    await this.command("owner.notify", { installation: this.installation, text: `${title}\n\n${note}${this.problem ? `\n\n${serviceText(this.locale, this.problem)}` : ""}` });
   }
 }

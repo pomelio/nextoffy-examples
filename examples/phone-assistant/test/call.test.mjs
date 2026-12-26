@@ -176,7 +176,7 @@ test("talking over the bot stops it", async () => {
 });
 
 test("a voice that fails does not bring the bot down", async () => {
-  const { ws, call } = phone({ reply: ["One. ", "Two. ", "Three."] });
+  const { ws, call, commands } = phone({ reply: ["One. ", "Two. ", "Three."] });
   const logged = [];
   call.log = (line) => logged.push(line);
   let thinking = 0;
@@ -200,6 +200,8 @@ test("a voice that fails does not bring the bot down", async () => {
   assert.ok(logged.some((line) => line.includes("speaking failed")), logged.join("\n"));
   call.finish("test");
   await call.done;
+  // The owner's note says why the caller heard nothing.
+  assert.match(commands.at(-1).params.text, /ElevenLabs failed/);
 });
 
 test("the first full sentence sets the call's language, and speech to text keeps it", async () => {
@@ -320,4 +322,24 @@ test("the owner's language greets and starts the call; a caller in another langu
   assert.equal(call.language, "eng");
   call.leave("test");
   await call.done;
+});
+
+test("a refused Claude key still gives the owner a note, with the reason", async () => {
+  const { ws, call, commands } = phone();
+  const refuse = Object.assign(new Error("invalid x-api-key"), { status: 401 });
+  call.think = async function* () {
+    throw refuse;
+  };
+  call.write = async () => {
+    throw refuse;
+  };
+  await call.begin();
+  callerSays(ws);
+  await wait(100);
+  call.finish("test");
+  await call.done;
+  const { name, params } = commands.at(-1);
+  assert.equal(name, "owner.notify");
+  assert.match(params.text, /They said: Please tell Jay/);
+  assert.match(params.text, /Anthropic \(Claude\) refused your API key \(401\)/);
 });

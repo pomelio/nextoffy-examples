@@ -286,3 +286,13 @@ export function messagesFrom(transcript) {
   while (messages[0]?.role === "assistant") messages.shift();
   return messages;
 }
+
+/** The language of the bot's own texts (settings page, notices) for a language tag. */
+export function language(acceptLanguage) {
+  const requested = String(acceptLanguage ?? "").trim().toLowerCase();
+  if (/^zh-(tw|hk|mo|hant)/.test(requested)) return "zh-TW";
+  if (requested.startsWith("zh")) return "zh";
+  if (requested.startsWith("ja")) return "ja";
+  if (requested.startsWith("es")) return "es";
+  return "en";
+}

@@ -3,7 +3,7 @@
 ARG BASE_IMAGE=haiku-assistant:0303773
 FROM ${BASE_IMAGE}
 COPY examples/phone-assistant/*.mjs examples/phone-assistant/icon.png examples/phone-assistant/privacy.html /bot/
-COPY examples/phone-assistant/settings-locales.json /bot/
+COPY examples/phone-assistant/settings-locales.json examples/phone-assistant/problem-locales.json /bot/
 COPY examples/phone-assistant/call-locales.json /bot/
 COPY examples/phone-assistant/voice-locales.json /bot/
 COPY examples/haiku-assistant/agent.mjs examples/haiku-assistant/stage.mjs examples/haiku-assistant/video.mjs /haiku-assistant/

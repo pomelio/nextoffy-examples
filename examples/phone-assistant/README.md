@@ -10,7 +10,7 @@ It shows how a bot holds a call for its owner with NextOffy's [delegation](https
 - it answers `call.ringing` with `calls.answer`;
 - it talks over the two-way media WebSocket `nextoffy.media.2`.
 
-Each owner brings their own keys. They save a Claude (Anthropic) key and an ElevenLabs key on the bot's settings page, so they pay for what their calls use and the provider pays for nothing.
+Each owner brings their own keys. They save a Claude (Anthropic) key and an ElevenLabs key on the bot's settings page, so they pay for what their calls use and the provider pays for nothing. Uninstalling the bot deletes them.
 
 ## How a call goes
 
@@ -23,7 +23,7 @@ caller ──► NextOffy ──call.ringing──► bot (keys saved?) ──ca
  voice detector → ElevenLabs speech to text → Claude (streamed) → ElevenLabs text to speech
 ```
 
-1. **Ringing.** With Calls delegation on, NextOffy sends `call.ringing` `{call, conversation, caller {id, name}, answer_deadline, video}` and waits **5 seconds** before ringing the owner's devices. If the owner hasn't saved both keys, the bot does nothing and their devices ring as usual.
+1. **Ringing.** With Calls delegation on, NextOffy sends `call.ringing` `{call, conversation, caller {id, name}, answer_deadline, video}` and waits **5 seconds** before ringing the owner's devices. If the owner hasn't saved both keys, their devices ring as usual and the bot tells them on a card which key is missing (`problems.mjs`). It says so too when they turn delegation on without the keys, when `calls.answer` is refused, and when ElevenLabs or Claude fails in a call.
 2. **Answering.** `calls.answer {call}` with a fresh `requestId`. NextOffy joins the bot to the call as a participant and opens a WebSocket to `media_url` with subprotocol `nextoffy.media.2`, signed like webhooks (over `installation.session`). If the owner joins the call from one of their devices, they take over and the bot's media ends.
 3. **The start frame** names the call (`meeting`), the `installation`, the `owner`, the bot's `participant` id, and its `streams`:
    - `{id: 1, kind: "audio", direction: "from_meeting", source: "mix_minus"}`: everyone but the bot, so it never hears itself;

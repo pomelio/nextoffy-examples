@@ -101,4 +101,9 @@ test("only the owner's key is used, and its absence is shown in the app", { time
   await ask(mine, "Who am I?"); await cardCount(4);
   assert.equal(cards[3].markdown, "# Hello");
   assert.deepEqual(new Set(keys), new Set(["refused", "mine"]));
+
+  // Uninstalled: the owner's key is deleted, the others' stay.
+  await deliver(mine, "installation.changed", { state: "uninstalled" });
+  await t.waitFor(async () => assert.ok(!(await readdir(dir)).includes(`${mine}.json`)), { timeout: 5000 });
+  assert.ok((await readdir(dir)).includes(`${refused}.json`));
 });

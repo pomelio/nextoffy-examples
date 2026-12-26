@@ -327,6 +327,10 @@ function eventHandler(call) {
       await onAsked(event).catch((error) => log(`question failed: ${error.message}`));
     } else if (event.type === "copilot.seated" || event.type === "copilot.ended") {
       log(event.type === "copilot.seated" ? "now its owner's copilot" : "no longer the copilot: standing by");
+    } else if (event.type === "installation.changed" && event.data?.state === "uninstalled") {
+      // The privacy policy promises this: their keys do not outlive the bot.
+      await settings.remove(event.installation);
+      log("uninstalled: the owner's settings are deleted");
     } else if (event.type === "meeting.owner_joined") {
       // As the copilot (audio channel on), NextOffy brings the bot in.
       log("owner joined a meeting");

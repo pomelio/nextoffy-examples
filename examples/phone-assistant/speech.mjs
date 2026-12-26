@@ -74,7 +74,10 @@ async function failure(what, response) {
   } catch {
     // Not JSON.
   }
-  return new Error(`ElevenLabs ${what} answered ${response.status}${reason ? ` (${reason.slice(0, 300)})` : ""}`);
+  const error = new Error(`ElevenLabs ${what} answered ${response.status}${reason ? ` (${reason.slice(0, 300)})` : ""}`);
+  // A used-up quota comes as a 401 with this reason: not a refused key.
+  error.status = /quota/i.test(reason) ? 402 : response.status;
+  return error;
 }
 
 /** Text as the cache sees it: no punctuation, symbols, case or extra spaces. */
@@ -116,6 +119,11 @@ export class SpeechCache {
   folder(installation, kind) {
     if (!/^[A-Za-z0-9-]{1,64}$/.test(installation)) throw new Error("bad installation id");
     return join(this.dir, kind === "greeting" ? "greetings" : "phrases", installation);
+  }
+
+  /** Delete an installation's audio (its owner uninstalled the bot). */
+  async remove(installation) {
+    for (const kind of ["greeting", "phrase"]) await rm(this.folder(installation, kind), { recursive: true, force: true });
   }
 
   static name({ voice, text }) {

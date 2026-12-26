@@ -1,0 +1,57 @@
+{
+  "en": {
+    "and": " and ",
+    "someone": "Someone",
+    "missing": "⚠️ I can't answer your calls yet: your {keys} API key is not saved. Add it in Provider settings (bot ball → Provider settings).",
+    "missed": "{caller} called and I could not pick up, so your phone rang.",
+    "refused": "⚠️ {caller} called, but I could not pick up. If you did not answer either, call them back.",
+    "key": "⚠️ {service} refused your API key{status}. Until it works, callers may hear nothing. Check the key in Provider settings.",
+    "credit": "⚠️ {service} stopped answering{status}: your account there is out of credit or over its limit. Until that is solved, callers may hear nothing.",
+    "other": "⚠️ {service} failed{status}. Callers may hear nothing while that lasts.",
+    "page": "Saved, but calls are not answered yet: your {keys} API key is missing."
+  },
+  "zh": {
+    "and": " 和 ",
+    "someone": "有人",
+    "missing": "⚠️ 我还不能替你接电话：没有保存 {keys} 的 API key。请在「服务商设置」里填写（bot 球 → 服务商设置）。",
+    "missed": "{caller} 来电，我没能接听，所以电话直接打给了你。",
+    "refused": "⚠️ {caller} 来电，但我没能接听。如果你也没有接到，请回电。",
+    "key": "⚠️ {service} 拒绝了你的 API key{status}。解决之前，来电者可能什么都听不到。请在「服务商设置」里检查。",
+    "credit": "⚠️ {service} 停止了服务{status}：你在那里的额度用完了，或超出了限制。解决之前，来电者可能什么都听不到。",
+    "other": "⚠️ {service} 出错了{status}。这期间来电者可能什么都听不到。",
+    "page": "已保存，但还不能接电话：缺少 {keys} 的 API key。"
+  },
+  "zh-TW": {
+    "and": " 和 ",
+    "someone": "有人",
+    "missing": "⚠️ 我還不能替你接電話：尚未儲存 {keys} 的 API 金鑰。請在「服務商設定」中填寫（bot 球 → 服務商設定）。",
+    "missed": "{caller} 來電，我沒能接聽，所以電話直接打給了你。",
+    "refused": "⚠️ {caller} 來電，但我沒能接聽。如果你也沒有接到，請回電。",
+    "key": "⚠️ {service} 拒絕了你的 API 金鑰{status}。解決之前，來電者可能什麼都聽不到。請在「服務商設定」中檢查。",
+    "credit": "⚠️ {service} 停止了服務{status}：你在那裡的額度用完了，或超出了限制。解決之前，來電者可能什麼都聽不到。",
+    "other": "⚠️ {service} 發生錯誤{status}。這段期間來電者可能什麼都聽不到。",
+    "page": "已儲存，但還不能接電話：缺少 {keys} 的 API 金鑰。"
+  },
+  "ja": {
+    "and": " と ",
+    "someone": "どなたか",
+    "missing": "⚠️ まだ電話に応答できません。{keys} の API キーが保存されていません。プロバイダー設定（ボットボール → プロバイダー設定）で追加してください。",
+    "missed": "{caller} から着信がありましたが応答できず、あなたの電話を鳴らしました。",
+    "refused": "⚠️ {caller} から着信がありましたが、応答できませんでした。あなたも出ていない場合は、折り返してください。",
+    "key": "⚠️ {service} が API キーを拒否しました{status}。解決するまで、相手には何も聞こえない可能性があります。プロバイダー設定でキーを確認してください。",
+    "credit": "⚠️ {service} が応答しなくなりました{status}。残高不足か、上限を超えています。解決するまで、相手には何も聞こえない可能性があります。",
+    "other": "⚠️ {service} でエラーが発生しました{status}。その間、相手には何も聞こえない可能性があります。",
+    "page": "保存しましたが、まだ電話に応答できません。{keys} の API キーがありません。"
+  },
+  "es": {
+    "and": " y ",
+    "someone": "Alguien",
+    "missing": "⚠️ Todavía no puedo contestar tus llamadas: falta guardar tu clave API de {keys}. Añádela en Ajustes del proveedor (bola del bot → Ajustes del proveedor).",
+    "missed": "{caller} llamó y no pude contestar, así que sonó tu teléfono.",
+    "refused": "⚠️ {caller} llamó, pero no pude contestar. Si tú tampoco contestaste, devuélvele la llamada.",
+    "key": "⚠️ {service} rechazó tu clave API{status}. Hasta que funcione, puede que quien llame no oiga nada. Revisa la clave en Ajustes del proveedor.",
+    "credit": "⚠️ {service} dejó de responder{status}: tu cuenta no tiene saldo o superó su límite. Hasta resolverlo, puede que quien llame no oiga nada.",
+    "other": "⚠️ {service} falló{status}. Mientras dure, puede que quien llame no oiga nada.",
+    "page": "Guardado, pero todavía no se contestan llamadas: falta tu clave API de {keys}."
+  }
+}

@@ -18,7 +18,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { FIELDS, MODELS, mask } from "./settings-store.mjs";
-import { greeting as defaultGreeting } from "./lib.mjs";
+import { greeting as defaultGreeting, language } from "./lib.mjs";
+import { missingKeys, savedText } from "./problems.mjs";
 import { VOICES, voiceById } from "./voices.mjs";
 
 export const PATH = "/settings";
@@ -192,15 +193,6 @@ export function greetingTemplate(lang, name) {
   return defaultGreeting({ ownerName: name, language: lang });
 }
 
-export function language(acceptLanguage) {
-  const requested = String(acceptLanguage ?? "").trim().toLowerCase();
-  if (/^zh-(tw|hk|mo|hant)/.test(requested)) return "zh-TW";
-  if (requested.startsWith("zh")) return "zh";
-  if (requested.startsWith("ja")) return "ja";
-  if (requested.startsWith("es")) return "es";
-  return "en";
-}
-
 const escape = (value) =>
   String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 
@@ -209,7 +201,7 @@ h1{font-size:22px}label{display:block;font-weight:600;margin-top:18px}small{disp
 input,select,textarea{width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid #c7c7cc;border-radius:10px;margin-top:6px}
 .row{display:flex;gap:8px;align-items:center}.row input{flex:1}.current{color:#6e6e73;font-size:14px}
 button{font:inherit;padding:10px 16px;border-radius:10px;border:0;background:#5b5bd6;color:#fff;margin-top:20px}
-button.link{background:none;color:#d70015;padding:4px;margin:0}.note{background:#eef6ee;padding:10px;border-radius:10px}
+button.link{background:none;color:#d70015;padding:4px;margin:0}.note{background:#eef6ee;padding:10px;border-radius:10px}.warning{background:#fff4e5}
 button.plain{background:#e8e8ed;color:#1d1d1f;margin-top:8px}details{margin-top:8px;font-size:14px}table{border-collapse:collapse}td{padding:4px 6px;vertical-align:top;border-top:1px solid #e5e5ea}`;
 
 /** The voice picker: ElevenLabs' default voices by gender. */
@@ -236,7 +228,7 @@ function voiceField(t, current, lang) {
 }
 
 /** The settings page (or a message page when `message` alone is given). */
-export function renderPage({ lang = "en", session, csrf, values = {}, notice, message }) {
+export function renderPage({ lang = "en", session, csrf, values = {}, notice, warning, message }) {
   const t = TEXT[lang];
   const head = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(t.title)}</title><style>${STYLE}</style></head><body><h1>${escape(t.title)}</h1>`;
   if (message) return `${head}<p>${escape(message)}</p></body></html>`;
@@ -249,7 +241,7 @@ ${current ? `<span class="current">${escape(mask(current))}</span><button class=
   const model = values.model && MODELS.includes(values.model) ? values.model : MODELS[0];
   const text = (field, label, hint, max, { rows = 3, placeholder = "" } = {}) => `<label for="${field}">${escape(label)}</label><small>${escape(hint)}</small>
 <textarea id="${field}" name="${field}" rows="${rows}" maxlength="${max}" placeholder="${escape(placeholder).replace(/\n/g, "&#10;")}">${escape(values[field] ?? "")}</textarea>`;
-  return `${head}<p>${escape(t.intro(session.name))}</p><p>${escape(t.how)}</p>${notice ? `<p class="note">${escape(notice)}</p>` : ""}
+  return `${head}<p>${escape(t.intro(session.name))}</p><p>${escape(t.how)}</p>${notice ? `<p class="note">${escape(notice)}</p>` : ""}${warning ? `<p class="note warning">${escape(warning)}</p>` : ""}
 <form method="post" action="${PATH}"><input type="hidden" name="csrf" value="${escape(csrf)}">
 ${secretField("anthropic_key", t.anthropic, t.anthropicHint)}
 <label for="model">${escape(t.model)}</label><select id="model" name="model">${MODELS.map((name) => `<option${name === model ? " selected" : ""}>${escape(name)}</option>`).join("")}</select>
@@ -356,7 +348,7 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
         const values = await store.update(session.installation, { ...changesFrom(form), language: lang });
         log(`settings: saved for installation ${session.installation}`);
         saved?.(session.installation, values, session.name);
-        send(200, renderPage({ lang, session, csrf: csrfToken(key, session), values, notice: TEXT[lang].saved }));
+        send(200, renderPage({ lang, session, csrf: csrfToken(key, session), values, ...(missingKeys(values).length ? { warning: savedText(lang, missingKeys(values)) } : { notice: TEXT[lang].saved }) }));
         return true;
       }
       if (request.method !== "GET") {

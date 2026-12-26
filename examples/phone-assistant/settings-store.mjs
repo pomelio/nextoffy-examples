@@ -90,6 +90,12 @@ export class SettingsStore {
     return values;
   }
 
+  /** The owner uninstalled the bot: delete everything they set, keys first. */
+  async remove(installation) {
+    await rm(this.path(installation), { force: true });
+    this.cache.delete(installation);
+  }
+
   /** Change fields: a string sets it, `null` removes it; others are kept. */
   async update(installation, changes) {
     const values = { ...(await this.get(installation)) };

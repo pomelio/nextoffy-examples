@@ -117,7 +117,8 @@ test("the signed account language takes precedence over the browser and is saved
   await handle(post, response);
   assert.equal(saved[0].language, "zh");
   assert.equal(saved[0].greeting, "My custom greeting");
-  assert.match(html, /已保存/);
+  // Saved, but a key is missing: a warning, not a bare "Saved".
+  assert.match(html, /class="note warning">已保存，但还不能接电话：缺少 Anthropic \(Claude\) 和 ElevenLabs 的 API key/);
 });
 
 test("all profile languages render the corresponding provider settings", async () => {

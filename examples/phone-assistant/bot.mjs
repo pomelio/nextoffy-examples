@@ -10,7 +10,8 @@
 // 3. When the call ends, the bot sends you a note (`owner.notify`): who
 //    called, why, and how urgent it is. It stays in the bot's history.
 //
-// Without the keys it does nothing, and your devices ring as usual.
+// Without the keys your devices ring as usual, and the bot tells you in
+// NextOffy which key is missing (problems.mjs).
 //
 //   cp .env.example .env    # BOT_APP_ID, BOT_SECRET, SETTINGS_KEY, NEXTOFFY_URL
 //   npm install && npm start
@@ -28,6 +29,7 @@ import { CallLog } from "./call-log.mjs";
 import { PhoneCall } from "./call.mjs";
 import { MODEL, greeting, speechOptions, verifySignature } from "./lib.mjs";
 import { phoneTurn } from "./phone-agent.mjs";
+import { Notices, missedText, missingKeys, missingText, refusedText, serviceText } from "./problems.mjs";
 import { settingsHandler } from "./settings.mjs";
 import { SettingsStore, settingsKey } from "./settings-store.mjs";
 import { SpeechCache, transcribe } from "./speech.mjs";
@@ -78,7 +80,7 @@ async function ownSettings(installation) {
   }
 }
 
-const ready = (own) => Boolean(own.anthropic_key && own.elevenlabs_key);
+const ready = (own) => missingKeys(own).length === 0;
 
 /** Claude clients for owners' keys, by key. */
 const claudes = new Map();
@@ -97,6 +99,9 @@ const { command } = botClient({
 /** A NextOffy command. Each needs its own `request_id` (NextOffy runs it once). */
 const call = (name, params) => command(name, { request_id: randomUUID(), ...params });
 
+/** Cards that tell the owner what keeps the bot from answering. */
+const notices = new Notices({ send: (installation, text) => call("owner.notify", { installation, text }), log });
+
 /** Calls the bot answered and is waiting to hear about on the media socket, by call id. */
 const answering = new Map();
 const ANSWER_WAIT_MS = 30_000;
@@ -106,7 +111,8 @@ async function onEvent(event) {
   if (event.type === "call.ringing") {
     const own = await ownSettings(event.installation);
     if (!ready(own)) {
-      log("a call rings, but no Claude or ElevenLabs key is saved: letting it ring");
+      log(`a call rings, but no ${missingKeys(own).join(" or ")} key is saved: letting it ring`);
+      await notices.tell(event.installation, "missed", missedText(own.language, missingKeys(own), data.caller?.name));
       return;
     }
     if (data.video) log("a video call: answering with voice only");
@@ -118,12 +124,22 @@ async function onEvent(event) {
     } catch (error) {
       answering.delete(data.call);
       log(`calls.answer failed: ${error.message}`);
+      await notices.tell(event.installation, "refused", refusedText(own.language, data.caller?.name));
     }
   } else if (event.type === "call.answered") {
     // `by`: this_bot, owner (they picked up first), other_bot or nobody.
     log(`call ${data.state} by ${data.by}`);
   } else if (event.type === "installation.changed") {
-    log(`installation changed: delegation ${JSON.stringify(data.delegation ?? [])}`);
+    log(`installation changed: ${data.state ?? ""} delegation ${JSON.stringify(data.delegation ?? [])}`);
+    if (data.state === "uninstalled") {
+      // The privacy policy promises this: their keys do not outlive the bot.
+      await settings.remove(event.installation);
+      await voices.remove(event.installation);
+      log("uninstalled: the owner's settings and audio are deleted");
+    } else if (data.state === "active" && data.delegation?.includes("calls")) {
+      const own = await ownSettings(event.installation);
+      if (!ready(own)) await notices.tell(event.installation, "missing", missingText(own.language, missingKeys(own)));
+    } else notices.forget(event.installation, "missing");
   } else {
     log(`event ${event.type}`);
   }
@@ -223,11 +239,16 @@ const settingsRoutes = settingsHandler({
   log,
   // Make the greeting's audio now, so the next call plays it at once.
   saved(installation, own, ownerName) {
+    notices.forget(installation, "missing");
+    notices.forget(installation, "missed");
     if (!ready(own)) return;
     const text = greeting({ ownerName, custom: own.greeting, language: own.language });
     voices.prepare({ installation, key: own.elevenlabs_key, voice: own.voice, text, kind: "greeting" }).then(
       () => log(`greeting audio ready for installation ${installation}`),
-      (error) => log(`greeting audio for installation ${installation}: ${error.message}`),
+      (error) => {
+        log(`greeting audio for installation ${installation}: ${error.message}`);
+        return notices.tell(installation, "key", serviceText(own.language, { service: "ElevenLabs", status: error.status }));
+      },
     );
   },
 });

@@ -8,7 +8,7 @@
 </head>
 <body>
 <h1>Haiku Assistant: privacy policy</h1>
-<p>Haiku Assistant is an example bot for NextOffy, run by the NextOffy team. It is an AI assistant. It acts only for the one person who installed it, with the permissions that person granted in NextOffy, and only for the features they turned on.</p>
+<p>Haiku Assistant is an AI assistant for NextOffy. It is run by its developer, Jay, on Jay's own server (haikuassistant.52.65.4.240.sslip.io), which also serves its settings page. Everything this policy says the bot receives or keeps is on that server, unless it says otherwise. It acts only for the one person who installed it, with the permissions that person granted in NextOffy, and only for the features they turned on.</p>
 
 <h2>What it receives</h2>
 <ul>
@@ -22,7 +22,7 @@
 <ul>
 <li><b>Draft replies.</b> When you ask for a reply, your question and the recent conversation are sent to Anthropic's API (Claude Haiku) to write a draft. The draft waits in NextOffy until you send, edit or discard it; the bot never sends anything for you.</li>
 <li><b>Questions about your work.</b> Your question and the calendar entries, tasks, workspaces and meetings needed to answer it are sent to Anthropic's API. The answer is a private card that only you see.</li>
-<li><b>Questions.</b> Haiku receives text questions and takes no private calls. On supported Apple devices, speech can be transcribed on the device and sent as text. Haiku sends nothing to a speech service. Meeting audio is handled in memory and used only as the sound of clips you ask for.</li>
+<li><b>Questions.</b> Haiku receives text questions and takes no private calls. On supported Apple devices, speech can be transcribed on the device and sent as text. Haiku sends nothing to a speech service. Meeting audio is not used to answer questions: it is handled in memory, never transcribed or sent to Anthropic, and used only as the sound of clips you ask for.</li>
 <li><b>Pictures.</b> The bot never sends a video stream anywhere. Only when you ask about what the meeting, your camera or your screen shows does it take a still picture and send it to Anthropic's API with your question.</li>
 <li><b>Photos and clips you ask for.</b> When you ask it to take a photo or record a short clip (up to 30 seconds, with the meeting's sound) of what a meeting shows, it uploads them to your NextOffy bot history (only you can see them there, until you delete them) and sends the photo, or one frame of the clip, to Anthropic's API to describe it.</li>
 </ul>
@@ -32,7 +32,7 @@
 <ul>
 <li>Pending webhook events are encrypted on this host until processed or until they expire after 30 minutes. Only delivery IDs are kept for up to seven days, to prevent duplicate processing.</li>
 <li>The bot itself stores no meeting audio, pictures or video. Only the photos and clips you ask for are kept, in your NextOffy bot history, until you delete them; all other meeting audio and video is handled in memory and discarded.</li>
-<li>Your saved settings, encrypted, for your installation only, until you remove them there or uninstall it. NextOffy never sees your keys.</li>
+<li>Your saved settings, including your Anthropic key, encrypted on Jay's server, for your installation only, until you remove them there or uninstall it. NextOffy never sees your keys.</li>
 <li>Operational logs for up to 30 days, to fix problems.</li>
 </ul>
 <p>Nothing is sold or shared for any other purpose.</p>
@@ -41,7 +41,7 @@
 <p>In NextOffy, Settings → Bots, you can turn each feature off, narrow what it may read, pause the bot or uninstall it at any time; it then receives nothing more.</p>
 
 <h2>Contact</h2>
-<p>Questions about your data: <a href="mailto:nextoffy@gmail.com">nextoffy@gmail.com</a>.</p>
+<p>Questions about your data go to the developer, Jay: <a href="mailto:nextoffy@gmail.com">nextoffy@gmail.com</a>.</p>
 <p>Last updated 26 December 2026.</p>
 </body>
 </html>

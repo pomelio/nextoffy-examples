@@ -4,7 +4,7 @@ import { test } from "node:test";
 
 import { PhoneCall, fullSentence } from "../call.mjs";
 import { FRAME_BYTES, encodeAudio, parseFrame } from "../lib.mjs";
-import { frame } from "./helpers.mjs";
+import { frame, speech } from "./helpers.mjs";
 
 /** A stand-in for the media socket NextOffy opens. */
 class FakeSocket extends EventEmitter {
@@ -83,7 +83,7 @@ test("a call: greet, listen, answer, hang up and tell the owner", async () => {
   assert.deepEqual(ws.sent.map((f) => f.seq), [0, 1, 2, 3, 4]);
 
   callerSays(ws);
-  await wait(400);
+  await wait(700);
   assert.equal(prompts.length, 1);
   assert.match(prompts[0].system, /Back on Monday\./);
   assert.deepEqual(prompts[0].messages, [{ role: "user", content: "Please tell Jay I'll be late. Bye!" }]);
@@ -105,7 +105,7 @@ test("names and words go to the call log only", async () => {
   const { ws, call } = phone({ log: (...parts) => logged.push(parts.join(" ")), said: (line) => said.push(line) });
   await call.begin();
   callerSays(ws);
-  await wait(400);
+  await wait(700);
   await call.done;
   assert.deepEqual(said.slice(0, 2), ["answered a call from Ann", "caller: Please tell Jay I'll be late. Bye!"]);
   assert.match(said[2], /^assistant: Sure, I'll tell him\./);
@@ -126,7 +126,7 @@ test("without a summary the note passes on what the caller said", async () => {
   call.write = async () => "";
   await call.begin();
   callerSays(ws);
-  await wait(400);
+  await wait(700);
   await call.done;
   assert.match(commands.at(-1).params.text, /They said: Please tell Jay I'll be late\. Bye!/);
 });
@@ -143,13 +143,23 @@ test("the caller hanging up ends the call and still notes it", async () => {
 test("talking over the bot stops it", async () => {
   const { ws, call } = phone();
   // A long greeting: 2 s of sound.
-  call.speak = async function* () {
+  call.greet = async function* () {
     yield Buffer.alloc(FRAME_BYTES * 100, 1);
   };
   await call.begin();
   assert.ok(call.player.busy);
-  for (let i = 0; i < 5; i += 1) ws.emit("message", encodeAudio(i, frame(6000), 1), true);
-  assert.ok(!call.player.busy);
+  await wait(60);
+  // A cough does not.
+  const seq = { n: 0 };
+  callerSays(ws, seq, 4);
+  assert.ok(!call.player.paused);
+  callerSays(ws, seq, 30);
+  assert.ok(call.player.paused);
+  const said = ws.sent.length;
+  await wait(100);
+  // The rest of the greeting is dropped for the answer.
+  assert.ok(ws.sent.length <= said + 10);
+  assert.equal(call.transcript[1].who, "caller");
   call.finish("test");
   await call.done;
 });
@@ -174,7 +184,7 @@ test("a voice that fails does not bring the bot down", async () => {
   callerSays(ws, seq);
   await wait(20);
   callerSays(ws, seq);
-  await wait(400);
+  await wait(700);
   assert.equal(thinking, 2);
   assert.ok(logged.some((line) => line.includes("speaking failed")), logged.join("\n"));
   call.finish("test");
@@ -199,7 +209,7 @@ test("the first full sentence sets the call's language, and speech to text keeps
   const seq = { n: 0 };
   for (let i = 0; i < 3; i += 1) {
     callerSays(ws, seq);
-    await wait(400);
+    await wait(700);
   }
   // "Hi" is too short to decide; the next sentence sets English for the rest.
   assert.deepEqual(asked, [undefined, undefined, "eng"]);
@@ -229,7 +239,7 @@ test("the caller asks for another language: the bot switches and keeps it", asyn
   const seq = { n: 0 };
   for (let i = 0; i < 3; i += 1) {
     callerSays(ws, seq);
-    await wait(400);
+    await wait(700);
   }
   assert.equal(call.language, "zh");
   assert.deepEqual(asked, [undefined, "eng", "zh"]);
@@ -321,4 +331,86 @@ test("a refused Claude key still gives the owner a note, with the reason", async
   assert.equal(name, "owner.notify");
   assert.match(params.text, /They said: Please tell Jay/);
   assert.match(params.text, /Anthropic \(Claude\) refused your API key \(401\)/);
+});
+
+test("a noise holds the bot, which then finishes its sentence", async () => {
+  const { ws, call } = phone();
+  call.transcribe = async () => "";
+  call.greet = async function* () {
+    yield Buffer.alloc(FRAME_BYTES * 20, 1);
+  };
+  await call.begin();
+  callerSays(ws, { n: 0 }, 30);
+  await wait(700);
+  assert.equal(ws.sent.length, 20);
+  assert.deepEqual(call.transcript.map((t) => t.who), ["assistant"]);
+  call.finish("test");
+  await call.done;
+});
+
+test("the bot's own words, heard while it speaks, are not the caller's", async () => {
+  const logged = [];
+  const { ws, call } = phone({ log: (line) => logged.push(line) });
+  call.greet = async function* () {
+    yield Buffer.alloc(FRAME_BYTES * 60, 1);
+  };
+  await call.begin();
+  call.transcribe = async () => call.greeted.split(". ")[0];
+  callerSays(ws, { n: 0 }, 30);
+  await wait(1_500);
+  assert.equal(ws.sent.length, 60);
+  assert.ok(logged.includes("heard its own words"));
+  assert.deepEqual(call.transcript.map((t) => t.who), ["assistant"]);
+  call.finish("test");
+  await call.done;
+});
+
+/** Feeds the call in real time: the bot's voice comes back `delay` ms later, with what the caller says from `from` ms on. */
+async function onSpeaker(ws, ms, { caller = null, from = 0, delay = 300 } = {}) {
+  const begun = performance.now();
+  for (let i = 0; i * 20 < ms; i += 1) {
+    const back = ws.sent[i - delay / 20]?.payload;
+    const pcm = Buffer.alloc(FRAME_BYTES);
+    for (let k = 0; k < FRAME_BYTES / 2; k += 1) {
+      const at = (i * 20 - from) * 24 + k;
+      const said = (back ? back.readInt16LE(k * 2) * 0.3 : 0) + (caller && at >= 0 && at < caller.length / 2 ? caller.readInt16LE(at * 2) : 0);
+      pcm.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(said))), k * 2);
+    }
+    ws.emit("message", encodeAudio(i, pcm, 1), true);
+    await wait(Math.max(0, begun + (i + 1) * 20 - performance.now()));
+  }
+}
+
+test("a caller on speaker: the bot does not cut itself off, and still hears the caller", async () => {
+  const { ws, call } = phone({ reply: ["Got it."] });
+  let heard = 0;
+  call.transcribe = async () => {
+    heard += 1;
+    return "Please tell Jay I'll be late.";
+  };
+  const voice = speech(2_400, 1);
+  call.greet = async function* () {
+    yield voice;
+  };
+  call.speak = async function* () {
+    yield speech(400, 2);
+  };
+  await call.begin();
+  await onSpeaker(ws, 3_600);
+  assert.equal(heard, 0);
+  assert.equal(ws.sent.length, 120);
+  assert.deepEqual(call.transcript.map((t) => t.who), ["assistant"]);
+
+  // The caller talks over the next sentence.
+  const again = phone({ reply: ["Got it."] });
+  again.call.greet = call.greet;
+  await again.call.begin();
+  await onSpeaker(again.ws, 3_200, { caller: speech(1_400, 7, 190), from: 600 });
+  assert.deepEqual(again.call.transcript.map((t) => t.who).slice(0, 2), ["assistant", "caller"]);
+  // It stopped well before the end of its 2.4 s.
+  assert.ok(again.ws.sent.length < 90, String(again.ws.sent.length));
+  for (const one of [call, again.call]) {
+    one.finish("test");
+    await one.done;
+  }
 });

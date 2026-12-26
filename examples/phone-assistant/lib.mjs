@@ -62,7 +62,8 @@ export function rms(pcm) {
  * louder than the background (which it keeps learning while nobody talks).
  * An utterance starts after `startFrames` loud frames and ends after
  * `endFrames` quiet ones, or at `maxFrames`. A few frames before the start
- * are kept, so the first syllable is not cut.
+ * are kept, so the first syllable is not cut. The bot's own voice coming back
+ * (`echo`) counts as quiet.
  */
 export class VoiceDetector {
   constructor({ minLevel = 500, ratio = 3, startFrames = 3, endFrames = 35, maxFrames = 1000, preFrames = 10 } = {}) {
@@ -70,6 +71,8 @@ export class VoiceDetector {
     this.floor = 200;
     this.loud = 0;
     this.quiet = 0;
+    /** Loud frames in the utterance being heard. */
+    this.voiced = 0;
     this.before = [];
     this.frames = null;
   }
@@ -78,12 +81,18 @@ export class VoiceDetector {
     return this.frames !== null;
   }
 
+  /** Forget what is being heard. */
+  drop() {
+    this.frames = null;
+    this.loud = 0;
+  }
+
   /** Feed one frame. Returns `{type: "start"}`, `{type: "end", pcm}` or null. */
-  push(pcm) {
+  push(pcm, echo = false) {
     const level = rms(pcm);
-    const loud = level > Math.max(this.minLevel, this.floor * this.ratio);
+    const loud = !echo && level > Math.max(this.minLevel, this.floor * this.ratio);
     if (!this.speaking) {
-      if (!loud) this.floor = this.floor * 0.95 + level * 0.05;
+      if (!loud && !echo) this.floor = this.floor * 0.95 + level * 0.05;
       this.before.push(pcm);
       if (this.before.length > this.preFrames) this.before.shift();
       this.loud = loud ? this.loud + 1 : 0;
@@ -91,10 +100,12 @@ export class VoiceDetector {
       this.frames = [...this.before];
       this.before = [];
       this.quiet = 0;
+      this.voiced = this.loud;
       return { type: "start" };
     }
     this.frames.push(pcm);
     this.quiet = loud ? 0 : this.quiet + 1;
+    if (loud) this.voiced += 1;
     if (this.quiet < this.endFrames && this.frames.length < this.maxFrames) return null;
     const speech = Buffer.concat(this.frames.slice(0, this.frames.length - this.quiet));
     this.frames = null;

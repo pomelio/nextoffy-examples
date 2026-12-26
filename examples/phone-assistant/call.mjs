@@ -5,9 +5,11 @@
 //   the call ◄── 20 ms frames on stream 4 ◄── text to speech ◄───────┘
 //
 // NextOffy sends the call's sound without the bot's own voice (mix-minus),
-// so the bot never hears itself. When the caller talks over the bot, the
-// bot stops speaking and listens (barge-in).
+// but the caller's phone may send the bot's voice back: `EchoGuard` tells it
+// from the caller's. When the caller talks over the bot, the bot holds and
+// listens (barge-in); if it was nothing, it finishes its sentence.
 
+import { EchoGuard } from "./echo.mjs";
 import {
   FRAME_MS,
   Framer,
@@ -27,6 +29,7 @@ import {
   summaryPrompt,
 } from "./lib.mjs";
 import { serviceText } from "./problems.mjs";
+import { speechKey } from "./speech.mjs";
 
 /** Speech shorter than this is a cough or a click, not a turn. */
 const MIN_SPEECH_MS = 300;
@@ -36,6 +39,12 @@ const SILENCE_MS = 60_000;
 const MAX_CALL_MS = 10 * 60_000;
 /** How far ahead of real time frames are sent (NextOffy buffers a little). */
 const LEAD_MS = 60;
+/** This much speech (20 ms frames) is the caller talking, not a cough: the bot then stops to listen. */
+const TALKING_FRAMES = 15;
+/** While its own voice may be coming back, long enough to be sure whose it is. */
+const TALKING_OVER_FRAMES = 25;
+/** After the last word, before hanging up: what was sent is still being played. */
+const GOODBYE_MS = 250;
 
 /** Sends queued 20 ms frames into the call in real time. */
 export class Player {
@@ -46,6 +55,7 @@ export class Player {
     this.seq = 0;
     this.next = 0;
     this.waiting = [];
+    this.paused = false;
     this.timer = setInterval(() => this.tick(), 10);
   }
 
@@ -60,8 +70,9 @@ export class Player {
 
   tick() {
     const now = performance.now();
-    while (this.queue.length && this.next <= now + LEAD_MS) {
-      this.send(encodeAudio(this.seq++, this.queue.shift(), this.stream));
+    while (!this.paused && this.queue.length && this.next <= now + LEAD_MS) {
+      const pcm = this.queue.shift();
+      this.send(encodeAudio(this.seq++, pcm, this.stream), pcm, this.next);
       this.next += FRAME_MS;
     }
     if (!this.queue.length) {
@@ -69,12 +80,24 @@ export class Player {
     }
   }
 
+  /** Hold what is queued (the caller is talking). */
+  pause() {
+    this.paused = true;
+  }
+
+  /** Go on from where it was held. */
+  resume() {
+    if (!this.paused) return;
+    this.paused = false;
+    this.next = Math.max(this.next, performance.now());
+  }
+
   /** Drop what has not been said yet. */
   clear() {
     this.queue = [];
   }
 
-  /** Resolves once everything queued has been sent. */
+  /** Resolves once everything queued has been sent (or dropped). */
   drained() {
     return this.queue.length ? new Promise((resolve) => this.waiting.push(resolve)) : Promise.resolve();
   }
@@ -122,8 +145,22 @@ export class PhoneCall {
     const streams = Array.isArray(start.streams) ? start.streams : [];
     this.from = streams.find((s) => s.kind === "audio" && s.direction === "from_meeting")?.id ?? STREAM_FROM_CALL;
     const to = streams.find((s) => s.kind === "audio" && s.direction === "to_meeting")?.id ?? STREAM_TO_CALL;
-    this.player = new Player((frame) => this.ws.readyState === 1 && this.ws.send(frame), to);
+    this.echo = new EchoGuard();
+    this.player = new Player((frame, pcm, at) => {
+      this.echo.sent(pcm, at);
+      if (this.ws.readyState === 1) this.ws.send(frame);
+    }, to);
     this.detector = new VoiceDetector();
+    /** The caller is talking now, for sure. */
+    this.talking = false;
+    /** Utterances still being turned into text, in order. */
+    this.hearing = 0;
+    this.heard = Promise.resolve();
+    this.over = new AbortController();
+    /** The turn that said goodbye, once it has all been said. */
+    this.closing = null;
+    /** The bot's latest sentences. */
+    this.words = [];
     this.transcript = [];
     this.startedAt = Date.now();
     this.heardAt = Date.now();
@@ -175,19 +212,63 @@ export class PhoneCall {
     const frame = parseFrame(data);
     if (!frame || frame.stream !== this.from || frame.kind !== KIND_AUDIO) return;
     this.onConnected();
-    const found = this.detector.push(frame.payload);
-    if (!found) return;
-    this.heardAt = Date.now();
-    if (found.type === "start") {
-      // Barge-in: stop talking and listen.
-      if (this.player.busy && !this.leaving) {
-        this.turn?.abort();
-        this.player.clear();
-      }
+    const now = performance.now();
+    const echo = this.echo.heard(frame.payload, now);
+    const found = this.detector.push(frame.payload, echo);
+    // What sounded like the caller is the bot itself.
+    if (echo && !this.talking && this.detector.voiced < TALKING_FRAMES) this.detector.drop();
+    if (found?.type === "end") {
+      this.talking = false;
+      this.heardAt = Date.now();
+      if (found.pcm.length / 2 / 24 < MIN_SPEECH_MS || this.leaving) this.goOn();
+      else this.answer(found.pcm).catch((error) => this.log(`turn failed: ${error.message}`));
       return;
     }
-    if (found.pcm.length / 2 / 24 < MIN_SPEECH_MS || this.leaving) return;
-    this.answer(found.pcm).catch((error) => this.log(`turn failed: ${error.message}`));
+    const enough = this.echo.audible(now) ? TALKING_OVER_FRAMES : TALKING_FRAMES;
+    if (!this.talking && this.detector.speaking && this.detector.voiced >= enough) {
+      // Barge-in: hold what is left to say and listen.
+      this.talking = true;
+      this.heardAt = Date.now();
+      if (!this.leaving) this.player.pause();
+    }
+  }
+
+  /** Say the rest, once nobody is talking and everything heard is understood. */
+  goOn() {
+    if (this.talking || this.hearing) return;
+    this.player.resume();
+    if (this.closing && !this.closing.aborted && !this.player.busy) this.leave("goodbye");
+  }
+
+  /** Whether `text` is the bot's own words, heard while it still had more to say. */
+  ownWords(text) {
+    const plain = (words) => speechKey(words).replaceAll(" ", "");
+    const heard = plain(text);
+    return this.player.busy && heard.length > 0 && plain(this.words.join(" ")).includes(heard);
+  }
+
+  /** The text of what the caller said, "" when it was nothing. */
+  async listen(pcm) {
+    const { signal } = this.over;
+    // Short replies (under 1.2 s) are where speech recognition mislabels the language, so
+    // they're heard in the call's language; a full sentence is detected
+    // freely, so a caller asking for another language comes through.
+    const short = pcm.length < SAMPLE_RATE * 2 * 1.2;
+    const before = this.heard;
+    this.hearing += 1;
+    const asked = this.transcribe(pcm, signal, short ? this.language || undefined : undefined).catch((error) => {
+      if (!signal.aborted) this.fault("ElevenLabs", error, "speech to text failed");
+      return "";
+    });
+    // In the order they were said.
+    const turn = (async () => {
+      await before;
+      return asked;
+    })();
+    this.heard = turn;
+    const result = await turn;
+    this.hearing -= 1;
+    return typeof result === "string" ? { text: result } : result;
   }
 
   /** A service failed: log it, and keep the first for the owner's note. */
@@ -199,21 +280,23 @@ export class PhoneCall {
 
   /** One turn: understand the caller, think, and speak the reply. */
   async answer(pcm) {
+    const heard = Date.now();
+    const result = await this.listen(pcm);
+    const { text } = result;
+    if (this.ended || this.leaving) return;
+    if (!text || this.ownWords(text)) {
+      // A noise, or the bot itself: finish the sentence.
+      if (text) this.log("heard its own words");
+      this.goOn();
+      return;
+    }
+    // The caller said something: this answer replaces the one being given.
     this.turn?.abort();
+    this.player.clear();
+    this.goOn();
     const turn = new AbortController();
     this.turn = turn;
     const { signal } = turn;
-    const heard = Date.now();
-    // Short replies (under 1.2 s) are where speech recognition mislabels the language, so
-    // they're heard in the call's language; a full sentence is detected
-    // freely, so a caller asking for another language comes through.
-    const short = pcm.length < SAMPLE_RATE * 2 * 1.2;
-    const result = await this.transcribe(pcm, signal, short ? this.language || undefined : undefined).catch((error) => {
-      if (!signal.aborted) this.fault("ElevenLabs", error, "speech to text failed");
-      return "";
-    });
-    const text = typeof result === "string" ? result : result.text;
-    if (signal.aborted || !text) return;
     // One language for the whole call: the caller's first full sentence sets it.
     if (!this.settled && result.language && fullSentence(text)) {
       this.settled = true;
@@ -266,7 +349,11 @@ export class PhoneCall {
     this.said(`assistant: ${spoken}${end ? " [end]" : ""}`);
     if (end) {
       await this.player.drained();
-      await this.leave("goodbye");
+      await new Promise((resolve) => setTimeout(resolve, GOODBYE_MS));
+      // The caller had more to say.
+      if (signal.aborted) return;
+      this.closing = signal;
+      this.goOn();
     }
   }
 
@@ -279,6 +366,7 @@ export class PhoneCall {
 
   /** Speak a sentence into the call. */
   async say(text, signal, voice = this.speak) {
+    this.words = [...this.words, text].slice(-3);
     const framer = new Framer();
     for await (const pcm of voice(text, signal)) {
       if (signal.aborted) return;
@@ -312,6 +400,7 @@ export class PhoneCall {
     if (this.ended) return;
     this.ended = true;
     clearInterval(this.timer);
+    this.over.abort();
     this.turn?.abort();
     this.player.stop();
     if (this.ws.readyState === 1) this.ws.close(1000);

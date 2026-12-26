@@ -27,7 +27,7 @@ caller ──► NextOffy ──call.ringing──► bot (keys saved?) ──ca
 1. **Ringing.** While the bot is in the bot ball, NextOffy sends `call.ringing` `{call, conversation, caller {id, name}, answer_deadline, video}` and waits **5 seconds** before ringing the owner's devices. If the owner hasn't saved both keys, their devices ring as usual and the bot tells them on a card which key is missing (`problems.mjs`). It says so too when they put it in the bot ball without the keys, when `calls.answer` is refused, and when ElevenLabs or Claude fails in a call.
 2. **Answering.** `calls.answer {call}` with a fresh `requestId`. NextOffy joins the bot to the call as a participant and opens a WebSocket to `media_url` with subprotocol `nextoffy.media.2`, signed like webhooks (over `installation.session`). If the owner joins the call from one of their devices, they take over and the bot's media ends.
 3. **The start frame** names the call (`meeting`), the `installation`, the `owner`, the bot's `participant` id, and its `streams`:
-   - `{id: 1, kind: "audio", direction: "from_meeting", source: "mix_minus"}`: everyone but the bot, so it never hears itself;
+   - `{id: 1, kind: "audio", direction: "from_meeting", source: "mix_minus"}`: everyone but the bot. A caller on speaker may still send its voice back; `echo.mjs` tells it from theirs;
    - `{id: 4, kind: "audio", direction: "to_meeting"}`: the bot's voice.
 4. **Audio** is PCM16 LE, 24 kHz, mono, in 20 ms frames of 480 samples: `[stream u8][kind u8 = 0][seq u32 BE][960 bytes]`. The bot sends its voice on stream 4 **in real time**: one frame every 20 ms, a few frames ahead at most (`Player` in `call.mjs`).
 5. **The greeting and the agenda.** It picks up like a person, not voicemail: "Hi, I'm Jay's AI assistant. This call is transcribed, and the text is kept for up to 30 days. Jay has just stepped away — what's this about?" (the owner may write their own, in any language). Claude then follows an agenda (`callPrompt` in `lib.mjs`):
@@ -53,6 +53,7 @@ caller ──► NextOffy ──call.ringing──► bot (keys saved?) ──ca
 |---|---|
 | `bot.mjs` | the Webhook, answering, the signed media upgrade, the settings page and the icon |
 | `call.mjs` | one answered call: the voice detector, speech to text, Claude, text to speech, barge-in, hanging up and the note (`PhoneCall`, `Player`) |
+| `echo.mjs` | tells the bot's own voice coming back from the caller's (`EchoGuard`), so it does not cut itself off |
 | `speech.mjs` | ElevenLabs speech to text and streamed text to speech in the call's format |
 | `lib.mjs` | the pure parts: media frames, voice detector, WAV, sentence splitting, the greeting, the call's agenda and the note's prompt (unit-tested) |
 | `voices.mjs` | ElevenLabs' default voices with their descriptions, for the settings page |

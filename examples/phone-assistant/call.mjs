@@ -25,6 +25,10 @@ import {
   messagesFrom,
   parseFrame,
   stripEnd,
+  courtesy,
+  languageCode,
+  languageRule,
+  otherLanguage,
   takeLanguage,
   summaryPrompt,
 } from "./lib.mjs";
@@ -130,13 +134,13 @@ export class PhoneCall {
    * @param {(name: string, params: object) => Promise<unknown>} options.command a NextOffy bot command
    * @param {(line: string) => void} [options.said] keeps what was said (`log` never gets names or words)
    */
-  constructor({ ws, start, callerName, own, think, write, transcribe, speak, greet, command, log = () => {}, said = () => {}, pickup = { wait: 2_000, lead: 500 } }) {
+  constructor({ ws, start, callerName, own, think, write, transcribe, speak, greet, command, log = () => {}, said = () => {}, pickup = { wait: 7_000, lead: 500 } }) {
     Object.assign(this, { ws, own, think, write, transcribe, speak, greet: greet ?? speak, command, log, said, pickup });
     // The caller's audio arriving means their side of the call is connected.
     this.connected = new Promise((resolve) => (this.onConnected = resolve));
     // The greeting's language until the caller's first full sentence settles it.
     this.locale = String(start.owner?.language || own.language || "");
-    this.language = this.locale.split(/[-_]/)[0].toLowerCase();
+    this.language = languageCode(this.locale);
     this.settled = false;
     this.installation = start.installation;
     this.call = start.meeting;
@@ -300,27 +304,33 @@ export class PhoneCall {
     // One language for the whole call: the caller's first full sentence sets it.
     if (!this.settled && result.language && fullSentence(text)) {
       this.settled = true;
-      this.language = result.language;
+      this.language = languageCode(result.language) || this.language;
       this.log(`the call's language: ${this.language}`);
     }
     this.transcript.push({ who: "caller", text });
     this.log(`caller: ${Date.now() - heard} ms to text`);
     this.said(`caller: ${text}`);
-    const splitter = new SentenceSplitter();
     let spoken = "";
     let end = false;
+    let begun = false;
+    let again = false;
     let speaking = Promise.resolve();
     let firstAt = 0;
     let unspoken = false;
     const queue = (sentence) => {
       const asked = takeLanguage(sentence);
-      if (asked.language && asked.language !== this.language) {
-        this.language = asked.language;
+      const wanted = languageCode(asked.language);
+      if (wanted && wanted !== this.language && !courtesy(text)) {
+        this.settled = true;
+        this.language = wanted;
         this.log(`the caller asked for another language: ${this.language}`);
       }
       const part = stripEnd(asked.text);
+      // Nothing said yet: have it said again in the call's language.
+      if (!again && !begun && this.settled && otherLanguage(part.text, this.language)) return false;
       end ||= part.end;
-      if (!part.text) return;
+      if (!part.text) return true;
+      begun = true;
       // Never rejects: a turn cut short by the caller is not awaited.
       speaking = speaking.then(async () => {
         if (signal.aborted || unspoken) return;
@@ -333,12 +343,24 @@ export class PhoneCall {
           if (!signal.aborted) this.fault("ElevenLabs", error, "speaking failed");
         }
       });
+      return true;
+    };
+    /** Speak Claude's reply; false when it began in another language. */
+    const reply = async (prompt) => {
+      const splitter = new SentenceSplitter();
+      for await (const chunk of this.think(prompt, signal)) {
+        for (const sentence of splitter.push(chunk)) if (!queue(sentence)) return false;
+      }
+      for (const sentence of splitter.flush()) if (!queue(sentence)) return false;
+      return true;
     };
     try {
-      for await (const chunk of this.think(this.prompt(), signal)) {
-        for (const sentence of splitter.push(chunk)) queue(sentence);
+      const prompt = this.prompt();
+      if (!(await reply(prompt))) {
+        this.log(`a reply in another language than ${this.language}: asked again`);
+        again = true;
+        await reply({ ...prompt, system: `${prompt.system}\n\nYour last attempt was in the wrong language. ${languageRule(this.language)}` });
       }
-      for (const sentence of splitter.flush()) queue(sentence);
       await speaking;
     } catch (error) {
       if (!signal.aborted) this.fault("Anthropic (Claude)", error, "reply failed");
@@ -359,7 +381,7 @@ export class PhoneCall {
 
   prompt() {
     return {
-      system: callPrompt({ ownerName: this.ownerName, callerName: this.callerName, instructions: this.own.instructions, greeted: this.greeted }),
+      system: callPrompt({ ownerName: this.ownerName, callerName: this.callerName, instructions: this.own.instructions, greeted: this.greeted, language: this.settled ? this.language : "" }),
       messages: messagesFrom(this.transcript),
     };
   }

@@ -2,7 +2,7 @@
 
 Every call it answers begins with a localized introduction that identifies the bot as the owner’s AI assistant and says that the call is transcribed and the text kept for up to 30 days, even when the owner sets a custom greeting. An owner-only call from your profile is a meeting with just you; it does not connect a bot as a second participant.
 
-A bot that **answers your calls while you are away**. It picks up, greets the caller, talks with them in their language, follows your instructions, and hangs up when they're done. Afterwards it sends you a short note in NextOffy: who called, what they wanted, and anything it promised.
+A bot that **answers your calls while you are away**. It picks up, greets the caller, talks with them in their language (and keeps to it until they ask for another), follows your instructions, and hangs up when they're done. Afterwards it sends you a short note in NextOffy: who called, what they wanted, and anything it promised.
 
 It shows how a bot holds a call for its owner as an [active bot](https://developer.nextoffy.com/docs/active-mode):
 

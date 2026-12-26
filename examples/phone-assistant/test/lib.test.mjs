@@ -8,9 +8,12 @@ import {
   SentenceSplitter,
   VoiceDetector,
   callPrompt,
+  courtesy,
   encodeAudio,
   greeting,
+  languageCode,
   messagesFrom,
+  otherLanguage,
   parseFrame,
   rms,
   stripEnd,
@@ -194,4 +197,20 @@ test("the language marker is taken out of the spoken text", () => {
   assert.deepEqual(takeLanguage("Sure."), { text: "Sure.", language: "" });
   const prompt = callPrompt({ ownerName: "Jay", callerName: "Bo", greeted: "Hi" });
   assert.match(prompt, /Switch only when the caller clearly asks you to speak another language/);
+});
+
+test("a language has one code, and courtesies ask for none", () => {
+  assert.deepEqual(["zho", "zh-CN", "zh_TW", "eng", "spa", "", undefined].map(languageCode), ["zh", "zh", "zh", "en", "es", "", ""]);
+  for (const text of ["Bye bye.", "OK, thank you!", "Thanks, bye"]) assert.ok(courtesy(text), text);
+  for (const text of ["English please, do you speak it?", "拜拜", "Can you speak English?", ""]) assert.ok(!courtesy(text), text);
+});
+
+test("a reply in another language is told by its letters", () => {
+  assert.ok(otherLanguage("Thanks for calling, goodbye!", "zh"));
+  assert.ok(!otherLanguage("好的，我会告诉 Jay Liu。", "zh"));
+  assert.ok(!otherLanguage("OK!", "zh"));
+  assert.ok(otherLanguage("好的，再见！", "en"));
+  assert.ok(!otherLanguage("I'll tell 小明 you called.", "en"));
+  assert.ok(!otherLanguage("Adiós, gracias.", "en"));
+  assert.ok(!otherLanguage("Goodbye now", ""));
 });

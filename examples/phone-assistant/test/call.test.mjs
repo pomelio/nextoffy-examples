@@ -212,8 +212,8 @@ test("the first full sentence sets the call's language, and speech to text keeps
     await wait(700);
   }
   // "Hi" is too short to decide; the next sentence sets English for the rest.
-  assert.deepEqual(asked, [undefined, undefined, "eng"]);
-  assert.equal(call.language, "eng");
+  assert.deepEqual(asked, [undefined, undefined, "en"]);
+  assert.equal(call.language, "en");
   call.leave("test");
   await call.done;
 });
@@ -242,7 +242,7 @@ test("the caller asks for another language: the bot switches and keeps it", asyn
     await wait(700);
   }
   assert.equal(call.language, "zh");
-  assert.deepEqual(asked, [undefined, "eng", "zh"]);
+  assert.deepEqual(asked, [undefined, "en", "zh"]);
   // The marker is never spoken.
   assert.ok(call.transcript.every((t) => !t.text.includes("[[LANG")));
   call.leave("test");
@@ -277,6 +277,32 @@ test("the greeting waits for the caller's audio, then a moment", async () => {
   await call.done;
 });
 
+test("\"bye bye\" doesn't turn a Chinese call English", async () => {
+  const { ws, call, prompts } = phone();
+  const heard = [
+    { text: "麻烦告诉他我明天晚一点到。", language: "zho" },
+    { text: "Bye bye.", language: "eng" },
+  ];
+  call.transcribe = async () => heard.shift();
+  const replies = [["好的，我会转告他。还有别的事吗？"], ["[[LANG:en]]Thanks for calling, goodbye! ", "[[END]]"], ["好的，再见！", "[[END]]"]];
+  call.think = async function* (prompt) {
+    prompts.push(prompt);
+    yield* replies.shift();
+  };
+  await call.begin();
+  callerSays(ws);
+  await wait(700);
+  assert.equal(call.language, "zh");
+  callerSays(ws);
+  await wait(700);
+  assert.equal(call.language, "zh");
+  assert.equal(prompts.length, 3);
+  assert.match(prompts[1].system, /This call is in Chinese\..*"bye bye"/s);
+  assert.match(prompts[2].system, /wrong language/);
+  assert.ok(call.transcript.every((turn) => !turn.text.includes("Thanks for calling")));
+  assert.equal(call.transcript.at(-1).text, "好的，再见！");
+});
+
 test("a full sentence in Chinese sets the language too", () => {
   assert.equal(fullSentence("我想问他明天能不能来我家。"), true);
   assert.equal(fullSentence("嗯。"), false);
@@ -307,8 +333,8 @@ test("the owner's language greets and starts the call; a caller in another langu
     await wait(500);
   }
   // Short replies are heard in Chinese until the caller's first full sentence (English) settles it.
-  assert.deepEqual(asked, ["zh", undefined, "eng"]);
-  assert.equal(call.language, "eng");
+  assert.deepEqual(asked, ["zh", undefined, "en"]);
+  assert.equal(call.language, "en");
   call.leave("test");
   await call.done;
 });

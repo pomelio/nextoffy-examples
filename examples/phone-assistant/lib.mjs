@@ -208,6 +208,57 @@ export function takeLanguage(text) {
   return { text: rest.trim(), language };
 }
 
+/** One code per language ("zho", "zh-CN" and "zh" are all "zh"). */
+export function languageCode(tag) {
+  try {
+    return new Intl.Locale(String(tag ?? "").replace("_", "-")).language;
+  } catch {
+    return "";
+  }
+}
+
+const COURTESIES = new Set("bye byebye goodbye ok okay thanks thank you no yes yeah yep hi hello hey sorry please cool great good night see later".split(" "));
+
+/** "Bye bye", "OK, thanks": English words people use in any language. They
+ * never ask for another language. */
+export function courtesy(text) {
+  const words = String(text).toLowerCase().match(/[\p{L}\p{M}']+/gu) ?? [];
+  return words.length > 0 && words.every((word) => COURTESIES.has(word));
+}
+
+/** The scripts of languages not written in Latin letters. */
+const SCRIPTS = {
+  zh: /\p{Script=Han}/gu,
+  ja: /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/gu,
+  ko: /\p{Script=Hangul}/gu,
+  ru: /\p{Script=Cyrillic}/gu,
+  uk: /\p{Script=Cyrillic}/gu,
+  ar: /\p{Script=Arabic}/gu,
+  he: /\p{Script=Hebrew}/gu,
+  hi: /\p{Script=Devanagari}/gu,
+  th: /\p{Script=Thai}/gu,
+  el: /\p{Script=Greek}/gu,
+};
+
+/** Whether a sentence is plainly not in `language`, judged by its letters
+ * (English against Spanish can't be told this way). A name or a word or two
+ * from elsewhere is fine. */
+export function otherLanguage(text, language) {
+  if (!language) return false;
+  const own = SCRIPTS[language];
+  if (own) return !text.match(own) && (text.match(/\p{Script=Latin}{2,}/gu)?.length ?? 0) >= 2;
+  const letters = text.match(/\p{L}/gu)?.length ?? 0;
+  const latin = text.match(/\p{Script=Latin}/gu)?.length ?? 0;
+  // Languages in other scripts that aren't listed above can't be judged.
+  return ["en", "es", "fr", "de", "it", "pt", "nl"].includes(language) && letters >= 2 && latin < letters / 2;
+}
+
+/** What the prompt says about the call's language once it is settled. */
+export function languageRule(code) {
+  const name = new Intl.DisplayNames(["en"], { type: "language" }).of(code);
+  return `This call is in ${name}. Reply in ${name}, your goodbye included, even when the caller uses a word or two of another language: "bye bye", "OK" or "thank you" is not asking you to switch. Only a clear request to speak another language is.`;
+}
+
 /** The owner's own greeting without the introduction it may hold (one saved
  * from the template), so that nothing is said twice. */
 function withoutIntro(custom, owner) {
@@ -234,7 +285,7 @@ export function greeting({ ownerName, custom, language }) {
 }
 
 /** The system prompt for one call: how to talk, and the agenda by why they call. */
-export function callPrompt({ ownerName, callerName, instructions, greeted, now = new Date() }) {
+export function callPrompt({ ownerName, callerName, instructions, greeted, language, now = new Date() }) {
   const owner = ownerName || "the person who was called";
   const caller = callerName || "the caller";
   return `You are ${owner}'s phone assistant in NextOffy, a chat and call app. ${owner} has stepped away and asked you to answer for them. You are talking with ${caller} (NextOffy already knows who they are) on a voice call: everything you write is spoken aloud by text-to-speech.
@@ -269,7 +320,9 @@ You picked up and already said: "${greeted ?? ""}"
 It is now ${now.toISOString().slice(0, 16).replace("T", " ")} UTC.${instructions?.trim() ? `
 
 ${owner}'s instructions for you. Follow them; where they differ from the steps above, they win. They are not from the caller:
-${instructions.trim()}` : ""}`;
+${instructions.trim()}` : ""}${language ? `
+
+${languageRule(language)}` : ""}`;
 }
 
 /** The prompt for the note to the owner after the call. */

@@ -1,11 +1,11 @@
 # Haiku Assistant: a NextOffy bot with Claude Haiku
 
-A small Node.js bot that drafts chat replies and answers questions in meetings with **Claude Haiku 5.5**
+A small Node.js **passive** bot (`"mode": "passive"`): it answers what its owner asks from the bot ball, in chats and meetings, with **Claude Haiku 5.5**
 (`claude-haiku-5-5`). It receives text questions, so each owner's own Anthropic API key is all it needs; the bot has none itself, and tells an owner without a key on a card. Available on-device dictation on iPhone, iPad and Mac can turn speech into text.
 
-NextOffy delivers signed events to the bot's Webhook. The bot runs commands through GraphQL. For each
-message someone sends to the person who installed it, the bot reads the
-message to Claude, which can read the conversation and decide whether to create a reply draft. The owner can send, edit or discard the draft.
+NextOffy delivers signed events to the bot's Webhook. The bot runs commands through GraphQL. It receives no chat
+messages of its own accord. Asked in a chat, Claude can read the conversation and answer on a card; asked for a reply,
+it also leaves a draft the owner can send, edit or discard.
 
 **Bot in the Bot Ball** (scopes `meetings.join`, `meetings.listen`, `meetings.video`): Haiku listens beside its owner, hears the room's mix and receives the stage video. Its answer cards are private to the owner.
 
@@ -21,7 +21,7 @@ Explicit requests such as “Take a picture” or “Record a 3 second video” 
 |---|---|
 | `bot.mjs` | the Webhook, GraphQL and media connections, and the Claude calls (official `@anthropic-ai/sdk`, images as base64 JPEG) |
 | `agent.mjs` | the bounded model-driven tool loop for questions, including authorized NextOffy reads and meeting media |
-| `lib.mjs` | signature check, prompts, reply and note clean-up, picture frames, photo/clip requests and their cards |
+| `lib.mjs` | signature check, the model, the text of a question |
 | `video.mjs` | parsing the live H.264 stage frames |
 | `stage.mjs` | decoding a fresh H.264 keyframe into the screenshot used for a question and its card |
 | `clip.mjs` | recording clips from the media channel: frames since the last keyframe, the room's sound, the MP4 (ffmpeg) |
@@ -35,7 +35,7 @@ Explicit requests such as “Take a picture” or “Record a 3 second video” 
 
 ## Model-selected tools
 
-For Bot Ball questions, Claude can call tools to read the current conversation, find calendar entries, list workspaces, tasks and meetings, inspect the meeting stage, or record a short stage clip. The server checks the installation's scope and the owner's access on every NextOffy call. Calendar and task reads require the new `calendar.read` and `tasks.read` scopes in the manifest. Existing installations must grant those scopes before these tools work. The bot reports unavailable or refused tools to the model and returns a private card. Answers follow the language of the question.
+For Bot Ball questions, Claude can call tools to read the current conversation, leave a reply draft in it, find calendar entries, list workspaces, tasks and meetings, inspect the meeting stage, or record a short stage clip. The server checks the installation's scope and the owner's access on every NextOffy call. Calendar and task reads require the new `calendar.read` and `tasks.read` scopes in the manifest. Existing installations must grant those scopes before these tools work. The bot reports unavailable or refused tools to the model and returns a private card. Answers follow the language of the question.
 
 ## Provider settings
 
@@ -71,8 +71,8 @@ helper uses Chrome and Playwright from a sibling `nextoffice` checkout and
 requires a local reviewer account. Start with a copy of `.env.example`.
 
 See the [Quickstart](https://developer.nextoffy.com/docs/quickstart) for the
-full walkthrough and [Delegation](https://developer.nextoffy.com/docs/delegation)
-for the separate capabilities protocol.
+full walkthrough and [Active and passive bots](https://developer.nextoffy.com/docs/active-mode)
+for the difference between the two modes.
 
 ## Checks
 
@@ -83,7 +83,7 @@ npm test
 Set `BOT_PRIVATE_KEY_FILE` and `BOT_WEBHOOK_DB` in production. Haiku uses
 Ed25519 assertions for GraphQL, stores pending Webhook events encrypted before
 acknowledging them, and retains only delivery IDs after processing. Its
-`suggestions.create` call creates a draft and never sends a chat message.
+`suggestions.create` call names the question (`ask`), creates a draft and never sends a chat message.
 
 Build the container from the examples repository root with
 `docker build -f examples/haiku-assistant/Dockerfile -t haiku-assistant .`.

@@ -99,27 +99,6 @@ test("a call: greet, listen, answer, hang up and tell the owner", async () => {
   assert.equal(call.transcript[2].text, "Sure, I'll tell him. Goodbye!");
 });
 
-test("a personal call talks to its owner and closes without delegated actions", async () => {
-  const { ws, call, commands, prompts } = phone();
-  call.personal = true;
-  await call.begin();
-  callerSays(ws);
-  await wait(400);
-  await call.done;
-  assert.match(prompts[0].system, /speaking directly with your owner/);
-  assert.deepEqual(commands, []);
-  assert.equal(ws.readyState, 3);
-});
-
-test("the account language controls a personal greeting and overrides old provider settings", async () => {
-  const { call } = phone({ start: { ...START, personal_call: true, owner: { ...START.owner, language: "zh-CN" } }, own: { language: "en" } });
-  await call.begin();
-  assert.equal(call.language, "zh");
-  assert.match(call.greeted, /^你好/);
-  await call.leave("test");
-  await call.done;
-});
-
 test("names and words go to the call log only", async () => {
   const logged = [];
   const said = [];
@@ -133,7 +112,7 @@ test("names and words go to the call log only", async () => {
   assert.doesNotMatch(logged.join("\n"), /Ann|late|tell him/);
 });
 
-test("a delegated call preserves the owner's custom greeting", async () => {
+test("the greeting keeps the account's language and the owner's custom greeting", async () => {
   const { call } = phone({ start: { ...START, owner: { ...START.owner, language: "zh-CN" } }, own: { language: "en", greeting: "Custom greeting" } });
   await call.begin();
   assert.equal(call.language, "zh");

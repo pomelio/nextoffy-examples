@@ -2,7 +2,7 @@
   "name": "nextoffy-haiku-assistant",
   "private": true,
   "version": "0.1.0",
-  "description": "A NextOffy bot that drafts chat replies with Claude Haiku 5.5",
+  "description": "A NextOffy bot that answers its owner with Claude Haiku 5.5",
   "type": "module",
   "engines": {
     "node": ">=22.12.0"

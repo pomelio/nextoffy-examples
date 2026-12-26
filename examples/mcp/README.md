@@ -9,8 +9,8 @@ with Calendar selected, or a [Bot installation token](../bot-graphql) with
 node calendar.mjs 2027-01-04 2027-01-11
 ```
 
-The write example requires a Bot installation with `calendar.save` declared,
-`calendar.write` granted, and Calendar delegation enabled by its owner. Pick a
+The write example requires an active Bot's installation with `calendar.save` declared,
+`calendar.write` granted, and the Bot in its owner's bot ball. Pick a
 future date, and set `NEXTOFFY_TIME_ZONE` if needed. The sample creates a private
 reminder with alerts disabled.
 

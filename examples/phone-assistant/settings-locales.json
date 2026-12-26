@@ -2,7 +2,7 @@
   "zh-TW": {
     "title": "電話助理設定",
     "intro": "已從 NextOffy 以 {name} 的身分進入。設定由電話助理的服務商加密保存，僅用於目前的安裝。NextOffy 無法查看。",
-    "how": "儲存兩個金鑰並開啟通話代辦後，助理會代接電話；否則電話照常響鈴。",
+    "how": "儲存兩個金鑰後，只要助理在 bot 球裡，就會替你接電話；否則電話照常響鈴。",
     "anthropic": "Anthropic API 金鑰",
     "anthropicHint": "你的 Claude 金鑰，用來與來電者對話並產生通話紀錄。",
     "model": "模型",
@@ -48,7 +48,7 @@
   "ja": {
     "title": "電話アシスタントの設定",
     "intro": "NextOffy から {name} としてログインしています。設定は提供者が暗号化し、このインストール専用に保存します。NextOffy には表示されません。",
-    "how": "両方のキーを保存し通話代行を有効にすると、アシスタントが電話に応答します。",
+    "how": "両方のキーを保存すると、アシスタントがボットボールにある間、代わりに電話に応答します。",
     "anthropic": "Anthropic API キー",
     "anthropicHint": "通話と通話メモに使用する Claude キー。",
     "model": "モデル",
@@ -94,7 +94,7 @@
   "es": {
     "title": "Configuración del asistente telefónico",
     "intro": "Has iniciado sesión desde NextOffy como {name}. El proveedor guarda esta configuración cifrada solo para esta instalación. NextOffy no puede verla.",
-    "how": "Tras guardar ambas claves y activar la delegación de llamadas, el asistente responderá por ti.",
+    "how": "Con ambas claves guardadas, el asistente contesta tus llamadas mientras esté en la bola del bot. Sin ellas, tu teléfono suena como siempre.",
     "anthropic": "Clave API de Anthropic",
     "anthropicHint": "Tu clave de Claude para conversar y preparar notas de llamada.",
     "model": "Modelo",

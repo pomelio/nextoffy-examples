@@ -1,14 +1,14 @@
 ## A quick, private helper for your chats and meetings
 
-Haiku Assistant is an AI assistant built on Claude Haiku. It prepares replies to the messages you get, answers your questions about your day and helps you in meetings. Everything it says to you is a private card or a draft that only you see. It never sends anything for you.
+Haiku Assistant is an AI assistant built on Claude Haiku. Ask it from the bot ball: it drafts a reply, answers questions about your day and helps you in meetings. It works only when you ask. Everything it says to you is a private card or a draft that only you see. It never sends anything for you.
 
 ![How Haiku Assistant helps](how-it-works.png)
 
 ## What it does
 
-### Drafts your replies
+### Drafts a reply when you ask
 
-When a message arrives, it reads the recent conversation and prepares a reply. The draft waits above your message box: **Send** it, **Edit** it, or **Discard** it.
+In a chat, ask "Write a reply for me" or "What should I answer?". It reads the recent conversation and prepares a reply. The draft waits above your message box: **Send** it, **Edit** it, or **Discard** it.
 
 ### Answers questions about your work
 
@@ -29,7 +29,7 @@ Open the bot ball and ask "What's on tomorrow?" or "Which tasks are due this wee
 
 ## Your data
 
-- Messages and the recent conversation go to Anthropic's API to draft a reply; the calendar entries, tasks and meetings needed for an answer go there too.
+- When you ask in a chat, the recent conversation goes to Anthropic's API with your question. It reads no messages until you ask. The calendar entries, tasks and meetings needed for an answer go there too.
 - Audio, pictures and video are handled in memory. A picture goes to Anthropic only when you ask about it.
 - Photos and clips you ask for are kept in your NextOffy bot history until you delete them. Operational logs are kept for up to 30 days, and your own keys encrypted until you remove them.
 

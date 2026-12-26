@@ -19,16 +19,17 @@ are testing locally.
 
 [client.mjs](client.mjs) signs assertions and caches tokens per installation.
 Use its `command` method for Bot mutations. Pass `request_id` with a UUID
-for a delegated write and reuse it after an ambiguous failure.
+for a write by an active bot and reuse it after an ambiguous failure.
 
 [webhook.mjs](webhook.mjs) receives signed events. The Haiku and Voice Bot
 examples use it with GraphQL and a separate WebSocket for media.
 
-[The delegation manifest](delegation.manifest.example.json) declares calls,
+[The active bot manifest](active.manifest.example.json) (`"mode": "active"`) declares calls,
 meetings and private calendar writes. Replace the example endpoints and
 privacy policy URL with your own. Implement the bidirectional media
-protocol before offering calls or joins. The owner enables each area
-separately. See [Delegation](https://developer.nextoffy.com/docs/delegation).
+protocol before offering calls or joins. The bot works in
+its owner's place for as long as it is in their bot ball. See
+[Active and passive bots](https://developer.nextoffy.com/docs/active-mode).
 
 New manifests require an HTTPS `webhook_url`. Use `media_url` to receive or
 send real-time meeting or call media. Return HTTP 2xx after accepting a

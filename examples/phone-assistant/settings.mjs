@@ -104,7 +104,7 @@ const TEXT = {
   en: {
     title: "Phone Assistant settings",
     intro: (name) => `Signed in from NextOffy as ${name}. These settings are kept by the Phone Assistant's provider, encrypted, for this installation only. NextOffy never sees them.`,
-    how: "With both keys saved, the assistant answers your calls while Calls delegation is on (bot ball → Delegation). Without them your phone rings as usual.",
+    how: "With both keys saved, the assistant answers your calls while it is in your bot ball. Without them your phone rings as usual.",
     anthropic: "Anthropic API key",
     anthropicHint: "Your own key for Claude: it holds the conversation and writes you a note after each call.",
     model: "Model",
@@ -137,7 +137,7 @@ const TEXT = {
   zh: {
     title: "电话助理设置",
     intro: (name) => `已从 NextOffy 以 ${name} 的身份进入。这些设置由电话助理的服务商加密保存，只用于这个安装。NextOffy 看不到。`,
-    how: "两个 key 都保存后，在打开「代接电话」代办时（bot 球 → 代办），助理会替你接电话。没有 key 时，电话照常打给你。",
+    how: "两个 key 都保存后，只要助理在 bot 球里，就会替你接电话。没有 key 时，电话照常打给你。",
     anthropic: "Anthropic API key",
     anthropicHint: "你自己的 Claude key：用来和来电者对话，并在每通电话后给你写一条记录。",
     model: "模型",

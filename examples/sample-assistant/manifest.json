@@ -1,16 +1,14 @@
 {
   "name": "Sample Assistant",
-  "description": "Uses a language model and authorized tools to prepare reply drafts and answer Bot Ball questions.",
+  "mode": "passive",
+  "description": "Uses a language model and authorized tools to answer Bot Ball questions and to draft a reply when asked for one.",
   "webhook_url": "http://127.0.0.1:53700/events",
   "media_url": "ws://127.0.0.1:53700/media",
-  "data_retention": "Event IDs are kept briefly in memory; message content and questions are sent to Anthropic to generate answers. Audio frames are counted without recording.",
+  "data_retention": "Event IDs are kept briefly in memory; questions and the conversation they are about are sent to Anthropic to generate answers. Audio frames are counted without recording.",
   "features": [
     {
       "id": "draft-replies",
       "name": "Draft chat replies",
-      "events": [
-        "message.posted"
-      ],
       "commands": [
         "conversations.read",
         "suggestions.create"
@@ -44,7 +42,7 @@
     },
     {
       "context": "chat",
-      "pitch": "Drafts a short reply"
+      "pitch": "Drafts a short reply when you ask"
     }
   ],
   "abilities": [

@@ -214,10 +214,10 @@ function withoutIntro(custom, owner) {
 export function greeting({ ownerName, custom, language }) {
   const input = String(language ?? "").toLowerCase();
   const requested = /^zh[-_](tw|hk|mo|hant)/.test(input) ? "zh-TW" : input.split(/[-_]/)[0];
-  const locale = Object.hasOwn(greetings.delegated, requested) ? requested : "en";
+  const locale = Object.hasOwn(greetings.opening, requested) ? requested : "en";
   const fallback = locale === "zh" || locale === "zh-TW" ? "TA" : "the person you called";
   const intro = `${greetings.disclosure[locale].replace("{owner}", ownerName || fallback)} ${greetings.notice[locale]}`;
-  const template = greetings.delegated[locale];
+  const template = greetings.opening[locale];
   const body = withoutIntro(custom, ownerName || fallback) || template.replace("{subject}", ownerName || (locale === "en" ? "They" : fallback));
   return `${intro} ${body}`;
 }

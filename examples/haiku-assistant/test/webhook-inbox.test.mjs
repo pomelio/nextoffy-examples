@@ -8,20 +8,19 @@ import { promisify } from "node:util";
 
 const run = promisify(execFile);
 
-test("encrypted pending messages survive a restart and are not drafted twice", async () => {
+test("encrypted pending messages survive a restart and are not handled twice", async () => {
   const dir = await mkdtemp(join(tmpdir(), "haiku-inbox-"));
   const file = join(dir, "inbox.sqlite");
   const source = `
-    const event = { id: "1.0", installation: "test", type: "message.posted",
+    const event = { id: "1.0", installation: "test", type: "copilot.asked",
       data: { text: "private-recovery-test-message" } };
     let resolve;
     const done = new Promise((r) => { resolve = r; });
     const inbox = webhookInbox({
       file: process.argv[1], secret: "test-secret",
-      handleEvent: async (received, markDraftRequested) => {
+      handleEvent: async (received) => {
         assert.equal(received.data.text, event.data.text);
-        markDraftRequested();
-        console.log("draft write");
+        console.log("handled");
         resolve();
       },
       onError: (error) => { throw error; },
@@ -42,7 +41,7 @@ test("encrypted pending messages survive a restart and are not drafted twice", a
   try {
     assert.equal((await launch("crash")).stdout, "");
     assert.ok(!(await readFile(file)).includes("private-recovery-test-message"));
-    assert.equal((await launch("resume")).stdout, "draft write\n");
+    assert.equal((await launch("resume")).stdout, "handled\n");
     assert.equal((await launch("retry")).stdout, "");
   } finally {
     await rm(dir, { recursive: true, force: true });

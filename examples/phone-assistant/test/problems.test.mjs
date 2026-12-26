@@ -63,7 +63,7 @@ test("the bot: a missing key is told in the app, and uninstalling deletes the ke
     if (body.query.includes("exchangeBotToken")) return send({ data: { exchangeBotToken: { accessToken: "token", expiresAt: "2100-01-01T00:00:00Z" } } });
     const { command, parameters } = body.variables;
     commands.push({ command, ...parameters });
-    if (command === "calls.answer") return send({ errors: [{ message: "delegation_required" }] });
+    if (command === "calls.answer") return send({ errors: [{ message: "active_mode_required" }] });
     return send({ data: { botCommand: {} } });
   });
   mock.listen(0, "127.0.0.1"); await once(mock, "listening");
@@ -87,7 +87,7 @@ test("the bot: a missing key is told in the app, and uninstalling deletes the ke
   };
   const count = (n) => t.waitFor(() => assert.equal(commands.length, n), { timeout: 5000 });
 
-  await deliver(installation, "installation.changed", { state: "active", delegation: ["calls"] });
+  await deliver(installation, "copilot.seated", { state: "active", active_mode: ["calls"] });
   await count(1);
   assert.equal(commands[0].command, "owner.notify");
   assert.match(commands[0].text, /没有保存 ElevenLabs 的 API key/);
@@ -103,7 +103,7 @@ test("the bot: a missing key is told in the app, and uninstalling deletes the ke
   assert.deepEqual(commands.slice(2).map(({ command }) => command), ["calls.answer", "owner.notify"]);
   assert.match(commands[3].text, /Ann called, but I could not pick up/);
 
-  await deliver(installation, "installation.changed", { state: "uninstalled", delegation: [] });
+  await deliver(installation, "installation.changed", { state: "uninstalled", active_mode: [] });
   const gone = (path) => access(path).then(() => false, () => true);
   await t.waitFor(async () => assert.ok(await gone(join(dir, `${installation}.json`)) && await gone(join(dir, "greetings", installation))), { timeout: 5000 });
   assert.equal(await gone(join(dir, `${able}.json`)), false);

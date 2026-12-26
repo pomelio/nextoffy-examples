@@ -1,12 +1,5 @@
 {
-  "personal": {
-    "en": "Hello! How can I help you?",
-    "zh": "你好！有什么可以帮你？",
-    "zh-TW": "你好！有什麼可以幫你？",
-    "ja": "こんにちは。何かお手伝いできますか？",
-    "es": "¡Hola! ¿En qué puedo ayudarte?"
-  },
-  "delegated": {
+  "opening": {
     "en": "{subject} has just stepped away — what's this about?",
     "zh": "{subject} 刚好走开了——请问有什么事？",
     "zh-TW": "{subject} 剛好離開了——請問有什麼事？",

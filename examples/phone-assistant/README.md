@@ -1,12 +1,13 @@
 # Phone Assistant (NextOffy example bot, Node.js)
 
-Every delegated call begins with a localized introduction that identifies the bot as the owner’s AI assistant and says that the call is transcribed and the text kept for up to 30 days, even when the owner sets a custom greeting. An owner-only call from your profile is a meeting with just you; it does not connect a bot as a second participant.
+Every call it answers begins with a localized introduction that identifies the bot as the owner’s AI assistant and says that the call is transcribed and the text kept for up to 30 days, even when the owner sets a custom greeting. An owner-only call from your profile is a meeting with just you; it does not connect a bot as a second participant.
 
 A bot that **answers your calls while you are away**. It picks up, greets the caller, talks with them in their language, follows your instructions, and hangs up when they're done. Afterwards it sends you a short note in NextOffy: who called, what they wanted, and anything it promised.
 
-It shows how a bot holds a call for its owner with NextOffy's [delegation](https://developer.nextoffy.com/docs/delegation):
+It shows how a bot holds a call for its owner as an [active bot](https://developer.nextoffy.com/docs/active-mode):
 
-- it declares `"abilities": ["llm", "stt", "tts"]`. NextOffy offers Calls delegation only to a bot that thinks, hears and speaks;
+- it declares `"mode": "active"`: it works in its owner's place for as long as it is in their bot ball;
+- it declares `"abilities": ["llm", "stt", "tts"]`. NextOffy lets only a bot that thinks, hears and speaks answer calls;
 - it answers `call.ringing` with `calls.answer`;
 - it talks over the two-way media WebSocket `nextoffy.media.2`.
 
@@ -23,7 +24,7 @@ caller ──► NextOffy ──call.ringing──► bot (keys saved?) ──ca
  voice detector → ElevenLabs speech to text → Claude (streamed) → ElevenLabs text to speech
 ```
 
-1. **Ringing.** With Calls delegation on, NextOffy sends `call.ringing` `{call, conversation, caller {id, name}, answer_deadline, video}` and waits **5 seconds** before ringing the owner's devices. If the owner hasn't saved both keys, their devices ring as usual and the bot tells them on a card which key is missing (`problems.mjs`). It says so too when they turn delegation on without the keys, when `calls.answer` is refused, and when ElevenLabs or Claude fails in a call.
+1. **Ringing.** While the bot is in the bot ball, NextOffy sends `call.ringing` `{call, conversation, caller {id, name}, answer_deadline, video}` and waits **5 seconds** before ringing the owner's devices. If the owner hasn't saved both keys, their devices ring as usual and the bot tells them on a card which key is missing (`problems.mjs`). It says so too when they put it in the bot ball without the keys, when `calls.answer` is refused, and when ElevenLabs or Claude fails in a call.
 2. **Answering.** `calls.answer {call}` with a fresh `requestId`. NextOffy joins the bot to the call as a participant and opens a WebSocket to `media_url` with subprotocol `nextoffy.media.2`, signed like webhooks (over `installation.session`). If the owner joins the call from one of their devices, they take over and the bot's media ends.
 3. **The start frame** names the call (`meeting`), the `installation`, the `owner`, the bot's `participant` id, and its `streams`:
    - `{id: 1, kind: "audio", direction: "from_meeting", source: "mix_minus"}`: everyone but the bot, so it never hears itself;
@@ -56,7 +57,7 @@ caller ──► NextOffy ──call.ringing──► bot (keys saved?) ──ca
 | `lib.mjs` | the pure parts: media frames, voice detector, WAV, sentence splitting, the greeting, the call's agenda and the note's prompt (unit-tested) |
 | `voices.mjs` | ElevenLabs' default voices with their descriptions, for the settings page |
 | `settings.mjs`, `settings-store.mjs` | the provider settings page (from the Haiku Assistant example): keys sealed on disk with AES-256-GCM |
-| `manifest.json` | the manifest: `abilities`, `delegation_version`, the "Answer my calls" feature |
+| `manifest.json` | the manifest: `mode`, `abilities`, the "Answer my calls" feature |
 
 ## Run it
 
@@ -71,7 +72,7 @@ npm start
 
 1. Register the bot on [developer.nextoffy.com](https://developer.nextoffy.com) with `manifest.json`. Point its URLs at where this server is reachable (HTTPS and WSS in production).
 2. Install it in NextOffy, choose it in the bot ball, and open **Provider settings** to save your Anthropic and ElevenLabs keys. You can also pick a voice from the list, write a greeting, and give instructions. **Start from the template** puts a starting point in the instructions box: what callers may be told about you, what counts as urgent, what to tell urgent callers, important people, and what never to say.
-3. In the bot ball panel, under **Delegation**, turn on **Calls** and choose **Enable delegation**. Delegation must be available to your account.
+3. It is active as soon as it is in the bot ball. Active bots must be available to your account.
 4. Have someone call you. The bot answers within 5 seconds, and your devices don't ring.
 
 ## Latency and cost

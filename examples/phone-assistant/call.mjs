@@ -8,7 +8,6 @@
 // so the bot never hears itself. When the caller talks over the bot, the
 // bot stops speaking and listens (barge-in).
 
-import { readFileSync } from "node:fs";
 import {
   FRAME_MS,
   Framer,
@@ -28,7 +27,6 @@ import {
   summaryPrompt,
 } from "./lib.mjs";
 import { serviceText } from "./problems.mjs";
-const personalGreetings = JSON.parse(readFileSync(new URL("./call-locales.json", import.meta.url), "utf8"));
 
 /** Speech shorter than this is a cough or a click, not a turn. */
 const MIN_SPEECH_MS = 300;
@@ -106,12 +104,11 @@ export class PhoneCall {
    * @param {(pcm: Buffer, signal: AbortSignal, language?: string) => Promise<{text: string, language: string} | string>} options.transcribe
    * @param {(text: string, signal: AbortSignal) => AsyncIterable<Buffer>} options.speak
    * @param {(text: string, signal: AbortSignal) => AsyncIterable<Buffer>} [options.greet] speaks the greeting (from a cache), else `speak`
-   * @param {boolean} [options.cardOnly] return model responses without generating or sending speech
    * @param {(name: string, params: object) => Promise<unknown>} options.command a NextOffy bot command
    * @param {(line: string) => void} [options.said] keeps what was said (`log` never gets names or words)
    */
-  constructor({ ws, start, callerName, own, think, write, transcribe, speak, greet, command, cardOnly = false, log = () => {}, said = () => {}, pickup = { wait: 2_000, lead: 500 } }) {
-    Object.assign(this, { ws, own, think, write, transcribe, speak, greet: greet ?? speak, command, cardOnly, log, said, pickup });
+  constructor({ ws, start, callerName, own, think, write, transcribe, speak, greet, command, log = () => {}, said = () => {}, pickup = { wait: 2_000, lead: 500 } }) {
+    Object.assign(this, { ws, own, think, write, transcribe, speak, greet: greet ?? speak, command, log, said, pickup });
     // The caller's audio arriving means their side of the call is connected.
     this.connected = new Promise((resolve) => (this.onConnected = resolve));
     // The greeting's language until the caller's first full sentence settles it.
@@ -119,7 +116,6 @@ export class PhoneCall {
     this.language = this.locale.split(/[-_]/)[0].toLowerCase();
     this.settled = false;
     this.installation = start.installation;
-    this.personal = start.personal_call === true;
     this.call = start.meeting;
     this.ownerName = start.owner?.name ?? "";
     this.callerName = callerName ?? "";
@@ -144,11 +140,7 @@ export class PhoneCall {
 
   /** Pick up: say hello. */
   async begin() {
-    if (this.cardOnly) return;
-    const locale = /^zh[-_](tw|hk|mo|hant)/i.test(this.locale) ? "zh-TW" : this.language;
-    const hello = this.personal
-      ? (personalGreetings.personal[locale] ?? personalGreetings.personal.en)
-      : greeting({ ownerName: this.ownerName, custom: this.own.greeting, language: this.locale || this.language });
+    const hello = greeting({ ownerName: this.ownerName, custom: this.own.greeting, language: this.locale || this.language });
     this.greeted = hello;
     this.log("answered a call");
     this.said(`answered a call from ${this.callerName || "someone"}`);
@@ -231,16 +223,6 @@ export class PhoneCall {
     this.transcript.push({ who: "caller", text });
     this.log(`caller: ${Date.now() - heard} ms to text`);
     this.said(`caller: ${text}`);
-    if (this.cardOnly) {
-      try {
-        let answer = "";
-        for await (const chunk of this.think(this.prompt(), signal)) answer += chunk;
-        if (!signal.aborted && answer.trim()) this.transcript.push({ who: "assistant", text: answer.trim() });
-      } catch (error) {
-        if (!signal.aborted) this.fault("Anthropic (Claude)", error, "reply failed");
-      }
-      return;
-    }
     const splitter = new SentenceSplitter();
     let spoken = "";
     let end = false;
@@ -290,9 +272,7 @@ export class PhoneCall {
 
   prompt() {
     return {
-      system: this.personal
-        ? `You are a voice assistant speaking directly with your owner ${this.ownerName}. Respond naturally and concisely in their language. ${this.own.instructions || ""}`
-        : callPrompt({ ownerName: this.ownerName, callerName: this.callerName, instructions: this.own.instructions, greeted: this.greeted }),
+      system: callPrompt({ ownerName: this.ownerName, callerName: this.callerName, instructions: this.own.instructions, greeted: this.greeted }),
       messages: messagesFrom(this.transcript),
     };
   }
@@ -309,8 +289,6 @@ export class PhoneCall {
 
   watch() {
     if (this.ended || this.leaving) return;
-    // The owner controls the duration of their own conversation.
-    if (this.personal) return;
     const now = Date.now();
     if (now - this.startedAt > MAX_CALL_MS) this.leave("too_long");
     else if (now - this.heardAt > SILENCE_MS && !this.player.busy) this.leave("silence");
@@ -322,7 +300,7 @@ export class PhoneCall {
     this.leaving = true;
     this.log(`hanging up (${why})`);
     try {
-      if (!this.personal) await this.command("calls.leave", { installation: this.installation, call: this.call });
+      await this.command("calls.leave", { installation: this.installation, call: this.call });
     } catch (error) {
       this.log(`calls.leave failed: ${error.message}`);
     }
@@ -339,7 +317,7 @@ export class PhoneCall {
     if (this.ws.readyState === 1) this.ws.close(1000);
     const seconds = (Date.now() - this.startedAt) / 1000;
     this.log(`call ended (${why}) after ${Math.round(seconds)} s`);
-    this.done = this.personal ? Promise.resolve() : this.report(seconds).catch((error) => this.log(`note to the owner failed: ${error.message}`));
+    this.done = this.report(seconds).catch((error) => this.log(`note to the owner failed: ${error.message}`));
   }
 
   async report(seconds) {

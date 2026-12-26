@@ -6,7 +6,7 @@ When you can't pick up, Phone Assistant answers for you. It is an AI assistant: 
 
 ### Answers your calls
 
-- **Only when you say so.** It answers only while **Calls** delegation is on in your bot ball. Turn it off and your calls ring as usual.
+- **Only when you say so.** It is an active bot: it answers for as long as it is in your bot ball, also while you are offline. Take it out and your calls ring as usual.
 - **In the caller's language.** It listens with speech-to-text, thinks with Claude and replies with a natural voice. Its default greeting comes in English, Chinese (simplified and traditional), Japanese and Spanish.
 - **Your way.** Write your own greeting and instructions after the AI introduction, for example "Take a message for anything about invoices" or "Tell family I'll call back after 6pm". Pick the voice it speaks with.
 - **A note after every call.** Who called, what it was about and anything they asked you to do, in a private note only you see.

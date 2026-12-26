@@ -7,7 +7,7 @@ const PENDING_TTL = 30 * 60_000;
 const RECEIPT_TTL = 7 * 24 * 60 * 60_000;
 const MAX_PENDING = 2_000;
 const WORKERS = 8;
-const DEFERRED = ["message.posted", "copilot.asked"];
+const DEFERRED = ["copilot.asked"];
 
 export function webhookInbox({ file, secret, handleEvent, onError }) {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
@@ -67,11 +67,10 @@ export function webhookInbox({ file, secret, handleEvent, onError }) {
       running.add(id);
       void Promise.resolve().then(() => {
         const event = unseal(id, payload);
-        // After dispatching a write, a lost response is ambiguous. Keep its receipt
-        // and never repeat that command. Pure preparation can resume after restart.
-        const markWrite = () => finish.run(id);
-        if (event.type !== "message.posted") markWrite();
-        return handleEvent(event, markWrite);
+        // An answer cut short may already have been shown: keep the receipt
+        // and never handle the same question twice.
+        finish.run(id);
+        return handleEvent(event);
       }).catch(onError).finally(() => {
         finish.run(id);
         running.delete(id);
@@ -86,7 +85,7 @@ export function webhookInbox({ file, secret, handleEvent, onError }) {
     if (!DEFERRED.includes(event.type)) {
       // owner.captured must reach an in-flight question even when all workers are busy.
       remember.run(id, Date.now(), null);
-      void Promise.resolve().then(() => handleEvent(event, () => {})).catch(onError);
+      void Promise.resolve().then(() => handleEvent(event)).catch(onError);
       return;
     }
     if (count.get().total >= MAX_PENDING) throw new Error("webhook inbox is full");

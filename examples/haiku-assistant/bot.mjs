@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// A NextOffy bot that drafts chat replies with Claude Haiku 5.5.
+// A passive NextOffy bot (`"mode": "passive"`) with Claude Haiku 5.5: it does
+// what its owner asks from the bot ball, and answers with a card.
 //
-// NextOffy sends signed HTTP events to this bot. For each `message.posted`
-// the bot reads the
-// recent conversation, asks Claude Haiku for a reply, and sends it with
-// `suggestions.create`. NextOffy returns a draft for the owner to review.
+// NextOffy sends signed HTTP events to this bot. It gets no chat messages of
+// its own accord: asked in a chat, it reads the recent conversation, and when
+// the owner wants a reply it also leaves a draft (`suggestions.create` with
+// the question as `ask`) for them to send, edit or discard.
 //
 // Copilot: when it is its owner's copilot, NextOffy brings it into the
 // meetings they join (with its audio channel on), and the owner asks it
@@ -36,17 +37,13 @@ import { setTimeout as pause } from "node:timers/promises";
 import Anthropic from "@anthropic-ai/sdk";
 import { WebSocketServer } from "ws";
 
-import {
-  MODEL,
-  rateLimiter,
-  verifySignature,
-} from "./lib.mjs";
+import { MODEL, verifySignature } from "./lib.mjs";
 import { MissingKey, errorCard, errorKind, languageOf } from "./errors.mjs";
 import { StageRecorder, clipToMp4, parseAudioFrame } from "./clip.mjs";
 import { settingsHandler } from "./settings.mjs";
 import { SettingsStore, settingsKey } from "./settings-store.mjs";
 import { StageSnapshots } from "./stage.mjs";
-import { cardMarkdown, runAgent, runDraftAgent } from "./agent.mjs";
+import { cardMarkdown, replyDrafter, runAgent } from "./agent.mjs";
 import { parseVideoFrame } from "./video.mjs";
 
 const PORT = Number(process.env.BOT_PORT ?? 53710);
@@ -79,9 +76,6 @@ async function claudeFor(installation) {
   }
   return { client, model: own.model || MODEL };
 }
-const allowReply = rateLimiter(15_000);
-/** A draft that fails over the owner's key is reported once a day, not for every message. */
-const allowDraftError = rateLimiter(24 * 60 * 60 * 1000);
 /** Media belongs to an installation, including when two owners share a room. */
 const rooms = new Map();
 const roomKey = (installation, meeting) => `${installation}:${meeting}`;
@@ -189,37 +183,6 @@ function mediaSession(socket, signedInstallation) {
 }
 
 function eventHandler(call) {
-  async function onMessagePosted(event, markDraftRequested) {
-    const { conversation, message, author, text } = event.data;
-    if (!text?.trim() || !allowReply(`${event.installation}:${conversation}`)) return;
-    log("message.posted received", event.id);
-    try {
-      const { client, model } = await claudeFor(event.installation);
-      await runDraftAgent({
-        client, model, text, author: author.name,
-        read: () => call("conversations.read", {
-          installation: event.installation, conversation, limit: 15,
-        }),
-        draft: async (reply) => {
-          markDraftRequested();
-          const result = await call("suggestions.create", {
-            kind: "message", installation: event.installation,
-            conversation, reply_to: message, text: reply,
-          });
-          if (!result.suggestion?.id) throw new Error("Expected a draft");
-          log("GraphQL suggestion created", event.id);
-        },
-      });
-    } catch (error) {
-      log(`draft preparation failed: ${error.message}`);
-      const kind = errorKind(error);
-      if (!["missing", "rejected", "credit"].includes(kind) || !allowDraftError(`${event.installation}:${kind}`)) return;
-      await call("assist.card", {
-        installation: event.installation, conversation, markdown: errorCard(error, languageOf(text)),
-      }).catch((failure) => log(`the card was not shown: ${failure.message}`));
-    }
-  }
-
   /** Upload a picture or clip for a card; its file id, or `null` when it fails. */
   async function uploadFile(installation, bytes, name = "picture.jpg", contentType = "image/jpeg") {
     try {
@@ -288,6 +251,7 @@ function eventHandler(call) {
             if (!conversation) throw new Error("There is no current conversation.");
             return { data: await read("conversations.read", { conversation, limit: 15 }) };
           },
+          prepare_reply: conversation ? replyDrafter({ command: read, conversation, ask }) : undefined,
           async list_calendar({ from, until, search }) {
             if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(until)) {
               throw new Error("Calendar dates must use YYYY-MM-DD.");
@@ -321,9 +285,8 @@ function eventHandler(call) {
     }
   }
 
-  return async (event, markDraftRequested = () => {}) => {
-    if (event.type === "message.posted") await onMessagePosted(event, markDraftRequested);
-    else if (event.type === "copilot.asked") {
+  return async (event) => {
+    if (event.type === "copilot.asked") {
       await onAsked(event).catch((error) => log(`question failed: ${error.message}`));
     } else if (event.type === "copilot.seated" || event.type === "copilot.ended") {
       log(event.type === "copilot.seated" ? "now its owner's copilot" : "no longer the copilot: standing by");

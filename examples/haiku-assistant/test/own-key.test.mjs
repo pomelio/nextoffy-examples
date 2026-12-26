@@ -83,23 +83,17 @@ test("only the owner's key is used, and its absence is shown in the app", { time
   assert.equal(cards[0].reply_to, "ask-1");
   assert.match(cards[0].markdown, /^# 还没有 Anthropic API 密钥\n\n.*服务商设置/);
 
-  // Messages from others: one notice, not one for each message.
-  const message = (text) => deliver(none, "message.posted", { conversation: randomUUID(), message: randomUUID(), author: { name: "Ava" }, text });
-  await message("Hello"); await cardCount(2);
-  assert.match(cards[1].markdown, /^# No Anthropic API key/);
-  await message("Are you there?");
   // The bot's log is in its daily file; the process output has only the start.
   const logged = async () => (await Promise.all((await readdir(join(dir, "logs"))).map((name) => readFile(join(dir, "logs", name), "utf8")))).join("");
-  await t.waitFor(async () => assert.equal((await logged()).split("draft preparation failed").length - 1, 2), { timeout: 6000 });
+  await t.waitFor(async () => assert.match(await logged(), /question failed/), { timeout: 6000 });
   assert.ok(lines.every((line) => /Haiku assistant on|settings page on/.test(line)), lines.join("\n"));
-  assert.equal(cards.length, 2);
   assert.deepEqual(keys, []);
 
-  await ask(refused, "Who am I?"); await cardCount(3);
-  assert.match(cards[2].markdown, /^# Your Anthropic API key was refused/);
+  await ask(refused, "Who am I?"); await cardCount(2);
+  assert.match(cards[1].markdown, /^# Your Anthropic API key was refused/);
 
-  await ask(mine, "Who am I?"); await cardCount(4);
-  assert.equal(cards[3].markdown, "# Hello");
+  await ask(mine, "Who am I?"); await cardCount(3);
+  assert.equal(cards[2].markdown, "# Hello");
   assert.deepEqual(new Set(keys), new Set(["refused", "mine"]));
 
   // Uninstalled: the owner's key is deleted, the others' stay.

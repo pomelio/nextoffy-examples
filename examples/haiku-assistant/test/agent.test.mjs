@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cardMarkdown, runAgent } from "../agent.mjs";
+import { cardMarkdown, replyDrafter, runAgent } from "../agent.mjs";
 
 test("card answers always have a valid title and retain attachments", () => {
   const image = "![Meeting stage](attachment:photo)";
@@ -43,19 +43,16 @@ test("tool calls are bounded even when the model loops", async () => {
   assert.equal(calls, 8);
 });
 
-test("a message produces a draft only when the model calls the draft tool", async () => {
-  const { runDraftAgent } = await import("../agent.mjs");
-  let count = 0;
-  const make = (content) => ({ messages: { create: async () => ({ stop_reason: "tool_use", content }) } });
-  await runDraftAgent({
-    client: make([{ type: "tool_use", id: "draft", name: "prepare_reply", input: { text: "I will check." } }]),
-    model: "test", text: "Can you check?", author: "Ava", read: async () => ({}),
-    draft: async (text) => { assert.equal(text, "I will check."); count++; },
-  });
-  assert.equal(count, 1);
-  await runDraftAgent({
-    client: { messages: { create: async () => ({ stop_reason: "end_turn", content: [{ type: "text", text: "No reply needed." }] }) } },
-    model: "test", text: "Thanks", author: "Ava", read: async () => ({}), draft: async () => { count++; },
-  });
-  assert.equal(count, 1);
+test("asked for a reply, the model leaves one draft that answers the question", async () => {
+  const calls = [];
+  let round = 0;
+  const use = (id, text) => ({ type: "tool_use", id, name: "prepare_reply", input: { text } });
+  const client = { messages: { create: async () => (round++ === 0
+    ? { stop_reason: "tool_use", content: [use("1", " I will check. "), use("2", "Again")] }
+    : { stop_reason: "end_turn", content: [{ type: "text", text: "# Reply\n\nI will check." }] }) } };
+  const command = async (name, params) => { calls.push({ name, params }); return { suggestion: { id: "draft" } }; };
+  const { answer } = await runAgent({ client, model: "test", question: "Write a reply", context: "chat",
+    handlers: { prepare_reply: replyDrafter({ command, conversation: "c", ask: "q" }) } });
+  assert.match(answer, /I will check\./);
+  assert.deepEqual(calls, [{ name: "suggestions.create", params: { kind: "message", ask: "q", conversation: "c", text: "I will check." } }]);
 });

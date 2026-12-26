@@ -3,7 +3,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -101,8 +101,7 @@ test("signed stage question uploads the same fresh screenshot shown to the model
     env: {
       PATH: process.env.PATH, BOT_PORT: "0", BOT_APP_ID: app, BOT_SECRET: secret,
       ANTHROPIC_BASE_URL: origin, NEXTOFFY_URL: origin,
-      SETTINGS_DIR: dir, SETTINGS_KEY: key.toString("base64"), FAKE_SPEECH_TRACE: join(dir, "tts-trace"),
-      NODE_OPTIONS: `--import=${new URL("./fake-eleven.mjs", import.meta.url).pathname}`,
+      SETTINGS_DIR: dir, SETTINGS_KEY: key.toString("base64"),
     },
     stdio: ["ignore", "pipe", "inherit"],
   });
@@ -210,6 +209,4 @@ test("signed stage question uploads the same fresh screenshot shown to the model
   }, { timeout: 2000 });
   assert.equal(modelRequests.length, 4);
   assert.equal(uploads.length, 1);
-  const trace = await readFile(join(dir, "tts-trace"), "utf8").catch((error) => { if (error.code === "ENOENT") return ""; throw error; });
-  assert.equal(trace, "", "a legacy text-to-speech key must not trigger spoken answers");
 });

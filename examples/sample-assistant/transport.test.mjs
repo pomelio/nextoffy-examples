@@ -52,8 +52,8 @@ test("signed Webhooks invoke GraphQL and the WebSocket carries meeting media", {
   assert.ok(port, line);
   const http = `http://127.0.0.1:${port}`;
   const body = JSON.stringify({
-    id: "42.0", seq: 42, type: "message.posted", installation,
-    data: { text: "Can we meet on Friday?", message: "message-1", conversation: "chat-1" },
+    id: "42.0", seq: 42, type: "copilot.asked", installation,
+    data: { ask: "ask-1", text: "Write a reply", conversation: "chat-1" },
   });
   const post = (extra) => fetch(`${http}/events`, { method: "POST", headers: extra, body });
   assert.equal((await post({ "X-NextOffy-App": app })).status, 401);

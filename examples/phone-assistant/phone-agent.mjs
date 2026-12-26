@@ -1,4 +1,4 @@
-/** Stream a response and let the model explicitly end the delegated call. */
+/** Stream a response and let the model explicitly end the call. */
 export async function* phoneTurn({ client, model, options, system, messages, signal }) {
   const tools = [{ name: "end_call", description: "End the call after a brief goodbye when the caller has finished or says goodbye.", input_schema: { type: "object", properties: {}, additionalProperties: false } }];
   const stream = client.messages.stream({ model, ...options, system, messages, tools }, { signal });

@@ -16,7 +16,7 @@ export function missingKeys(own) {
   return [["anthropic_key", "Anthropic (Claude)"], ["elevenlabs_key", "ElevenLabs"]].filter(([field]) => !own[field]).map(([, name]) => name);
 }
 
-/** "I can't answer yet": Calls delegation is on without the keys. */
+/** "I can't answer yet": it is in the bot ball without the keys. */
 export function missingText(language, missing) {
   const t = texts(language);
   return fill(t.missing, { keys: missing.join(t.and) });

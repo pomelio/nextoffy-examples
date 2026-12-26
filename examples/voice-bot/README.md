@@ -1,6 +1,6 @@
 # Voice Bot (NextOffy example bot, Node.js)
 
-A bot you talk to. In NextOffy, choose it in the bot ball, tap the ball to **wake** it, then **hold the ball** (or press the record button in the box beside it) and speak. Release, then press **Send**. The bot:
+A passive bot (`"mode": "passive"`) you talk to. In NextOffy, choose it in the bot ball, tap the ball to **wake** it, then **hold the ball** (or press the record button in the box beside it) and speak. Release, then press **Send**. The bot:
 
 1. downloads the recording (`files.download`) and turns it into text with **its own** speech to text: Whisper on this machine, or ElevenLabs. The vendor runs and pays for it; the person who installs the bot only buys the bot;
 2. tells NextOffy what it understood (`copilot.transcript`, shown under the voice message in the owner's history);

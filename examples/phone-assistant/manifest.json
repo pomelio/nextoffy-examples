@@ -1,12 +1,12 @@
 {
   "name": "Phone Assistant",
-  "description": "Answers your calls while you are away: it talks with the caller in their language, follows your instructions and sends you a short note after each call. It uses your own Claude and ElevenLabs keys, which you add on its settings page. Turn on Calls delegation in the bot ball to let it answer calls.",
+  "mode": "active",
+  "description": "Answers your calls while you are away: it talks with the caller in their language, follows your instructions and sends you a short note after each call. It uses your own Claude and ElevenLabs keys, which you add on its settings page. It answers calls for as long as it is in your bot ball.",
   "abilities": [
     "llm",
     "stt",
     "tts"
   ],
-  "delegation_version": 1,
   "webhook_url": "https://phoneassistant.52.65.4.240.sslip.io/events",
   "media_url": "wss://phoneassistant.52.65.4.240.sslip.io/media",
   "settings_url": "https://phoneassistant.52.65.4.240.sslip.io/settings",
@@ -17,7 +17,7 @@
     {
       "id": "answer-calls",
       "name": "Answer my calls",
-      "description": "When Calls delegation is on and your keys are saved, it picks up calls to you, talks with the caller and hangs up when they are done. Then it sends you a note.",
+      "description": "While it is in your bot ball and your keys are saved, it picks up calls to you, talks with the caller and hangs up when they are done. Then it sends you a note.",
       "events": [
         "call.ringing",
         "call.answered"
@@ -25,8 +25,7 @@
       "commands": [
         "calls.answer",
         "calls.leave",
-        "owner.notify",
-        "assist.card"
+        "owner.notify"
       ],
       "scopes": [
         "meetings.read",

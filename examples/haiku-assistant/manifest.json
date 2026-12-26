@@ -15,7 +15,7 @@
     {
       "id": "meeting-questions",
       "name": "Answer questions in meetings",
-      "description": "While awake with Audio on, it joins beside you when you join a meeting and hears its audio; everyone sees a bot badge. Answers questions about the stage and captures photos or clips when asked.",
+      "description": "When you have woken it and turned on its Audio, it listens beside you in the meeting you join; everyone sees a bot badge. Answers questions about the stage and captures photos or clips when asked.",
       "events": ["meeting.owner_joined", "meeting.owner_left"],
       "commands": ["meetings.join", "meetings.leave", "assist.card"],
       "scopes": ["meetings.listen", "meetings.video"]

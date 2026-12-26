@@ -16,7 +16,7 @@ Open the bot ball and ask "What's on tomorrow?" or "Which tasks are due this wee
 
 ### Helps in meetings
 
-- When you join a meeting with the bot awake and its Audio on, it comes in beside you by itself and hears the meeting's audio (and sees the stage with Video on). It is not a participant and never speaks. Everyone sees a **bot** badge on your tile, and you or the meeting's owner can remove it. It joins no meeting without you.
+- Wake the bot and turn on its Audio, and it listens beside you in the meeting you join (with Video on, it sees the stage too). Both are your choice: asleep or with Audio off, it hears nothing. It is not a participant and never speaks. Everyone sees a **bot** badge on your tile, and you or the meeting's owner can remove it. It joins no meeting without you.
 - Ask about what the meeting shows: "Summarise this slide", "What does the chart say?".
 - Ask it to take a photo or a short clip (up to 30 seconds) of the stage. They go to your NextOffy bot history.
 - Point your camera at something and ask "What am I looking at?" or "Read this sign for me".
@@ -24,7 +24,7 @@ Open the bot ball and ask "What's on tomorrow?" or "Which tasks are due this wee
 ## Before you start
 
 - **Text questions.** Type your question, or use available on-device dictation on iPhone, iPad or Mac. Haiku receives the resulting text, takes no private calls and needs no speech key.
-- **Your own Claude key** is required: add an Anthropic API key (and choose a model) on its settings page. Without one, the bot tells you so instead of answering.
+- **Your own Claude key** is required: add an Anthropic API key (and choose a model) on its settings page, which this bot's developer, Jay, runs (haikuassistant.52.65.4.240.sslip.io). **Your key leaves NextOffy:** it is stored there encrypted until you remove it, and used only to call Anthropic for your questions. Without one, the bot tells you so instead of answering.
 - **Price.** Try it free for 7 days, then subscribe monthly at the price shown on this page. AI usage is not included: Anthropic charges your own account for it.
 
 ## Your data

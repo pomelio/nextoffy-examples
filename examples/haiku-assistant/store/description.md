@@ -1,6 +1,6 @@
 ## A quick, private helper for your chats and meetings
 
-Haiku Assistant is an AI assistant built on Claude Haiku. Ask it from the bot ball: it drafts a reply, answers questions about your day and helps you in meetings. It works only when you ask. Everything it says to you is a private card or a draft that only you see. It never sends anything for you.
+Haiku Assistant is an AI assistant built on Claude Haiku. Ask it from the bot ball: it drafts a reply, answers questions about your day and helps you in meetings. It answers and drafts only when you ask; in a meeting it listens only after you wake it and turn on its Audio. Everything it says to you is a private card or a draft that only you see. It never sends anything for you.
 
 ![How Haiku Assistant helps](how-it-works.png)
 
@@ -12,11 +12,11 @@ In a chat, ask "Write a reply for me" or "What should I answer?". It reads the r
 
 ### Answers questions about your work
 
-Open the bot ball and ask "What's on tomorrow?" or "Which tasks are due this week?". It reads the calendar entries, tasks and meetings you allowed it to see (and the names of your workspaces, to find them in) and answers on a private card.
+Open the bot ball and ask "What's on tomorrow?" or "Which tasks are due this week?". It reads the calendar entries, tasks and meetings you allowed it to see (and the names of your workspaces, to find tasks in, which come with the permission to read your tasks) and answers on a private card.
 
 ### Helps in meetings
 
-- Wake the bot and turn on its Audio, and it listens beside you in the meeting you join (with Video on, it sees the stage too). Both are your choice: asleep or with Audio off, it hears nothing. It is not a participant and never speaks. Everyone sees a **bot** badge on your tile, and you or the meeting's owner can remove it. It joins no meeting without you.
+- Wake the bot and turn on its Audio, and it listens beside you in the meeting you join (with Video on, it sees the stage too). It then hears the meeting continuously, not only when you ask, until it falls asleep, you turn Audio off or the meeting ends. The sound is used only for clips you ask for. It is not a participant and never speaks. Everyone sees a **bot** badge on your tile, and you or the meeting's owner can remove it. It joins no meeting without you.
 - Ask about what the meeting shows: "Summarise this slide", "What does the chart say?".
 - Ask it to take a photo or a short clip (up to 30 seconds) of the stage. They go to your NextOffy bot history.
 - Point your camera at something and ask "What am I looking at?" or "Read this sign for me".

@@ -15,7 +15,7 @@
     {
       "id": "meeting-questions",
       "name": "Answer questions in meetings",
-      "description": "When you have woken it and turned on its Audio, it listens beside you in the meeting you join; everyone sees a bot badge. Answers questions about the stage and captures photos or clips when asked.",
+      "description": "When you have woken it and turned on its Audio, it listens beside you in the meeting you join, continuously until it sleeps or Audio is off; everyone sees a bot badge. Answers questions about the stage and captures photos or clips when asked.",
       "events": ["meeting.owner_joined", "meeting.owner_left"],
       "commands": ["meetings.join", "meetings.leave", "assist.card"],
       "scopes": ["meetings.listen", "meetings.video"]
@@ -23,7 +23,7 @@
     {
       "id": "account-queries",
       "name": "Answer questions about your work",
-      "description": "Reads authorized calendar entries, tasks and meetings to answer questions (and the names of your workspaces, to find them in).",
+      "description": "Reads authorized calendar entries, tasks and meetings to answer questions (and the names of your workspaces, which come with the permission to read tasks).",
       "commands": ["assist.card"],
       "scopes": ["calendar.read", "tasks.read", "meetings.read"]
     }

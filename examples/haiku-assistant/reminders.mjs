@@ -1,6 +1,6 @@
 // Reminders the owner asks for, kept in their NextOffy calendar.
 //
-// Everything is counted from now ("in 10 minutes", "in 5 days"): the bot does
+// Everything is counted from now ("in 30 seconds", "in 5 days"): the bot does
 // not know the owner's time zone, so it takes no clock times. It writes UTC;
 // NextOffy shows each reminder in the time of the owner's device and alerts
 // them, also when this bot is not running.
@@ -13,10 +13,14 @@ import { join } from "node:path";
 
 import { open, seal } from "./settings-store.mjs";
 
-const MINUTE = 60_000;
+const SECOND = 1000;
 const DAY = 86_400_000;
+/** The shortest ahead, in seconds: NextOffy needs up to 10 to notice a new reminder. */
+const MIN_SECONDS = 10;
 /** The longest ahead: the calendar is read a year at a time. */
-const MAX_MINUTES = 365 * 24 * 60;
+const MAX_SECONDS = 365 * 86_400;
+/** Up to here the time runs from the owner's confirmation, not their question. */
+const SHORT = 300;
 /** Changes on one card. */
 const MAX_PROPOSED = 5;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -24,7 +28,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TEXT = {
   en: {
     ask: ["Create this reminder?", "Save these reminders?"], change: "Change this reminder?", cancel: "Cancel this reminder?",
-    rounded: "Reminders go by whole minutes, so the time was rounded up.",
+    counting: "The time starts when you press the button.",
     pending: "Not saved yet. Press the button to confirm.",
     yes: { create: "Create", change: "Change", cancel: "Cancel the reminder", mixed: "Confirm" }, no: "No thanks",
     done: { create: "Reminder created", change: "Reminder changed", cancel: "Reminder canceled", mixed: "Done" },
@@ -40,7 +44,7 @@ const TEXT = {
   },
   zh: {
     ask: ["创建这个提醒？", "保存这些提醒？"], change: "修改这个提醒？", cancel: "取消这个提醒？",
-    rounded: "提醒只能精确到分钟，所以时间已进位到整分钟。",
+    counting: "从你点按钮的那一刻开始计时。",
     pending: "还没有保存，请点按钮确认。",
     yes: { create: "创建", change: "修改", cancel: "取消提醒", mixed: "确认" }, no: "不用了",
     done: { create: "提醒已创建", change: "提醒已修改", cancel: "提醒已取消", mixed: "已完成" },
@@ -56,7 +60,7 @@ const TEXT = {
   },
   "zh-TW": {
     ask: ["建立這個提醒？", "儲存這些提醒？"], change: "修改這個提醒？", cancel: "取消這個提醒？",
-    rounded: "提醒只能精確到分鐘，所以時間已進位到整分鐘。",
+    counting: "從你點按鈕的那一刻開始計時。",
     pending: "還沒有儲存，請點按鈕確認。",
     yes: { create: "建立", change: "修改", cancel: "取消提醒", mixed: "確認" }, no: "不用了",
     done: { create: "提醒已建立", change: "提醒已修改", cancel: "提醒已取消", mixed: "已完成" },
@@ -72,7 +76,7 @@ const TEXT = {
   },
   ja: {
     ask: ["このリマインダーを作成しますか？", "これらのリマインダーを保存しますか？"], change: "このリマインダーを変更しますか？", cancel: "このリマインダーを取り消しますか？",
-    rounded: "リマインダーは分単位のため、時間を切り上げました。",
+    counting: "ボタンを押した時点から数えます。",
     pending: "まだ保存されていません。ボタンを押して確認してください。",
     yes: { create: "作成", change: "変更", cancel: "リマインダーを取り消す", mixed: "確認" }, no: "やめる",
     done: { create: "リマインダーを作成しました", change: "リマインダーを変更しました", cancel: "リマインダーを取り消しました", mixed: "完了しました" },
@@ -88,7 +92,7 @@ const TEXT = {
   },
   es: {
     ask: ["¿Crear este recordatorio?", "¿Guardar estos recordatorios?"], change: "¿Cambiar este recordatorio?", cancel: "¿Cancelar este recordatorio?",
-    rounded: "Los recordatorios van por minutos enteros, así que el tiempo se redondeó hacia arriba.",
+    counting: "El tiempo empieza a contar cuando pulsas el botón.",
     pending: "Aún no se ha guardado. Pulsa el botón para confirmar.",
     yes: { create: "Crear", change: "Cambiar", cancel: "Cancelar recordatorio", mixed: "Confirmar" }, no: "No, gracias",
     done: { create: "Recordatorio creado", change: "Recordatorio cambiado", cancel: "Recordatorio cancelado", mixed: "Hecho" },
@@ -117,25 +121,27 @@ export class MissingPermission extends Error {
   }
 }
 
-const UNITS = ["day", "hour", "minute"];
+const UNITS = [["day", 86_400], ["hour", 3600], ["minute", 60], ["second", 1]];
 
 /** `1 hour, 30 minutes`, in the owner's language. */
-export function duration(minutes, language) {
+export function duration(seconds, language) {
   const locale = TEXT[language] ? language : "en";
-  const parts = [Math.floor(minutes / 1440), Math.floor((minutes % 1440) / 60), minutes % 60];
-  const words = parts.flatMap((value, index) => value
-    ? [new Intl.NumberFormat(locale, { style: "unit", unit: UNITS[index], unitDisplay: "long" }).format(value)] : []);
+  let rest = seconds;
+  const words = [];
+  for (const [unit, size] of UNITS) {
+    const value = Math.floor(rest / size);
+    rest %= size;
+    if (value) words.push(new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "long" }).format(value));
+  }
   return words.join(/^(zh|ja)/.test(locale) ? " " : ", ");
 }
 
 /** "in 10 minutes". */
-function fromNow(minutes, language) {
+function fromNow(seconds, language) {
   const locale = TEXT[language] ? language : "en";
-  const unit = minutes % 1440 === 0 ? ["day", 1440] : minutes < 1440 && minutes % 60 === 0 ? ["hour", 60] : ["minute", 1];
-  if (unit[0] !== "minute" || minutes < 60) {
-    return new Intl.RelativeTimeFormat(locale, { numeric: "always" }).format(minutes / unit[1], unit[0]);
-  }
-  const length = duration(minutes, language);
+  const [unit, size] = UNITS.find(([, length]) => seconds >= length);
+  if (seconds % size === 0) return new Intl.RelativeTimeFormat(locale, { numeric: "always" }).format(seconds / size, unit);
+  const length = duration(seconds, language);
   return { zh: `${length}后`, "zh-TW": `${length}後`, ja: `${length}後`, es: `dentro de ${length}` }[locale] ?? `in ${length}`;
 }
 
@@ -148,19 +154,15 @@ function title(value) {
   return line;
 }
 
-/**
- * Minutes from `{seconds, minutes, hours, days}`, rounded up: the calendar
- * keeps whole minutes. Throws unless it is up to a year.
- */
+/** Seconds from `{seconds, minutes, hours, days}`. Throws unless it is 10 seconds to a year. */
 export function offset(value) {
-  let seconds = 0;
-  for (const [unit, size] of [["seconds", 1], ["minutes", 60], ["hours", 3600], ["days", 86_400]]) {
-    const amount = value?.[unit] ?? 0;
-    if (!Number.isInteger(amount) || amount < 0) throw new Error(`${unit} must be a whole number, 0 or more.`);
-    seconds += amount * size;
+  let total = 0;
+  for (const [unit, size] of UNITS) {
+    const amount = value?.[`${unit}s`] ?? 0;
+    if (!Number.isInteger(amount) || amount < 0) throw new Error(`${unit}s must be a whole number, 0 or more.`);
+    total += amount * size;
   }
-  const total = Math.ceil(seconds / 60);
-  if (total < 1 || total > MAX_MINUTES) throw new Error("Give a time from 1 minute to 365 days from now.");
+  if (total < MIN_SECONDS || total > MAX_SECONDS) throw new Error(`Give a time from ${MIN_SECONDS} seconds to 365 days from now.`);
   return total;
 }
 
@@ -170,13 +172,13 @@ function repeatDays(value) {
   return value;
 }
 
-/** Whether `offset` had to round the time up. */
-const rounded = (value) => (value.seconds ?? 0) % 60 !== 0;
-
-/** The UTC minute `minutes` after `from`, never early: `YYYY-MM-DDTHH:MM`. */
-export function utcMinute(from, minutes = 0) {
-  return new Date(Math.ceil((from + minutes * MINUTE) / MINUTE) * MINUTE).toISOString().slice(0, 16);
+/** The UTC second `seconds` after `from`, never early: `YYYY-MM-DDTHH:MM:SS`. */
+export function utcSecond(from, seconds = 0) {
+  return new Date(Math.ceil(from / SECOND + seconds) * SECOND).toISOString().slice(0, 19);
 }
+
+/** A time from now: a short one has no `starts` until the owner confirms. */
+const timed = (seconds, asked) => ({ seconds, ...(seconds > SHORT ? { starts: utcSecond(asked, seconds) } : {}) });
 
 /** When a UUIDv7 was made (the id of a calendar entry). */
 const madeAt = (id) => Number.parseInt(id.replaceAll("-", "").slice(0, 12), 16);
@@ -194,6 +196,12 @@ export async function ownReminders(command, now) {
     if (!known || Date.parse(item.starts_at) < Date.parse(known.starts_at)) found.set(item.id, item);
   }
   return [...found.values()].sort((a, b) => madeAt(b.id) - madeAt(a.id));
+}
+
+/** For the model: to the second only when it is close. */
+function due(milliseconds) {
+  const seconds = Math.max(1, Math.round(milliseconds / SECOND));
+  return fromNow(seconds > SHORT ? Math.round(seconds / 60) * 60 : seconds, "en");
 }
 
 /** The tools for one question; what they propose collects in `proposed`. */
@@ -217,13 +225,12 @@ export function reminderTools({ command, allowed, asked, now = Date.now }) {
     proposed,
     handlers: {
       propose_reminder: async (input) => {
-        const minutes = offset(input);
-        return add({ kind: "create", title: title(input.title), minutes, starts: utcMinute(asked, minutes), repeat: repeatDays(input.repeat_every_days), rounded: rounded(input) });
+        return add({ kind: "create", title: title(input.title), ...timed(offset(input), asked), repeat: repeatDays(input.repeat_every_days) });
       },
       list_reminders: async () => {
         const items = await ownReminders(command, now());
         return { data: { newest_first: items.slice(0, 50).map((item) => ({
-          id: item.id, title: item.title, due: fromNow(Math.max(1, Math.round((Date.parse(item.starts_at) - now()) / MINUTE)), "en"),
+          id: item.id, title: item.title, due: due(Date.parse(item.starts_at) - now()),
           ...(item.repeat ? { repeats: item.repeat } : {}),
         })) } };
       },
@@ -233,10 +240,10 @@ export function reminderTools({ command, allowed, asked, now = Date.now }) {
         const later = input.later_by_minutes;
         const moved = ["seconds", "minutes", "hours", "days"].some((unit) => input[unit]);
         if (moved && later !== undefined) throw new Error("Give either a new time from now or later_by_minutes.");
-        if (later !== undefined && (!Number.isInteger(later) || later < 1 || later > MAX_MINUTES)) throw new Error("later_by_minutes must be 1 or more.");
+        if (later !== undefined && (!Number.isInteger(later) || later < 1 || later * 60 > MAX_SECONDS)) throw new Error("later_by_minutes must be 1 or more.");
         const change = { kind: "change", id: item.id, title: input.title === undefined ? item.title : title(input.title) };
-        if (moved) Object.assign(change, { minutes: offset(input), starts: utcMinute(asked, offset(input)), rounded: rounded(input) });
-        else if (later !== undefined) change.later = later;
+        if (moved) Object.assign(change, timed(offset(input), asked));
+        else if (later !== undefined) change.later = later * 60;
         else if (change.title === item.title) throw new Error("Nothing to change was given.");
         return add(change);
       },
@@ -252,10 +259,10 @@ export function reminderTools({ command, allowed, asked, now = Date.now }) {
 function line(change, language) {
   const t = text(language);
   const parts = [`${t.line[change.kind]}**${plain(change.title)}**`];
-  if (change.minutes) parts.push(fromNow(change.minutes, language));
+  if (change.seconds) parts.push(fromNow(change.seconds, language));
   else if (change.later) parts.push(t.later.replace("{n}", duration(change.later, language)));
   else if (change.kind === "change") parts.push(t.stays);
-  if (change.repeat) parts.push(t.every.replace("{n}", duration(change.repeat * 1440, language)));
+  if (change.repeat) parts.push(t.every.replace("{n}", duration(change.repeat * 86_400, language)));
   return parts.join(" · ");
 }
 
@@ -271,7 +278,7 @@ export function proposalCard(changes, language, answer) {
     { id: "skip", label: t.no, submit: false },
   ] };
   return [answer ?? `# ${heading}`, ...changes.map((change) => line(change, language)),
-    ...(changes.some((change) => change.rounded) ? [t.rounded] : []), t.pending,
+    ...(changes.some((change) => change.seconds <= SHORT) ? [t.counting] : []), t.pending,
     `\`\`\`form\n${JSON.stringify(form)}\n\`\`\``].join("\n\n");
 }
 
@@ -296,11 +303,12 @@ export async function carryOut({ changes, language, command, cardId, log = () =>
 }
 
 async function one(change, { command, cardId, now }) {
-  const past = (starts) => Date.parse(`${starts}:00Z`) <= now;
+  const past = (starts) => Date.parse(`${starts}Z`) <= now;
+  const chosen = change.starts ?? (change.seconds ? utcSecond(now, change.seconds) : null);
   if (change.kind === "create") {
-    if (past(change.starts)) return "past";
+    if (past(chosen)) return "past";
     await command("calendar.save", { reply_to: cardId, input: {
-      kind: "reminder", title: change.title, starts_local: change.starts, time_zone: "UTC",
+      kind: "reminder", title: change.title, starts_local: chosen, time_zone: "UTC",
       ...(change.repeat ? { repeat: { frequency: "daily", interval: change.repeat } } : {}),
     } });
     return null;
@@ -315,7 +323,7 @@ async function one(change, { command, cardId, now }) {
   // The rest stays as it is, also what the owner changed in the calendar.
   const input = { kind: "reminder", title: change.title, location: item.location, notes: item.notes, alerts: item.alerts,
     starts_local: item.starts_local, time_zone: item.time_zone, ...(item.repeat ? { repeat: item.repeat } : {}) };
-  const starts = change.starts ?? (change.later ? utcMinute(Date.parse(item.starts_at), change.later) : null);
+  const starts = chosen ?? (change.later ? utcSecond(Date.parse(item.starts_at), change.later) : null);
   if (starts) {
     if (past(starts)) return "past";
     Object.assign(input, { starts_local: starts, time_zone: "UTC" });

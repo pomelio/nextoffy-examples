@@ -7,11 +7,13 @@
 | 你说 | bot 的 card |
 |---|---|
 | remind me to turn off the oven in 10 minutes | **Turn off the oven** · in 10 minutes · 按钮 Create / No thanks |
+| 30 秒后提醒我关闭烤箱 | **关闭烤箱** · 30秒后 · 从你点按钮的那一刻开始计时 · 按钮 创建 / 不用了 |
 | remind me my period coming in 5 days | **Period coming** · in 5 days · 按钮 Create / No thanks |
 | 每天提醒我喝水 | **喝水** · 1天后 · 之后每1天一次 · 按钮 创建 / 不用了 |
 
 - 点了按钮才会保存。
-- 时间都从**你提问的那一刻**算起：“5 天后”就是 5 天后的同一时间。
+- 最短 10 秒。5 分钟以内的提醒从**你点按钮的那一刻**算起；更长的从**你提问的那一刻**算起，“5 天后”就是 5 天后的同一时间。
+- 日历里只显示到分钟。在日历里编辑一条提醒后，它的秒数会丢失。
 - 说“早上 8 点提醒我”，它会反问还有多久；固定钟点的提醒请直接在日历里新建。
 - 提醒的文字会出现在锁屏上，别人可能看到。想隐蔽一点，可以说 `remind me "check calendar" in 5 days`。
 
@@ -29,7 +31,7 @@
 
 点一下机器人球唤醒它，然后输入：
 
-- [ ] `remind me to turn off the oven in 2 minutes` → 点 **Create** → 锁上手机 → 大约 2 到 3 分钟后手机响起 **NextOffy 日历提醒** 来电，同时收到一条通知
+- [ ] `30 秒后提醒我关闭烤箱` → 点**创建** → 锁上手机 → 大约 30 秒后手机响起 **NextOffy 日历提醒** 来电，同时收到一条通知
 - [ ] `remind me my period coming in 5 days` → 点 **Create** → 在**日历**里能看到
 - [ ] `make it one hour later` → 点 **Change** → 日历里的时间晚了 1 小时
 - [ ] `每天提醒我喝水` → 点**创建** → 日历里每天都有

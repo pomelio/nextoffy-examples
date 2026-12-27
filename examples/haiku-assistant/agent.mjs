@@ -54,7 +54,7 @@ export const tools = [
   },
   {
     name: "propose_reminder",
-    description: "Show the owner a card to confirm a new reminder. The time is counted from now: seconds, minutes, hours and days are added up, then rounded up to a whole minute; give seconds as asked and the card explains it. Nothing is saved until they press the button. For several reminders, make all calls in the same turn.",
+    description: "Show the owner a card to confirm a new reminder. The time is counted from now: seconds, minutes, hours and days are added up; at least 10 seconds. Nothing is saved until they press the button. For several reminders, make all calls in the same turn.",
     input_schema: object({
       title: { type: "string", description: "What to remember, short, in the owner's language and words." },
       ...fromNow,
@@ -82,7 +82,7 @@ const prompt = `You are the owner's NextOffy assistant. Answer their question in
 Choose tools when you need current NextOffy data or to see or record the meeting stage.
 For a visual question call view_stage before answering. Identify a landmark only when the image supports it.
 When the owner asks what to answer or for a reply in a chat, read the conversation, call prepare_reply once with a concise draft in the language of that conversation, and show the same text in your answer. Never invent commitments, and never say it was sent.
-When the owner wants to be reminded, call propose_reminder at once with the time from now ("in 10 minutes", "in 5 days"; a week is 7 days). Keep their own words as the title: "remind me my period coming in 5 days" is "Period coming", 5 days from now.
+When the owner wants to be reminded, call propose_reminder at once with the time from now ("in 30 seconds", "in 10 minutes", "in 5 days"; a week is 7 days). Keep their own words as the title: "remind me my period coming in 5 days" is "Period coming", 5 days from now.
 You do not know the owner's time zone or clock. When they give a clock time ("at 8", "tomorrow morning") or no time at all, do not guess: ask how long from now, and say that reminders at a clock time can be made in the NextOffy calendar.
 To change or cancel a reminder, call list_reminders first; "it" means the newest one. When several fit, ask which. You can only change reminders you made. Never say a reminder is saved: the owner still has to confirm it.
 If a tool is unavailable or fails, explain that accurately and do not invent its result.

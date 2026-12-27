@@ -1,0 +1,366 @@
+// Reminders the owner asks for, kept in their NextOffy calendar.
+//
+// Everything is counted from now ("in 10 minutes", "in 5 days"): the bot does
+// not know the owner's time zone, so it takes no clock times. It writes UTC;
+// NextOffy shows each reminder in the time of the owner's device and alerts
+// them, also when this bot is not running.
+//
+// Nothing is saved until the owner presses the button on the card. What the
+// card proposes waits on disk, sealed, for a day (`Proposals`).
+
+import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
+import { open, seal } from "./settings-store.mjs";
+
+const MINUTE = 60_000;
+const DAY = 86_400_000;
+/** The longest ahead: the calendar is read a year at a time. */
+const MAX_MINUTES = 365 * 24 * 60;
+/** Changes on one card. */
+const MAX_PROPOSED = 5;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+const TEXT = {
+  en: {
+    ask: ["Create this reminder?", "Save these reminders?"], change: "Change this reminder?", cancel: "Cancel this reminder?",
+    pending: "Not saved yet. Press the button to confirm.",
+    yes: { create: "Create", change: "Change", cancel: "Cancel the reminder", mixed: "Confirm" }, no: "No thanks",
+    done: { create: "Reminder created", change: "Reminder changed", cancel: "Reminder canceled", mixed: "Done" },
+    line: { create: "", change: "Change: ", cancel: "Cancel: " },
+    later: "{n} later", every: "then every {n}", stays: "time unchanged",
+    skipped: ["Nothing was changed", "You chose not to save it."],
+    past: "The time has already passed, so it was not saved.",
+    gone: "It is no longer in your calendar.",
+    failed: "It could not be saved. Check your calendar, then ask again.",
+    problem: "Not everything was saved",
+    expired: ["This request has expired", "Nothing was changed. Please ask again."],
+    permission: ["Install Haiku Assistant again first", "Reminders need a new permission: to save to your calendar. In **Settings → Bots**, uninstall Haiku Assistant, then install it again from the Bot Store. Uninstalling deletes your saved Anthropic key, so enter it again afterwards."],
+  },
+  zh: {
+    ask: ["创建这个提醒？", "保存这些提醒？"], change: "修改这个提醒？", cancel: "取消这个提醒？",
+    pending: "还没有保存，请点按钮确认。",
+    yes: { create: "创建", change: "修改", cancel: "取消提醒", mixed: "确认" }, no: "不用了",
+    done: { create: "提醒已创建", change: "提醒已修改", cancel: "提醒已取消", mixed: "已完成" },
+    line: { create: "", change: "修改：", cancel: "取消：" },
+    later: "比原定时间晚 {n}", every: "之后每{n}一次", stays: "时间不变",
+    skipped: ["没有改动", "你选择了不保存。"],
+    past: "时间已经过了，所以没有保存。",
+    gone: "它已经不在你的日历里了。",
+    failed: "没能保存。请先看一下日历，再重新提问。",
+    problem: "没有全部保存",
+    expired: ["这个请求已过期", "没有任何改动，请重新提问。"],
+    permission: ["请先重新安装 Haiku Assistant", "提醒功能需要一项新权限：写入你的日历。请在**设置 → 机器人**里卸载 Haiku Assistant，再从 Bot 商店重新安装。卸载会删除已保存的 Anthropic 密钥，装好后需要重新填写。"],
+  },
+  "zh-TW": {
+    ask: ["建立這個提醒？", "儲存這些提醒？"], change: "修改這個提醒？", cancel: "取消這個提醒？",
+    pending: "還沒有儲存，請點按鈕確認。",
+    yes: { create: "建立", change: "修改", cancel: "取消提醒", mixed: "確認" }, no: "不用了",
+    done: { create: "提醒已建立", change: "提醒已修改", cancel: "提醒已取消", mixed: "已完成" },
+    line: { create: "", change: "修改：", cancel: "取消：" },
+    later: "比原定時間晚 {n}", every: "之後每 {n}一次", stays: "時間不變",
+    skipped: ["沒有變更", "你選擇了不儲存。"],
+    past: "時間已經過了，所以沒有儲存。",
+    gone: "它已經不在你的日曆裡了。",
+    failed: "無法儲存。請先看一下日曆，再重新提問。",
+    problem: "沒有全部儲存",
+    expired: ["這個請求已過期", "沒有任何變更，請重新提問。"],
+    permission: ["請先重新安裝 Haiku Assistant", "提醒功能需要一項新權限：寫入你的日曆。請在**設定 → 機器人**裡解除安裝 Haiku Assistant，再從 Bot 商店重新安裝。解除安裝會刪除已儲存的 Anthropic 金鑰，裝好後需要重新填寫。"],
+  },
+  ja: {
+    ask: ["このリマインダーを作成しますか？", "これらのリマインダーを保存しますか？"], change: "このリマインダーを変更しますか？", cancel: "このリマインダーを取り消しますか？",
+    pending: "まだ保存されていません。ボタンを押して確認してください。",
+    yes: { create: "作成", change: "変更", cancel: "リマインダーを取り消す", mixed: "確認" }, no: "やめる",
+    done: { create: "リマインダーを作成しました", change: "リマインダーを変更しました", cancel: "リマインダーを取り消しました", mixed: "完了しました" },
+    line: { create: "", change: "変更：", cancel: "取り消し：" },
+    later: "予定より {n}遅く", every: "その後 {n}ごと", stays: "時刻はそのまま",
+    skipped: ["変更はありません", "保存しないことを選びました。"],
+    past: "時刻を過ぎているため、保存しませんでした。",
+    gone: "カレンダーにはもうありません。",
+    failed: "保存できませんでした。カレンダーを確認してから、もう一度お試しください。",
+    problem: "一部は保存されませんでした",
+    expired: ["この依頼は期限切れです", "何も変更していません。もう一度お試しください。"],
+    permission: ["先に Haiku Assistant を入れ直してください", "リマインダーには、カレンダーに保存するための新しい許可が必要です。**設定 → ボット**で Haiku Assistant をアンインストールし、ボットストアからもう一度インストールしてください。アンインストールすると保存済みの Anthropic キーが削除されるため、あとで入力し直してください。"],
+  },
+  es: {
+    ask: ["¿Crear este recordatorio?", "¿Guardar estos recordatorios?"], change: "¿Cambiar este recordatorio?", cancel: "¿Cancelar este recordatorio?",
+    pending: "Aún no se ha guardado. Pulsa el botón para confirmar.",
+    yes: { create: "Crear", change: "Cambiar", cancel: "Cancelar recordatorio", mixed: "Confirmar" }, no: "No, gracias",
+    done: { create: "Recordatorio creado", change: "Recordatorio cambiado", cancel: "Recordatorio cancelado", mixed: "Hecho" },
+    line: { create: "", change: "Cambiar: ", cancel: "Cancelar: " },
+    later: "{n} más tarde de lo previsto", every: "después cada {n}", stays: "misma hora",
+    skipped: ["No se cambió nada", "Elegiste no guardarlo."],
+    past: "La hora ya ha pasado, así que no se guardó.",
+    gone: "Ya no está en tu calendario.",
+    failed: "No se pudo guardar. Revisa tu calendario y vuelve a pedirlo.",
+    problem: "No se guardó todo",
+    expired: ["Esta petición ha caducado", "No se cambió nada. Vuelve a pedirlo."],
+    permission: ["Primero vuelve a instalar Haiku Assistant", "Los recordatorios necesitan un permiso nuevo: guardar en tu calendario. En **Ajustes → Bots**, desinstala Haiku Assistant y vuelve a instalarlo desde la tienda de bots. Al desinstalarlo se borra tu clave de Anthropic, así que tendrás que introducirla otra vez."],
+  },
+};
+const text = (language) => TEXT[language] ?? TEXT.en;
+const card = ([title, body]) => `# ${title}\n\n${body}`;
+export const permissionCard = (language) => card(text(language).permission);
+export const expiredCard = (language) => card(text(language).expired);
+export const skippedCard = (language) => card(text(language).skipped);
+
+/** The owner has not allowed this version to save to their calendar. */
+export class MissingPermission extends Error {
+  constructor() {
+    super("no permission to save to the calendar");
+    this.name = "MissingPermission";
+  }
+}
+
+const UNITS = ["day", "hour", "minute"];
+
+/** `1 hour, 30 minutes`, in the owner's language. */
+export function duration(minutes, language) {
+  const locale = TEXT[language] ? language : "en";
+  const parts = [Math.floor(minutes / 1440), Math.floor((minutes % 1440) / 60), minutes % 60];
+  const words = parts.flatMap((value, index) => value
+    ? [new Intl.NumberFormat(locale, { style: "unit", unit: UNITS[index], unitDisplay: "long" }).format(value)] : []);
+  return words.join(/^(zh|ja)/.test(locale) ? " " : ", ");
+}
+
+/** "in 10 minutes". */
+function fromNow(minutes, language) {
+  const locale = TEXT[language] ? language : "en";
+  const unit = minutes % 1440 === 0 ? ["day", 1440] : minutes < 1440 && minutes % 60 === 0 ? ["hour", 60] : ["minute", 1];
+  if (unit[0] !== "minute" || minutes < 60) {
+    return new Intl.RelativeTimeFormat(locale, { numeric: "always" }).format(minutes / unit[1], unit[0]);
+  }
+  const length = duration(minutes, language);
+  return { zh: `${length}后`, "zh-TW": `${length}後`, ja: `${length}後`, es: `dentro de ${length}` }[locale] ?? `in ${length}`;
+}
+
+/** One line of plain text, with Markdown's characters escaped. */
+const plain = (value) => value.replace(/[\\`*_[\]()#<>!|~]/g, "\\$&");
+
+function title(value) {
+  const line = typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
+  if (!line || Array.from(line).length > 120) throw new Error("A title of 1 to 120 characters is required.");
+  return line;
+}
+
+/** Minutes from `{minutes, hours, days}`; throws unless it is 1 minute to a year. */
+export function offset(value) {
+  let total = 0;
+  for (const [unit, size] of [["minutes", 1], ["hours", 60], ["days", 1440]]) {
+    const amount = value?.[unit] ?? 0;
+    if (!Number.isInteger(amount) || amount < 0) throw new Error(`${unit} must be a whole number, 0 or more.`);
+    total += amount * size;
+  }
+  if (total < 1 || total > MAX_MINUTES) throw new Error("Give a time from 1 minute to 365 days from now.");
+  return total;
+}
+
+function repeatDays(value) {
+  if (value === undefined || value === null) return null;
+  if (!Number.isInteger(value) || value < 1 || value > 365) throw new Error("repeat_every_days must be 1 to 365.");
+  return value;
+}
+
+/** The UTC minute `minutes` after `from`, never early: `YYYY-MM-DDTHH:MM`. */
+export function utcMinute(from, minutes = 0) {
+  return new Date(Math.ceil((from + minutes * MINUTE) / MINUTE) * MINUTE).toISOString().slice(0, 16);
+}
+
+/** When a UUIDv7 was made (the id of a calendar entry). */
+const madeAt = (id) => Number.parseInt(id.replaceAll("-", "").slice(0, 12), 16);
+
+/** The reminders this bot made that are still to come, newest first. */
+export async function ownReminders(command, now) {
+  const day = (at) => new Date(at).toISOString().slice(0, 10);
+  // The calendar takes the dates of the entry's own zone: UTC, or another
+  // one when the owner edited it.
+  const { items } = await command("calendar.list", { from: day(now - DAY), until: day(now + 365 * DAY), kinds: ["reminder"] });
+  const found = new Map();
+  for (const item of items) {
+    if (!item.created_by_you || item.completed || Date.parse(item.starts_at) <= now) continue;
+    const known = found.get(item.id);
+    if (!known || Date.parse(item.starts_at) < Date.parse(known.starts_at)) found.set(item.id, item);
+  }
+  return [...found.values()].sort((a, b) => madeAt(b.id) - madeAt(a.id));
+}
+
+/** The tools for one question; what they propose collects in `proposed`. */
+export function reminderTools({ command, allowed, asked, now = Date.now }) {
+  const proposed = [];
+  const add = async (change) => {
+    if (!await allowed()) throw new MissingPermission();
+    if (proposed.length >= MAX_PROPOSED) throw new Error(`At most ${MAX_PROPOSED} reminders at once.`);
+    proposed.push(change);
+    return { data: { proposed: true, saved: false }, final: true };
+  };
+  const mine = async (id) => {
+    const item = (await ownReminders(command, now())).find((found) => found.id === id);
+    if (!item) throw new Error("No such reminder. Use an id from list_reminders.");
+    return item;
+  };
+  const once = (id) => {
+    if (proposed.some((change) => change.id === id)) throw new Error("That reminder is already on the card.");
+  };
+  return {
+    proposed,
+    handlers: {
+      propose_reminder: async (input) => {
+        const minutes = offset(input);
+        return add({ kind: "create", title: title(input.title), minutes, starts: utcMinute(asked, minutes), repeat: repeatDays(input.repeat_every_days) });
+      },
+      list_reminders: async () => {
+        const items = await ownReminders(command, now());
+        return { data: { newest_first: items.slice(0, 50).map((item) => ({
+          id: item.id, title: item.title, due: fromNow(Math.max(1, Math.round((Date.parse(item.starts_at) - now()) / MINUTE)), "en"),
+          ...(item.repeat ? { repeats: item.repeat } : {}),
+        })) } };
+      },
+      propose_reminder_change: async (input) => {
+        const item = await mine(input.id);
+        once(item.id);
+        const later = input.later_by_minutes;
+        const moved = ["minutes", "hours", "days"].some((unit) => input[unit]);
+        if (moved && later !== undefined) throw new Error("Give either a new time from now or later_by_minutes.");
+        if (later !== undefined && (!Number.isInteger(later) || later < 1 || later > MAX_MINUTES)) throw new Error("later_by_minutes must be 1 or more.");
+        const change = { kind: "change", id: item.id, title: input.title === undefined ? item.title : title(input.title) };
+        if (moved) Object.assign(change, { minutes: offset(input), starts: utcMinute(asked, offset(input)) });
+        else if (later !== undefined) change.later = later;
+        else if (change.title === item.title) throw new Error("Nothing to change was given.");
+        return add(change);
+      },
+      propose_reminder_cancel: async (input) => {
+        const item = await mine(input.id);
+        once(item.id);
+        return add({ kind: "cancel", id: item.id, title: item.title });
+      },
+    },
+  };
+}
+
+function line(change, language) {
+  const t = text(language);
+  const parts = [`${t.line[change.kind]}**${plain(change.title)}**`];
+  if (change.minutes) parts.push(fromNow(change.minutes, language));
+  else if (change.later) parts.push(t.later.replace("{n}", duration(change.later, language)));
+  else if (change.kind === "change") parts.push(t.stays);
+  if (change.repeat) parts.push(t.every.replace("{n}", duration(change.repeat * 1440, language)));
+  return parts.join(" · ");
+}
+
+const kindOf = (changes) => changes.every((change) => change.kind === changes[0].kind) ? changes[0].kind : "mixed";
+
+/** The card that asks the owner; `answer`: what the model said besides. */
+export function proposalCard(changes, language, answer) {
+  const t = text(language);
+  const kind = kindOf(changes);
+  const heading = changes.length === 1 ? { create: t.ask[0], change: t.change, cancel: t.cancel }[kind] : t.ask[1];
+  const form = { fields: [], actions: [
+    { id: "confirm", label: t.yes[kind], style: kind === "cancel" ? "danger" : "primary" },
+    { id: "skip", label: t.no, submit: false },
+  ] };
+  return [answer ?? `# ${heading}`, ...changes.map((change) => line(change, language)), t.pending,
+    `\`\`\`form\n${JSON.stringify(form)}\n\`\`\``].join("\n\n");
+}
+
+/** Do what the owner confirmed with their answer to `cardId`; the card's new text. */
+export async function carryOut({ changes, language, command, cardId, log = () => {}, now = Date.now() }) {
+  const t = text(language);
+  const lines = [];
+  let failed = 0;
+  for (const change of changes) {
+    let problem = null;
+    try {
+      problem = await one(change, { command, cardId, now });
+    } catch (error) {
+      log(`a reminder was not saved: ${error.message}`);
+      problem = error.message === "not_found" ? "gone" : /scope_missing|not_declared|wrong_mode/.test(error.message) ? "permission" : "failed";
+    }
+    if (problem === "permission") return permissionCard(language);
+    if (problem) failed += 1;
+    lines.push(`${line(change, language)}${problem ? `\n\n${t[problem]}` : ""}`);
+  }
+  return [`# ${failed ? t.problem : t.done[kindOf(changes)]}`, ...lines].join("\n\n");
+}
+
+async function one(change, { command, cardId, now }) {
+  const past = (starts) => Date.parse(`${starts}:00Z`) <= now;
+  if (change.kind === "create") {
+    if (past(change.starts)) return "past";
+    await command("calendar.save", { reply_to: cardId, input: {
+      kind: "reminder", title: change.title, starts_local: change.starts, time_zone: "UTC",
+      ...(change.repeat ? { repeat: { frequency: "daily", interval: change.repeat } } : {}),
+    } });
+    return null;
+  }
+  const item = (await ownReminders(command, now)).find((found) => found.id === change.id);
+  if (!item) return "gone";
+  const key = { id: item.id, occurrence: item.occurrence, scope: "all", reply_to: cardId };
+  if (change.kind === "cancel") {
+    await command("calendar.cancel", key);
+    return null;
+  }
+  // The rest stays as it is, also what the owner changed in the calendar.
+  const input = { kind: "reminder", title: change.title, location: item.location, notes: item.notes, alerts: item.alerts,
+    starts_local: item.starts_local, time_zone: item.time_zone, ...(item.repeat ? { repeat: item.repeat } : {}) };
+  const starts = change.starts ?? (change.later ? utcMinute(Date.parse(item.starts_at), change.later) : null);
+  if (starts) {
+    if (past(starts)) return "past";
+    Object.assign(input, { starts_local: starts, time_zone: "UTC" });
+  }
+  await command("calendar.save", { ...key, input });
+  return null;
+}
+
+/** What the cards propose, until the owner answers: one sealed file a card. */
+export class Proposals {
+  constructor({ dir, key }) {
+    this.dir = join(dir, "reminders");
+    this.key = key;
+  }
+
+  path(installation, cardId) {
+    if (!UUID.test(installation) || !UUID.test(cardId)) throw new Error("not an id");
+    return join(this.dir, installation, `${cardId}.json`);
+  }
+
+  async put(installation, cardId, proposal, now = Date.now()) {
+    const path = this.path(installation, cardId);
+    await mkdir(join(this.dir, installation), { recursive: true, mode: 0o700 });
+    const sealed = seal(this.key, installation, cardId, JSON.stringify({ ...proposal, at: now }));
+    await writeFile(`${path}.tmp`, JSON.stringify(sealed), { mode: 0o600 });
+    await rename(`${path}.tmp`, path);
+  }
+
+  /** The proposal, once: a second answer finds nothing (`null`). */
+  async take(installation, cardId, now = Date.now()) {
+    const path = this.path(installation, cardId);
+    const taken = `${path}.taken`;
+    try {
+      await rename(path, taken);
+    } catch (error) {
+      if (error.code === "ENOENT") return null;
+      throw error;
+    }
+    const proposal = JSON.parse(open(this.key, installation, cardId, JSON.parse(await readFile(taken, "utf8"))));
+    await rm(taken, { force: true });
+    return now - proposal.at < DAY ? proposal : null;
+  }
+
+  async remove(installation) {
+    if (!UUID.test(installation)) throw new Error("not an installation id");
+    await rm(join(this.dir, installation), { recursive: true, force: true });
+  }
+
+  /** Delete what nobody answered within a day. */
+  async sweep(now = Date.now()) {
+    const names = await readdir(this.dir, { recursive: true }).catch((error) => {
+      if (error.code === "ENOENT") return [];
+      throw error;
+    });
+    for (const name of names) {
+      const path = join(this.dir, name);
+      const found = await stat(path).catch(() => null);
+      if (found?.isFile() && now - found.mtimeMs >= DAY) await rm(path, { force: true });
+    }
+  }
+}

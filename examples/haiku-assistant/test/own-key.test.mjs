@@ -36,7 +36,7 @@ test("only the owner's key is used, and its absence is shown in the app", { time
   const store = new SettingsStore({ dir, key });
   await store.update(refused, { anthropic_key: "refused" });
   await store.update(mine, { anthropic_key: "mine" });
-  const cards = [], keys = [];
+  const cards = [], keys = [], updates = [], saved = [], reminderCard = randomUUID();
   const mock = createServer(async (req, res) => {
     const chunks = []; for await (const chunk of req) chunks.push(chunk);
     const body = JSON.parse(Buffer.concat(chunks));
@@ -45,11 +45,19 @@ test("only the owner's key is used, and its absence is shown in the app", { time
       const sent = req.headers.authorization?.replace("Bearer ", "");
       keys.push(sent);
       if (sent === "refused") return send({ type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } }, 401);
-      return send({ id: "msg", type: "message", role: "assistant", model: body.model, content: [{ type: "text", text: "# Hello" }],
-        stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } });
+      const reminder = body.messages[0].content.includes("Remind me");
+      return send({ id: "msg", type: "message", role: "assistant", model: body.model,
+        content: [reminder ? { type: "tool_use", id: "t", name: "propose_reminder", input: { title: "Oven", minutes: 10 } } : { type: "text", text: "# Hello" }],
+        stop_reason: reminder ? "tool_use" : "end_turn", usage: { input_tokens: 1, output_tokens: 1 } });
     }
     if (body.query.includes("exchangeBotToken")) return send({ data: { exchangeBotToken: { accessToken: body.variables.installation, expiresAt: "2100-01-01T00:00:00Z" } } });
-    if (body.variables.command === "assist.card") cards.push(body.variables.parameters);
+    if (body.query.includes("botInstallation")) return send({ data: { botInstallation: { scopes: ["calendar.write"] } } });
+    if (body.variables.command === "assist.card") {
+      cards.push(body.variables.parameters);
+      return send({ data: { botCommand: { card: reminderCard } } });
+    }
+    if (body.variables.command === "assist.card_update") updates.push(body.variables.parameters);
+    if (body.variables.command === "calendar.save") saved.push(body.variables.parameters);
     return send({ data: { botCommand: {} } });
   });
   mock.listen(0, "127.0.0.1"); await once(mock, "listening");
@@ -95,6 +103,19 @@ test("only the owner's key is used, and its absence is shown in the app", { time
   await ask(mine, "Who am I?"); await cardCount(3);
   assert.equal(cards[2].markdown, "# Hello");
   assert.deepEqual(new Set(keys), new Set(["refused", "mine"]));
+
+  // A reminder is saved when the owner presses the button, once.
+  await ask(mine, "Remind me of the oven in 10 minutes"); await cardCount(4);
+  assert.match(cards[3].markdown, /Oven[^]*in 10 minutes[^]*```form/);
+  await t.waitFor(async () => assert.equal((await readdir(join(dir, "reminders", mine))).length, 1), { timeout: 5000 });
+  assert.deepEqual(saved, []);
+  await deliver(mine, "card.submitted", { card: reminderCard, action: "confirm", values: {} });
+  await t.waitFor(() => assert.equal(updates.length, 1), { timeout: 5000 });
+  assert.match(updates[0].markdown, /^# Reminder created/);
+  assert.equal(saved[0].reply_to, reminderCard);
+  await deliver(mine, "card.submitted", { card: reminderCard, action: "confirm", values: {} });
+  await t.waitFor(() => assert.equal(updates.length, 2), { timeout: 5000 });
+  assert.equal(saved.length, 1);
 
   // Uninstalled: the owner's key is deleted, the others' stay.
   await deliver(mine, "installation.changed", { state: "uninstalled" });

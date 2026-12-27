@@ -44,6 +44,9 @@ import { settingsHandler } from "./settings.mjs";
 import { SettingsStore, settingsKey } from "./settings-store.mjs";
 import { StageSnapshots } from "./stage.mjs";
 import { cardMarkdown, replyDrafter, runAgent } from "./agent.mjs";
+import {
+  MissingPermission, Proposals, carryOut, expiredCard, permissionCard, proposalCard, reminderTools, skippedCard,
+} from "./reminders.mjs";
 import { parseVideoFrame } from "./video.mjs";
 
 const PORT = Number(process.env.BOT_PORT ?? 53710);
@@ -56,6 +59,8 @@ if (!process.env.SETTINGS_KEY) throw new Error("Set SETTINGS_KEY (openssl rand -
 /** Each owner's own settings (key, model) from the settings page
  * (settings.mjs, settings-store.mjs). */
 const settings = new SettingsStore({ dir: process.env.SETTINGS_DIR ?? "./data", key: settingsKey(process.env.SETTINGS_KEY) });
+/** Reminders waiting for the owner's confirmation (reminders.mjs). */
+const proposals = new Proposals({ dir: process.env.SETTINGS_DIR ?? "./data", key: settingsKey(process.env.SETTINGS_KEY) });
 /** Anthropic clients for owners' own keys, by key. */
 const ownClients = new Map();
 
@@ -102,6 +107,9 @@ const log = (...parts) => void dayLog.write(parts.join(" ")).catch((error) => sa
 const sweepLog = () => dayLog.sweep().catch((error) => say(`old logs were not deleted: ${error.code ?? error.name}`));
 sweepLog();
 setInterval(sweepLog, 86_400_000).unref();
+const sweepProposals = () => proposals.sweep().catch((error) => say(`old proposals were not deleted: ${error.code ?? error.name}`));
+sweepProposals();
+setInterval(sweepProposals, 3_600_000).unref();
 
 /** One media channel for owner-requested stage captures. */
 function mediaSession(socket, signedInstallation) {
@@ -182,7 +190,7 @@ function mediaSession(socket, signedInstallation) {
   socket.on("close", stop);
 }
 
-function eventHandler(call) {
+function eventHandler(call, query) {
   /** Upload a picture or clip for a card; its file id, or `null` when it fails. */
   async function uploadFile(installation, bytes, name = "picture.jpg", contentType = "image/jpeg") {
     try {
@@ -223,6 +231,13 @@ function eventHandler(call) {
       return room;
     };
     const read = (command, parameters = {}) => call(command, { ...parameters, installation });
+    const language = languageOf(text);
+    const reminders = reminderTools({
+      command: read,
+      allowed: async () => (await query(installation, "{ botInstallation { scopes } }")).botInstallation.scopes.includes("calendar.write"),
+      // Counted from when they asked, not from when the bot got to it.
+      asked: Date.parse(event.at) || Date.now(),
+    });
     let answer;
     try {
       const { client, model } = await claudeFor(installation);
@@ -266,33 +281,53 @@ function eventHandler(call) {
           async list_meetings({ workspace }) {
             return { data: await read("meetings.list", typeof workspace === "string" ? { workspace } : {}) };
           },
+          ...reminders.handlers,
         },
       });
     } catch (error) {
       log(`question failed: ${error.message}`);
-      answer = { answer: errorCard(error, languageOf(text)), attachments: [] };
+      reminders.proposed.length = 0;
+      answer = { answer: error instanceof MissingPermission ? permissionCard(language) : errorCard(error, language), attachments: [] };
     }
-    const markdown = cardMarkdown(answer.answer, answer.attachments);
+    const proposing = reminders.proposed.length > 0;
+    const said = answer.answer === null ? null : cardMarkdown(answer.answer, answer.attachments);
+    const markdown = proposing ? proposalCard(reminders.proposed, language, said) : said;
     try {
-      await call("assist.card", {
+      const shown = await call("assist.card", {
         installation: event.installation,
         markdown,
         ...where,
       });
-      log("answered a question");
+      if (proposing) await proposals.put(installation, shown.card, { changes: reminders.proposed, language });
+      log(proposing ? "proposed reminders" : "answered a question");
     } catch (error) {
       log(`the answer was not shown: ${error.message}`);
     }
   }
 
+  /** The owner answered a card: only reminders ask anything. */
+  async function onSubmitted({ installation, data }) {
+    const proposal = await proposals.take(installation, data.card);
+    const confirmed = proposal && data.action === "confirm";
+    const language = proposal?.language ?? "en";
+    const markdown = !proposal ? expiredCard(language)
+      : !confirmed ? skippedCard(language)
+      : await carryOut({ ...proposal, cardId: data.card, log, command: (name, parameters) => call(name, { ...parameters, installation }) });
+    await call("assist.card_update", { installation, card: data.card, markdown });
+    log(confirmed ? "saved what the owner confirmed" : "a proposal was not confirmed");
+  }
+
   return async (event) => {
-    if (event.type === "copilot.asked") {
+    if (event.type === "card.submitted") {
+      await onSubmitted(event).catch((error) => log(`an answer to a card failed: ${error.message}`));
+    } else if (event.type === "copilot.asked") {
       await onAsked(event).catch((error) => log(`question failed: ${error.message}`));
     } else if (event.type === "copilot.seated" || event.type === "copilot.ended") {
       log(event.type === "copilot.seated" ? "now its owner's copilot" : "no longer the copilot: standing by");
     } else if (event.type === "installation.changed" && event.data?.state === "uninstalled") {
       // The privacy policy promises this: their keys do not outlive the bot.
       await settings.remove(event.installation);
+      await proposals.remove(event.installation);
       log("uninstalled: the owner's settings are deleted");
     } else if (event.type === "meeting.owner_joined") {
       // As the copilot (audio channel on), NextOffy brings the bot in.
@@ -313,11 +348,11 @@ const settingsRoutes = settingsHandler({
 const appId = process.env.BOT_APP_ID;
 const privateKeyPath = process.env.BOT_PRIVATE_KEY_FILE;
 const privateKey = privateKeyPath ? readFileSync(privateKeyPath) : undefined;
-const { command: call } = botClient({
+const { command: call, query } = botClient({
   appId, secret: SECRET, privateKey, origin: process.env.NEXTOFFY_URL ?? "http://localhost:53173",
 });
 
-const handleEvent = eventHandler(call);
+const handleEvent = eventHandler(call, query);
 const inbox = process.env.BOT_WEBHOOK_DB
   ? (await import("./webhook-inbox.mjs")).webhookInbox({ file: process.env.BOT_WEBHOOK_DB, secret: SECRET, handleEvent,
       onError: () => log("webhook inbox operation failed") })

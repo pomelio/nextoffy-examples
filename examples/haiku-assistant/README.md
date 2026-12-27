@@ -21,6 +21,7 @@ Explicit requests such as “Take a picture” or “Record a 3 second video” 
 |---|---|
 | `bot.mjs` | the Webhook, GraphQL and media connections, and the Claude calls (official `@anthropic-ai/sdk`, images as base64 JPEG) |
 | `agent.mjs` | the bounded model-driven tool loop for questions, including authorized NextOffy reads and meeting media |
+| `reminders.mjs` | reminders: the tools, the confirmation card, carrying it out, and the sealed proposals |
 | `lib.mjs` | signature check, the model, the text of a question |
 | `video.mjs` | parsing the live H.264 stage frames |
 | `stage.mjs` | decoding a fresh H.264 keyframe into the screenshot used for a question and its card |
@@ -36,6 +37,14 @@ Explicit requests such as “Take a picture” or “Record a 3 second video” 
 ## Model-selected tools
 
 For Bot Ball questions, Claude can call tools to read the current conversation, leave a reply draft in it, find calendar entries, list workspaces, tasks and meetings, inspect the meeting stage, or record a short stage clip. The server checks the installation's scope and the owner's access on every NextOffy call. Calendar and task reads require the new `calendar.read` and `tasks.read` scopes in the manifest. Existing installations must grant those scopes before these tools work. The bot reports unavailable or refused tools to the model and returns a private card. Answers follow the language of the question.
+
+## Reminders
+
+"Remind me to turn off the oven in 10 minutes": Claude calls `propose_reminder`, the bot shows a card with a button, and only the owner's answer (`card.submitted`) saves it with `calendar.save`, naming that card as `reply_to`. NextOffy's calendar alerts the owner, so a reminder does not depend on this bot running. NextOffy lets a passive bot save reminders only, and change or cancel (`calendar.cancel`) only those it made.
+
+Times are counted from when the owner asked (the event's `at`), in minutes, hours and days. The bot does not know the owner's time zone: it writes UTC, NextOffy shows the device's time, and Claude asks how long from now when someone names a clock time. A daily repeat is every so many times 24 hours, so it moves by an hour when the clocks change.
+
+What a card proposes waits in `SETTINGS_DIR/reminders`, sealed like the settings, for a day. The feature needs `calendar.write`; an installation from before it stays on its old version, and gets a card saying to uninstall and install again.
 
 ## Provider settings
 

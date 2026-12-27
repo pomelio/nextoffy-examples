@@ -1,9 +1,9 @@
 {
   "name": "Haiku Assistant",
   "mode": "passive",
-  "description": "Answers your typed questions about a chat, a meeting's stage and your calendar and tasks, and drafts a reply when you ask for one. Its answers are private cards only you see.",
+  "description": "Answers your typed questions about a chat, a meeting's stage and your calendar and tasks, drafts a reply and sets reminders when you ask. Its answers are private cards only you see.",
   "abilities": ["llm"],
-  "scopes": ["chats.read", "chats.write", "meetings.read", "meetings.join", "meetings.listen", "meetings.video", "calendar.read", "tasks.read"],
+  "scopes": ["chats.read", "chats.write", "meetings.read", "meetings.join", "meetings.listen", "meetings.video", "calendar.read", "calendar.write", "tasks.read"],
   "settings_url": "http://127.0.0.1:53710/settings",
   "features": [
     {
@@ -26,13 +26,25 @@
       "description": "Reads authorized calendar entries, tasks and meetings to answer questions (and the names of your workspaces, which come with the permission to read tasks).",
       "commands": ["assist.card"],
       "scopes": ["calendar.read", "tasks.read", "meetings.read"]
+    },
+    {
+      "id": "reminders",
+      "name": "Set reminders",
+      "description": "Ask to be reminded in some minutes, hours or days, once or repeatedly. It shows what it will save; you confirm. It changes only the reminders it made.",
+      "commands": ["calendar.save", "calendar.cancel", "assist.card"],
+      "scopes": ["calendar.read", "calendar.write"]
     }
   ],
   "privacy_url": null,
-  "data_retention": "When you ask about a chat or for a reply, your question and the recent conversation are sent to Anthropic's API (Claude Haiku); it reads no messages until you ask. When you ask about your work, the calendar entries, tasks, workspaces and meetings needed for the answer are sent to Anthropic. It understands typed questions only and sends nothing to a speech service. In meetings, audio is handled in memory, and pictures of what the stage or camera shows go to Anthropic only when you ask about them. Answers are shown in private cards. Photos and clips you ask for go to your NextOffy bot history. Pending webhook events are encrypted until processed or expire after 30 minutes, then only delivery IDs remain for up to seven days; the bot keeps operational logs for up to 30 days, and your own Anthropic key and model from its settings page, plus any voice key or setting an earlier version kept, encrypted, until you remove them.",
+  "data_retention": "When you ask about a chat or for a reply, your question and the recent conversation are sent to Anthropic's API (Claude Haiku); it reads no messages until you ask. When you ask about your work, the calendar entries, tasks, workspaces and meetings needed for the answer are sent to Anthropic. A reminder you ask for, and to change one the list of those it made, are sent to Anthropic too; once you confirm, it is saved in your NextOffy calendar until you delete it, and an unconfirmed one is kept encrypted for up to a day. It understands typed questions only and sends nothing to a speech service. In meetings, audio is handled in memory, and pictures of what the stage or camera shows go to Anthropic only when you ask about them. Answers are shown in private cards. Photos and clips you ask for go to your NextOffy bot history. Pending webhook events are encrypted until processed or expire after 30 minutes, then only delivery IDs remain for up to seven days; the bot keeps operational logs for up to 30 days, and your own Anthropic key and model from its settings page, plus any voice key or setting an earlier version kept, encrypted, until you remove them.",
   "media_url": "ws://127.0.0.1:53710/media",
   "icon_url": "https://haikuassistant.52.65.4.240.sslip.io/icon.png",
   "copilot": [
+    {
+      "context": "anywhere",
+      "pitch": "Set a reminder or ask about your day",
+      "examples": ["Remind me to turn off the oven in 10 minutes", "What's on tomorrow?"]
+    },
     {
       "context": "meeting.camera",
       "pitch": "Ask about what your camera sees",

@@ -1,6 +1,6 @@
 ## A quick, private helper for your chats and meetings
 
-Haiku Assistant is an AI assistant built on Claude Haiku. Ask it from the bot ball: it drafts a reply, answers questions about your day and helps you in meetings. It answers and drafts only when you ask; in a meeting it listens only after you wake it and turn on its Audio. Everything it says to you is a private card or a draft that only you see. It never sends anything for you.
+Haiku Assistant is an AI assistant built on Claude Haiku. Ask it from the bot ball: it drafts a reply, sets reminders, answers questions about your day and helps you in meetings. It answers and drafts only when you ask; in a meeting it listens only after you wake it and turn on its Audio. Everything it says to you is a private card or a draft that only you see. It never sends anything for you.
 
 ![How Haiku Assistant helps](how-it-works.png)
 
@@ -9,6 +9,12 @@ Haiku Assistant is an AI assistant built on Claude Haiku. Ask it from the bot ba
 ### Drafts a reply when you ask
 
 In a chat, ask "Write a reply for me" or "What should I answer?". It reads the recent conversation and prepares a reply. The draft waits above your message box: **Send** it, **Edit** it, or **Discard** it.
+
+### Reminds you
+
+Ask "Remind me to turn off the oven in 10 minutes" or "Remind me my period coming in 5 days". A card shows what it will save; press **Create** and the reminder is in your NextOffy calendar, which alerts you when it is due. Ask to postpone, rename or cancel it, or to repeat it every so many days.
+
+Times are counted from now: "in 5 days" is the same time of day, 5 days on. For a reminder at a clock time, use the calendar itself. The bot changes only the reminders it made. Their words can appear on your lock screen.
 
 ### Answers questions about your work
 
@@ -29,7 +35,7 @@ Open the bot ball and ask "What's on tomorrow?" or "Which tasks are due this wee
 
 ## Your data
 
-- When you ask in a chat, the recent conversation goes to Anthropic's API with your question. It reads no messages until you ask. The calendar entries, tasks and meetings needed for an answer go there too.
+- When you ask in a chat, the recent conversation goes to Anthropic's API with your question. It reads no messages until you ask. The calendar entries, tasks and meetings needed for an answer, and the reminders you ask for, go there too.
 - Audio, pictures and video are handled in memory. A picture goes to Anthropic only when you ask about it.
 - Photos and clips you ask for are kept in your NextOffy bot history until you delete them. Operational logs are kept for up to 30 days, and your own keys encrypted until you remove them.
 

@@ -35,6 +35,18 @@ test("times are counted from the question and never early", () => {
   assert.equal(utcMinute(NOW, 5 * 1440), "2027-01-01T04:21");
 });
 
+test("seconds are rounded up to a whole minute, and the card says so", async () => {
+  assert.equal(offset({ seconds: 30 }), 1);
+  assert.equal(offset({ minutes: 1, seconds: 30 }), 2);
+  assert.throws(() => offset({ seconds: 0 }));
+  const { proposed, handlers } = calendar().tools();
+  await handlers.propose_reminder({ title: "关闭烤箱", seconds: 30 });
+  assert.equal(proposed[0].minutes, 1);
+  assert.match(proposalCard(proposed, "zh"), /1分钟后\n\n提醒只能精确到分钟/);
+  await handlers.propose_reminder({ title: "Tea", seconds: 120 });
+  assert.doesNotMatch(proposalCard(proposed.slice(1), "en"), /whole minutes/);
+});
+
 test("the card names the time from now in the owner's language", () => {
   const oven = { kind: "create", title: "Turn off the *oven*", minutes: 10, starts: "x", repeat: null };
   const en = proposalCard([oven], "en");

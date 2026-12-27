@@ -40,9 +40,9 @@ For Bot Ball questions, Claude can call tools to read the current conversation, 
 
 ## Reminders
 
-"Remind me to turn off the oven in 10 minutes": Claude calls `propose_reminder`, the bot shows a card with a button, and only the owner's answer (`card.submitted`) saves it with `calendar.save`, naming that card as `reply_to`. NextOffy's calendar alerts the owner, so a reminder does not depend on this bot running. NextOffy lets a passive bot save reminders only, and change or cancel (`calendar.cancel`) only those it made.
+"Remind me to turn off the oven in 10 minutes": Claude calls `propose_reminder`, the bot shows a card with a button, and only the owner's answer (`card.submitted`) saves it with `calendar.save`, naming that card as `reply_to`. NextOffy's server calls the owner when it is due (and sends a notification; they can turn the call off in the calendar), so a reminder does not depend on this bot running. NextOffy lets a passive bot save reminders only, and change or cancel (`calendar.cancel`) only those it made.
 
-Times are counted from when the owner asked (the event's `at`), in minutes, hours and days. The bot does not know the owner's time zone: it writes UTC, NextOffy shows the device's time, and Claude asks how long from now when someone names a clock time. A daily repeat is every so many times 24 hours, so it moves by an hour when the clocks change.
+Times are counted from when the owner asked (the event's `at`), in seconds, minutes, hours and days, rounded up to the calendar's whole minutes (the card says when it rounded). The bot does not know the owner's time zone: it writes UTC, NextOffy shows the device's time, and Claude asks how long from now when someone names a clock time. A daily repeat is every so many times 24 hours, so it moves by an hour when the clocks change.
 
 What a card proposes waits in `SETTINGS_DIR/reminders`, sealed like the settings, for a day. The feature needs `calendar.write`; an installation from before it stays on its old version, and gets a card saying to uninstall and install again.
 

@@ -20,7 +20,7 @@
 等通知说“可以了”再开始。
 
 1. 用自己的邮箱登录 NextOffy。
-2. 打开 iPhone 的**设置 → 通知 → NextOffy → 允许通知**，否则收不到提醒。
+2. 打开 iPhone 的**设置 → 通知 → NextOffy → 允许通知**，否则收不到通知。提醒到点时服务器会打电话来，日历的提醒方式要选**来电和通知**（默认就是）。
 3. 如果以前装过 Haiku Assistant：在 NextOffy 的**设置 → 机器人**里**卸载**它。这会删除已保存的 Anthropic 密钥，其他聊天和日历不受影响。
 4. 从 Bot 商店安装 Haiku Assistant，点**放进机器人球**。
 5. 打开它的**服务商设置**，填入 Anthropic 密钥。密钥只填在这里，不要发给任何人，也不要写在聊天里。
@@ -29,7 +29,7 @@
 
 点一下机器人球唤醒它，然后输入：
 
-- [ ] `remind me to turn off the oven in 2 minutes` → 点 **Create** → 锁上手机 → 大约 2 到 3 分钟后收到通知
+- [ ] `remind me to turn off the oven in 2 minutes` → 点 **Create** → 锁上手机 → 大约 2 到 3 分钟后手机响起 **NextOffy 日历提醒** 来电，同时收到一条通知
 - [ ] `remind me my period coming in 5 days` → 点 **Create** → 在**日历**里能看到
 - [ ] `make it one hour later` → 点 **Change** → 日历里的时间晚了 1 小时
 - [ ] `每天提醒我喝水` → 点**创建** → 日历里每天都有

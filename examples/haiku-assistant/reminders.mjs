@@ -24,6 +24,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TEXT = {
   en: {
     ask: ["Create this reminder?", "Save these reminders?"], change: "Change this reminder?", cancel: "Cancel this reminder?",
+    rounded: "Reminders go by whole minutes, so the time was rounded up.",
     pending: "Not saved yet. Press the button to confirm.",
     yes: { create: "Create", change: "Change", cancel: "Cancel the reminder", mixed: "Confirm" }, no: "No thanks",
     done: { create: "Reminder created", change: "Reminder changed", cancel: "Reminder canceled", mixed: "Done" },
@@ -39,6 +40,7 @@ const TEXT = {
   },
   zh: {
     ask: ["创建这个提醒？", "保存这些提醒？"], change: "修改这个提醒？", cancel: "取消这个提醒？",
+    rounded: "提醒只能精确到分钟，所以时间已进位到整分钟。",
     pending: "还没有保存，请点按钮确认。",
     yes: { create: "创建", change: "修改", cancel: "取消提醒", mixed: "确认" }, no: "不用了",
     done: { create: "提醒已创建", change: "提醒已修改", cancel: "提醒已取消", mixed: "已完成" },
@@ -54,6 +56,7 @@ const TEXT = {
   },
   "zh-TW": {
     ask: ["建立這個提醒？", "儲存這些提醒？"], change: "修改這個提醒？", cancel: "取消這個提醒？",
+    rounded: "提醒只能精確到分鐘，所以時間已進位到整分鐘。",
     pending: "還沒有儲存，請點按鈕確認。",
     yes: { create: "建立", change: "修改", cancel: "取消提醒", mixed: "確認" }, no: "不用了",
     done: { create: "提醒已建立", change: "提醒已修改", cancel: "提醒已取消", mixed: "已完成" },
@@ -69,6 +72,7 @@ const TEXT = {
   },
   ja: {
     ask: ["このリマインダーを作成しますか？", "これらのリマインダーを保存しますか？"], change: "このリマインダーを変更しますか？", cancel: "このリマインダーを取り消しますか？",
+    rounded: "リマインダーは分単位のため、時間を切り上げました。",
     pending: "まだ保存されていません。ボタンを押して確認してください。",
     yes: { create: "作成", change: "変更", cancel: "リマインダーを取り消す", mixed: "確認" }, no: "やめる",
     done: { create: "リマインダーを作成しました", change: "リマインダーを変更しました", cancel: "リマインダーを取り消しました", mixed: "完了しました" },
@@ -84,6 +88,7 @@ const TEXT = {
   },
   es: {
     ask: ["¿Crear este recordatorio?", "¿Guardar estos recordatorios?"], change: "¿Cambiar este recordatorio?", cancel: "¿Cancelar este recordatorio?",
+    rounded: "Los recordatorios van por minutos enteros, así que el tiempo se redondeó hacia arriba.",
     pending: "Aún no se ha guardado. Pulsa el botón para confirmar.",
     yes: { create: "Crear", change: "Cambiar", cancel: "Cancelar recordatorio", mixed: "Confirmar" }, no: "No, gracias",
     done: { create: "Recordatorio creado", change: "Recordatorio cambiado", cancel: "Recordatorio cancelado", mixed: "Hecho" },
@@ -143,14 +148,18 @@ function title(value) {
   return line;
 }
 
-/** Minutes from `{minutes, hours, days}`; throws unless it is 1 minute to a year. */
+/**
+ * Minutes from `{seconds, minutes, hours, days}`, rounded up: the calendar
+ * keeps whole minutes. Throws unless it is up to a year.
+ */
 export function offset(value) {
-  let total = 0;
-  for (const [unit, size] of [["minutes", 1], ["hours", 60], ["days", 1440]]) {
+  let seconds = 0;
+  for (const [unit, size] of [["seconds", 1], ["minutes", 60], ["hours", 3600], ["days", 86_400]]) {
     const amount = value?.[unit] ?? 0;
     if (!Number.isInteger(amount) || amount < 0) throw new Error(`${unit} must be a whole number, 0 or more.`);
-    total += amount * size;
+    seconds += amount * size;
   }
+  const total = Math.ceil(seconds / 60);
   if (total < 1 || total > MAX_MINUTES) throw new Error("Give a time from 1 minute to 365 days from now.");
   return total;
 }
@@ -160,6 +169,9 @@ function repeatDays(value) {
   if (!Number.isInteger(value) || value < 1 || value > 365) throw new Error("repeat_every_days must be 1 to 365.");
   return value;
 }
+
+/** Whether `offset` had to round the time up. */
+const rounded = (value) => (value.seconds ?? 0) % 60 !== 0;
 
 /** The UTC minute `minutes` after `from`, never early: `YYYY-MM-DDTHH:MM`. */
 export function utcMinute(from, minutes = 0) {
@@ -206,7 +218,7 @@ export function reminderTools({ command, allowed, asked, now = Date.now }) {
     handlers: {
       propose_reminder: async (input) => {
         const minutes = offset(input);
-        return add({ kind: "create", title: title(input.title), minutes, starts: utcMinute(asked, minutes), repeat: repeatDays(input.repeat_every_days) });
+        return add({ kind: "create", title: title(input.title), minutes, starts: utcMinute(asked, minutes), repeat: repeatDays(input.repeat_every_days), rounded: rounded(input) });
       },
       list_reminders: async () => {
         const items = await ownReminders(command, now());
@@ -219,11 +231,11 @@ export function reminderTools({ command, allowed, asked, now = Date.now }) {
         const item = await mine(input.id);
         once(item.id);
         const later = input.later_by_minutes;
-        const moved = ["minutes", "hours", "days"].some((unit) => input[unit]);
+        const moved = ["seconds", "minutes", "hours", "days"].some((unit) => input[unit]);
         if (moved && later !== undefined) throw new Error("Give either a new time from now or later_by_minutes.");
         if (later !== undefined && (!Number.isInteger(later) || later < 1 || later > MAX_MINUTES)) throw new Error("later_by_minutes must be 1 or more.");
         const change = { kind: "change", id: item.id, title: input.title === undefined ? item.title : title(input.title) };
-        if (moved) Object.assign(change, { minutes: offset(input), starts: utcMinute(asked, offset(input)) });
+        if (moved) Object.assign(change, { minutes: offset(input), starts: utcMinute(asked, offset(input)), rounded: rounded(input) });
         else if (later !== undefined) change.later = later;
         else if (change.title === item.title) throw new Error("Nothing to change was given.");
         return add(change);
@@ -258,7 +270,8 @@ export function proposalCard(changes, language, answer) {
     { id: "confirm", label: t.yes[kind], style: kind === "cancel" ? "danger" : "primary" },
     { id: "skip", label: t.no, submit: false },
   ] };
-  return [answer ?? `# ${heading}`, ...changes.map((change) => line(change, language)), t.pending,
+  return [answer ?? `# ${heading}`, ...changes.map((change) => line(change, language)),
+    ...(changes.some((change) => change.rounded) ? [t.rounded] : []), t.pending,
     `\`\`\`form\n${JSON.stringify(form)}\n\`\`\``].join("\n\n");
 }
 

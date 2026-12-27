@@ -5,6 +5,7 @@ const object = (properties = {}, required = []) => ({
 });
 
 const fromNow = {
+  seconds: { type: "integer", minimum: 0 },
   minutes: { type: "integer", minimum: 0 },
   hours: { type: "integer", minimum: 0 },
   days: { type: "integer", minimum: 0 },
@@ -53,7 +54,7 @@ export const tools = [
   },
   {
     name: "propose_reminder",
-    description: "Show the owner a card to confirm a new reminder. The time is counted from now: minutes, hours and days are added up. Nothing is saved until they press the button. For several reminders, make all calls in the same turn.",
+    description: "Show the owner a card to confirm a new reminder. The time is counted from now: seconds, minutes, hours and days are added up, then rounded up to a whole minute; give seconds as asked and the card explains it. Nothing is saved until they press the button. For several reminders, make all calls in the same turn.",
     input_schema: object({
       title: { type: "string", description: "What to remember, short, in the owner's language and words." },
       ...fromNow,
@@ -67,7 +68,7 @@ export const tools = [
   },
   {
     name: "propose_reminder_change",
-    description: "Show the owner a card to confirm changing one of your reminders: a new title, a new time from now (minutes, hours, days), or later_by_minutes to postpone it from its planned time.",
+    description: "Show the owner a card to confirm changing one of your reminders: a new title, a new time from now (seconds, minutes, hours, days), or later_by_minutes to postpone it from its planned time.",
     input_schema: object({ id: { type: "string" }, title: { type: "string" }, ...fromNow, later_by_minutes: { type: "integer", minimum: 1 } }, ["id"]),
   },
   {

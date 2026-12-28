@@ -20,8 +20,8 @@ test("errors: the kind and the language of the card", () => {
   assert.equal(errorKind({ status: 400, message: "bad request" }), "failed");
   assert.equal(errorKind({ status: 429, message: "" }), "busy");
   assert.equal(errorKind(new Error("x")), "failed");
-  assert.deepEqual(["我是谁", "你會做什麼？", "明日の予定は？", "¿Qué tengo hoy?", "Who am I?", ""].map(languageOf), ["zh", "zh-TW", "ja", "es", "en", "en"]);
-  for (const language of ["zh", "zh-TW", "ja", "es", "en"]) {
+  assert.deepEqual(["我是谁", "你會做什麼？", "明日の予定は？", "내일 일정은?", "¿Qué tengo hoy?", "Quelles réunions ai-je demain ?", "Erinnere mich in 10 Minuten", "Ricordami la riunione di domani", "Who was in my meeting today?", ""].map(languageOf), ["zh", "zh", "ja", "ko", "es", "fr", "de", "it", "en", "en"]);
+  for (const language of ["zh", "ja", "ko", "es", "fr", "de", "it", "en"]) {
     for (const error of [new MissingKey(), { status: 401 }, { status: 402 }, { status: 429 }, {}]) {
       assert.match(errorCard(error, language), /^# [^\n]+\n\n[^{}]+$/);
     }

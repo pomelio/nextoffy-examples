@@ -15,14 +15,6 @@
     "quiet": "🗒 {title}：我替你参加了会议，没有人说话。",
     "raw": "没能写出总结。最后说的内容："
   },
-  "zh-TW": {
-    "hello": "大家好，我是 {owner} 的 AI 助理，在 {owner} 來之前先替 TA 參加會議。會議會轉成文字，最多保存 30 天。需要我的時候，叫一聲「秘書」。",
-    "soFar": "🗒 {title}：到目前為止",
-    "minutes": "🗒 {title}：會議紀要",
-    "nobody": "🗒 {title}：我替你進了會議，等了 {minutes} 分鐘，沒有人來。",
-    "quiet": "🗒 {title}：我替你參加了會議，沒有人說話。",
-    "raw": "沒能寫出總結。最後說的內容："
-  },
   "ja": {
     "hello": "こんにちは、{owner} の AI アシスタントです。{owner} が参加するまで代わりに出席します。この会議は文字に起こされ、最長30日間保存されます。ご用の際は「秘書」とお呼びください。",
     "soFar": "🗒 {title}：ここまでの内容",
@@ -31,6 +23,14 @@
     "quiet": "🗒 {title}：代わりに参加しましたが、発言はありませんでした。",
     "raw": "要約を作成できませんでした。最後の発言："
   },
+  "ko": {
+    "hello": "안녕하세요, 저는 {owner} 님의 AI 비서이며 {owner} 님이 오실 때까지 대신 참석합니다. 이 회의는 글로 기록되며 최대 30일 동안 보관됩니다. 제가 필요하면 “비서”라고 불러 주세요.",
+    "soFar": "🗒 {title}: 지금까지의 내용",
+    "minutes": "🗒 {title}: 회의 내용",
+    "nobody": "🗒 {title}: 대신 참석해 {minutes}분 동안 기다렸지만 아무도 오지 않았습니다.",
+    "quiet": "🗒 {title}: 대신 참석했습니다. 아무도 말하지 않았습니다.",
+    "raw": "요약을 작성하지 못했습니다. 마지막으로 나온 말:"
+  },
   "es": {
     "hello": "Hola, soy el asistente de inteligencia artificial de {owner} y asisto hasta que llegue. Esta reunión se transcribe y el texto se conserva hasta 30 días. Digan «secretaria» si me necesitan.",
     "soFar": "🗒 {title}: hasta ahora",
@@ -38,5 +38,29 @@
     "nobody": "🗒 {title}: entré por ti y esperé {minutes} minutos, pero no vino nadie.",
     "quiet": "🗒 {title}: asistí por ti. Nadie dijo nada.",
     "raw": "No pude escribir un resumen. Lo último que se dijo:"
+  },
+  "fr": {
+    "hello": "Bonjour, je suis l’assistant IA de {owner} et je participe jusqu’à son arrivée. Cette réunion est transcrite et le texte est conservé jusqu’à 30 jours. Dites « secrétaire » si vous avez besoin de moi.",
+    "soFar": "🗒 {title} : jusqu’ici",
+    "minutes": "🗒 {title} : ce qui s’est dit",
+    "nobody": "🗒 {title} : j’ai participé à votre place et attendu {minutes} minutes, mais personne n’est venu.",
+    "quiet": "🗒 {title} : j’ai participé à votre place. Personne n’a rien dit.",
+    "raw": "Je n’ai pas pu rédiger de résumé. Les derniers propos :"
+  },
+  "de": {
+    "hello": "Hallo, ich bin der KI-Assistent von {owner} und nehme teil, bis {owner} dazukommt. Diese Besprechung wird mitgeschrieben, und der Text wird bis zu 30 Tage aufbewahrt. Sagt „Sekretärin“, wenn ihr mich braucht.",
+    "soFar": "🗒 {title}: bisher",
+    "minutes": "🗒 {title}: was besprochen wurde",
+    "nobody": "🗒 {title}: Ich war für dich da und habe {minutes} Minuten gewartet, aber niemand kam.",
+    "quiet": "🗒 {title}: Ich war für dich dabei. Niemand hat etwas gesagt.",
+    "raw": "Ich konnte keine Zusammenfassung schreiben. Zuletzt wurde gesagt:"
+  },
+  "it": {
+    "hello": "Ciao, sono l’assistente IA di {owner} e partecipo finché non arriva. Questa riunione viene trascritta e il testo è conservato fino a 30 giorni. Dite “segretaria” se avete bisogno di me.",
+    "soFar": "🗒 {title}: finora",
+    "minutes": "🗒 {title}: cosa è stato detto",
+    "nobody": "🗒 {title}: ho partecipato per te e ho aspettato {minutes} minuti, ma non è venuto nessuno.",
+    "quiet": "🗒 {title}: ho partecipato per te. Nessuno ha detto nulla.",
+    "raw": "Non sono riuscito a scrivere un riassunto. Le ultime cose dette:"
   }
 }

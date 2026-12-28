@@ -129,7 +129,7 @@ test("the greeting and prompts carry the owner, caller and instructions", () => 
   // The template of another language: introduced once.
   assert.equal(greeting({ ownerName: "Jay", custom: greeting({ ownerName: "Jay", language: "zh" }) }), "Hi, I'm Jay's AI assistant. This call is transcribed, and the text is kept for up to 30 days. Jay 刚好走开了——请问有什么事？");
   // Every language tells it.
-  for (const language of ["en", "zh", "zh-TW", "ja", "es"]) assert.match(greeting({ ownerName: "Jay", language, custom: "x" }), /30/);
+  for (const language of ["en", "zh", "zh-TW", "ja", "ko", "es", "fr", "de", "it"]) assert.match(greeting({ ownerName: "Jay", language, custom: "x" }), /30/);
   const prompt = callPrompt({ ownerName: "Jay", callerName: "Ann", instructions: "Back on Monday.", greeted: "Hi!", now: new Date("2026-12-11T09:00:00Z") });
   assert.match(prompt, /Jay's secretary/);
   assert.match(prompt, /talking with Ann/);

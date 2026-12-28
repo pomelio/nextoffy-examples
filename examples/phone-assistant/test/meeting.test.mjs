@@ -156,7 +156,7 @@ test("trying again ends after five failures", async () => {
 
 test("only the chosen languages that differ are translated", () => {
   assert.deepEqual(wanted(["en", "ja"], "zho"), ["en", "ja"]);
-  assert.deepEqual(wanted(["en", "zh-CN", "zh-TW"], "zh"), ["en", "zh-TW"]);
+  assert.deepEqual(wanted(["en", "zh-CN", "ko"], "zh"), ["en", "ko"]);
   assert.deepEqual(wanted(["en"], "eng"), []);
   assert.deepEqual(wanted(["en"], ""), ["en"]);
 });

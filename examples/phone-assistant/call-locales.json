@@ -2,22 +2,31 @@
   "opening": {
     "en": "{subject} has just stepped away — what's this about?",
     "zh": "{subject} 刚好走开了——请问有什么事？",
-    "zh-TW": "{subject} 剛好離開了——請問有什麼事？",
     "ja": "{subject} はただいま席を外しています。ご用件をお伺いできますか？",
-    "es": "{subject} se ha ausentado un momento. ¿En qué puedo ayudarte?"
+    "ko": "{subject} 님은 방금 자리를 비우셨어요. 무슨 일로 전화하셨나요?",
+    "es": "{subject} se ha ausentado un momento. ¿En qué puedo ayudarte?",
+    "fr": "{subject} vient de s’absenter. C’est à quel sujet ?",
+    "de": "{subject} ist gerade kurz weg. Worum geht es denn?",
+    "it": "{subject} non è disponibile in questo momento. Di cosa si tratta?"
   },
   "disclosure": {
     "en": "Hi, I'm {owner}'s AI assistant.",
     "zh": "你好，我是 {owner} 的 AI 助理。",
-    "zh-TW": "你好，我是 {owner} 的 AI 助理。",
     "ja": "こんにちは、{owner} の AI アシスタントです。",
-    "es": "Hola, soy el asistente de inteligencia artificial de {owner}."
+    "ko": "안녕하세요, 저는 {owner} 님의 AI 비서입니다.",
+    "es": "Hola, soy el asistente de inteligencia artificial de {owner}.",
+    "fr": "Bonjour, je suis l’assistant IA de {owner}.",
+    "de": "Hallo, ich bin der KI-Assistent von {owner}.",
+    "it": "Ciao, sono l’assistente IA di {owner}."
   },
   "notice": {
     "en": "This call is transcribed, and the text is kept for up to 30 days.",
     "zh": "通话会转成文字，最多保存 30 天。",
-    "zh-TW": "通話會轉成文字，最多保存 30 天。",
     "ja": "この通話は文字に起こされ、最長30日間保存されます。",
-    "es": "Esta llamada se transcribe y el texto se conserva hasta 30 días."
+    "ko": "이 통화는 글로 기록되며 최대 30일 동안 보관됩니다.",
+    "es": "Esta llamada se transcribe y el texto se conserva hasta 30 días.",
+    "fr": "Cet appel est transcrit et le texte est conservé jusqu’à 30 jours.",
+    "de": "Dieser Anruf wird mitgeschrieben, und der Text wird bis zu 30 Tage aufbewahrt.",
+    "it": "Questa chiamata viene trascritta e il testo è conservato fino a 30 giorni."
   }
 }

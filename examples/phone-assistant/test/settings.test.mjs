@@ -123,7 +123,7 @@ test("the signed account language takes precedence over the browser and is saved
 
 test("all profile languages render the corresponding provider settings", async () => {
   const key = sessionKey("secret");
-  for (const [locale, heading] of [["zh-CN", "My Secretary 设置"], ["zh-TW", "My Secretary 設定"], ["ja", "My Secretary の設定"], ["es", "Configuración de My Secretary"], ["en", "My Secretary settings"]]) {
+  for (const [locale, heading] of [["zh-CN", "My Secretary 设置"], ["zh-TW", "My Secretary 设置"], ["ja", "My Secretary の設定"], ["ko-KR", "My Secretary 설정"], ["es", "Configuración de My Secretary"], ["fr-CA", "Réglages de My Secretary"], ["de", "Einstellungen von My Secretary"], ["it", "Impostazioni di My Secretary"], ["en", "My Secretary settings"]]) {
     const cookie = signSession(key, { installation: INSTALLATION, user: "u", name: "Jay", language: locale }, 1000);
     const handle = settingsHandler({ store: { get: async () => ({}) }, appId: "a", secret: "secret", nextoffyUrl: "https://n", now: () => 1000_000 });
     let html = "";

@@ -58,22 +58,6 @@ const TEXT = {
     expired: ["这个请求已过期", "没有任何改动，请重新提问。"],
     permission: ["请先重新安装 Haiku Assistant", "提醒功能需要一项新权限：写入你的日历。请在**设置 → 机器人**里卸载 Haiku Assistant，再从 Bot 商店重新安装。卸载会删除已保存的 Anthropic 密钥，装好后需要重新填写。"],
   },
-  "zh-TW": {
-    ask: ["建立這個提醒？", "儲存這些提醒？"], change: "修改這個提醒？", cancel: "取消這個提醒？",
-    counting: "從你點按鈕的那一刻開始計時。",
-    pending: "還沒有儲存，請點按鈕確認。",
-    yes: { create: "建立", change: "修改", cancel: "取消提醒", mixed: "確認" }, no: "不用了",
-    done: { create: "提醒已建立", change: "提醒已修改", cancel: "提醒已取消", mixed: "已完成" },
-    line: { create: "", change: "修改：", cancel: "取消：" },
-    later: "比原定時間晚 {n}", every: "之後每 {n}一次", stays: "時間不變",
-    skipped: ["沒有變更", "你選擇了不儲存。"],
-    past: "時間已經過了，所以沒有儲存。",
-    gone: "它已經不在你的日曆裡了。",
-    failed: "無法儲存。請先看一下日曆，再重新提問。",
-    problem: "沒有全部儲存",
-    expired: ["這個請求已過期", "沒有任何變更，請重新提問。"],
-    permission: ["請先重新安裝 Haiku Assistant", "提醒功能需要一項新權限：寫入你的日曆。請在**設定 → 機器人**裡解除安裝 Haiku Assistant，再從 Bot 商店重新安裝。解除安裝會刪除已儲存的 Anthropic 金鑰，裝好後需要重新填寫。"],
-  },
   ja: {
     ask: ["このリマインダーを作成しますか？", "これらのリマインダーを保存しますか？"], change: "このリマインダーを変更しますか？", cancel: "このリマインダーを取り消しますか？",
     counting: "ボタンを押した時点から数えます。",
@@ -90,6 +74,22 @@ const TEXT = {
     expired: ["この依頼は期限切れです", "何も変更していません。もう一度お試しください。"],
     permission: ["先に Haiku Assistant を入れ直してください", "リマインダーには、カレンダーに保存するための新しい許可が必要です。**設定 → ボット**で Haiku Assistant をアンインストールし、ボットストアからもう一度インストールしてください。アンインストールすると保存済みの Anthropic キーが削除されるため、あとで入力し直してください。"],
   },
+  ko: {
+    ask: ["이 미리 알림을 만들까요?", "이 미리 알림들을 저장할까요?"], change: "이 미리 알림을 변경할까요?", cancel: "이 미리 알림을 취소할까요?",
+    counting: "버튼을 누른 순간부터 시간을 셉니다.",
+    pending: "아직 저장되지 않았습니다. 버튼을 눌러 확인하세요.",
+    yes: { create: "만들기", change: "변경", cancel: "미리 알림 취소", mixed: "확인" }, no: "괜찮아요",
+    done: { create: "미리 알림을 만들었습니다", change: "미리 알림을 변경했습니다", cancel: "미리 알림을 취소했습니다", mixed: "완료했습니다" },
+    line: { create: "", change: "변경: ", cancel: "취소: " },
+    later: "예정보다 {n} 늦게", every: "이후 {n}마다", stays: "시간은 그대로",
+    skipped: ["변경 사항이 없습니다", "저장하지 않기로 했습니다."],
+    past: "이미 지난 시각이라 저장하지 않았습니다.",
+    gone: "더 이상 캘린더에 없습니다.",
+    failed: "저장할 수 없습니다. 캘린더를 확인한 뒤 다시 요청하세요.",
+    problem: "일부가 저장되지 않았습니다",
+    expired: ["만료된 요청입니다", "변경된 내용이 없습니다. 다시 요청하세요."],
+    permission: ["먼저 Haiku Assistant를 다시 설치하세요", "미리 알림에는 캘린더에 저장하는 새 권한이 필요합니다. **설정 → 봇**에서 Haiku Assistant를 삭제한 뒤 봇 스토어에서 다시 설치하세요. 삭제하면 저장된 Anthropic 키도 지워지므로 다시 입력해야 합니다."],
+  },
   es: {
     ask: ["¿Crear este recordatorio?", "¿Guardar estos recordatorios?"], change: "¿Cambiar este recordatorio?", cancel: "¿Cancelar este recordatorio?",
     counting: "El tiempo empieza a contar cuando pulsas el botón.",
@@ -105,6 +105,54 @@ const TEXT = {
     problem: "No se guardó todo",
     expired: ["Esta petición ha caducado", "No se cambió nada. Vuelve a pedirlo."],
     permission: ["Primero vuelve a instalar Haiku Assistant", "Los recordatorios necesitan un permiso nuevo: guardar en tu calendario. En **Ajustes → Bots**, desinstala Haiku Assistant y vuelve a instalarlo desde la tienda de bots. Al desinstalarlo se borra tu clave de Anthropic, así que tendrás que introducirla otra vez."],
+  },
+  fr: {
+    ask: ["Créer ce rappel ?", "Enregistrer ces rappels ?"], change: "Modifier ce rappel ?", cancel: "Annuler ce rappel ?",
+    counting: "Le temps commence quand vous appuyez sur le bouton.",
+    pending: "Pas encore enregistré. Appuyez sur le bouton pour confirmer.",
+    yes: { create: "Créer", change: "Modifier", cancel: "Annuler le rappel", mixed: "Confirmer" }, no: "Non merci",
+    done: { create: "Rappel créé", change: "Rappel modifié", cancel: "Rappel annulé", mixed: "Terminé" },
+    line: { create: "", change: "Modifier : ", cancel: "Annuler : " },
+    later: "{n} plus tard que prévu", every: "puis à intervalle de {n}", stays: "heure inchangée",
+    skipped: ["Rien n’a été modifié", "Vous avez choisi de ne pas l’enregistrer."],
+    past: "L’heure est déjà passée, il n’a donc pas été enregistré.",
+    gone: "Il n’est plus dans votre calendrier.",
+    failed: "L’enregistrement a échoué. Vérifiez votre calendrier, puis redemandez.",
+    problem: "Tout n’a pas été enregistré",
+    expired: ["Cette demande a expiré", "Rien n’a été modifié. Veuillez redemander."],
+    permission: ["Réinstallez d’abord Haiku Assistant", "Les rappels nécessitent une nouvelle autorisation : enregistrer dans votre calendrier. Dans **Réglages → Bots**, désinstallez Haiku Assistant, puis réinstallez-le depuis le Bot Store. La désinstallation supprime votre clé Anthropic enregistrée : saisissez-la à nouveau ensuite."],
+  },
+  de: {
+    ask: ["Diese Erinnerung erstellen?", "Diese Erinnerungen speichern?"], change: "Diese Erinnerung ändern?", cancel: "Diese Erinnerung löschen?",
+    counting: "Die Zeit läuft ab dem Moment, in dem du auf die Taste tippst.",
+    pending: "Noch nicht gespeichert. Tippe zum Bestätigen auf die Taste.",
+    yes: { create: "Erstellen", change: "Ändern", cancel: "Erinnerung löschen", mixed: "Bestätigen" }, no: "Nein, danke",
+    done: { create: "Erinnerung erstellt", change: "Erinnerung geändert", cancel: "Erinnerung gelöscht", mixed: "Fertig" },
+    line: { create: "", change: "Ändern: ", cancel: "Löschen: " },
+    later: "{n} später als geplant", every: "danach wiederholt, Abstand: {n}", stays: "Zeit unverändert",
+    skipped: ["Nichts wurde geändert", "Du wolltest es nicht speichern."],
+    past: "Die Zeit ist schon vorbei, deshalb wurde sie nicht gespeichert.",
+    gone: "Sie ist nicht mehr in deinem Kalender.",
+    failed: "Speichern fehlgeschlagen. Prüfe deinen Kalender und frag dann noch einmal.",
+    problem: "Nicht alles wurde gespeichert",
+    expired: ["Diese Anfrage ist abgelaufen", "Nichts wurde geändert. Bitte frag noch einmal."],
+    permission: ["Installiere zuerst Haiku Assistant neu", "Erinnerungen brauchen ein neues Recht: in deinem Kalender speichern. Deinstalliere Haiku Assistant unter **Einstellungen → Bots** und installiere ihn dann im Bot Store neu. Beim Deinstallieren wird dein gespeicherter Anthropic-Schlüssel gelöscht, gib ihn danach also wieder ein."],
+  },
+  it: {
+    ask: ["Creare questo promemoria?", "Salvare questi promemoria?"], change: "Modificare questo promemoria?", cancel: "Annullare questo promemoria?",
+    counting: "Il tempo parte quando premi il pulsante.",
+    pending: "Non ancora salvato. Premi il pulsante per confermare.",
+    yes: { create: "Crea", change: "Modifica", cancel: "Annulla il promemoria", mixed: "Conferma" }, no: "No, grazie",
+    done: { create: "Promemoria creato", change: "Promemoria modificato", cancel: "Promemoria annullato", mixed: "Fatto" },
+    line: { create: "", change: "Modifica: ", cancel: "Annulla: " },
+    later: "{n} più tardi del previsto", every: "poi ogni {n}", stays: "orario invariato",
+    skipped: ["Non è cambiato nulla", "Hai scelto di non salvarlo."],
+    past: "L’orario è già passato, quindi non è stato salvato.",
+    gone: "Non è più nel tuo calendario.",
+    failed: "Impossibile salvare. Controlla il calendario, poi chiedi di nuovo.",
+    problem: "Non tutto è stato salvato",
+    expired: ["Questa richiesta è scaduta", "Non è cambiato nulla. Chiedi di nuovo."],
+    permission: ["Prima reinstalla Haiku Assistant", "I promemoria richiedono una nuova autorizzazione: salvare nel tuo calendario. In **Impostazioni → Bot** disinstalla Haiku Assistant, poi installalo di nuovo dal Bot Store. La disinstallazione elimina la chiave Anthropic salvata, quindi inseriscila di nuovo."],
   },
 };
 const text = (language) => TEXT[language] ?? TEXT.en;
@@ -133,7 +181,7 @@ export function duration(seconds, language) {
     rest %= size;
     if (value) words.push(new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "long" }).format(value));
   }
-  return words.join(/^(zh|ja)/.test(locale) ? " " : ", ");
+  return words.join(/^(zh|ja|ko)/.test(locale) ? " " : ", ");
 }
 
 /** "in 10 minutes". */
@@ -142,7 +190,9 @@ function fromNow(seconds, language) {
   const [unit, size] = UNITS.find(([, length]) => seconds >= length);
   if (seconds % size === 0) return new Intl.RelativeTimeFormat(locale, { numeric: "always" }).format(seconds / size, unit);
   const length = duration(seconds, language);
-  return { zh: `${length}后`, "zh-TW": `${length}後`, ja: `${length}後`, es: `dentro de ${length}` }[locale] ?? `in ${length}`;
+  // "in 2 Tagen, 3 Stunden": German needs another case than `duration` gives.
+  if (locale === "de") return `in ${duration(seconds, language).replace(/(Tag|Monat)e\b/g, "$1en")}`;
+  return { zh: `${length}后`, ja: `${length}後`, ko: `${length} 후`, es: `dentro de ${length}`, fr: `dans ${length}`, it: `tra ${length}` }[locale] ?? `in ${length}`;
 }
 
 /** One line of plain text, with Markdown's characters escaped. */

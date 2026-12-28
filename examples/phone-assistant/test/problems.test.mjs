@@ -18,7 +18,7 @@ import { WebSocket } from "ws";
 test("every language names what is missing or failed, with nothing left to fill in", () => {
   assert.deepEqual(missingKeys({}), ["Anthropic (Claude)", "ElevenLabs"]);
   assert.deepEqual(missingKeys({ anthropic_key: "a", elevenlabs_key: "b" }), []);
-  for (const language of ["en", "zh", "zh-CN", "zh-TW", "ja", "es", undefined]) {
+  for (const language of ["en", "zh", "zh-CN", "ja", "ko", "es", "fr", "de", "it", undefined]) {
     const all = [
       missingText(language, missingKeys({})), savedText(language, ["ElevenLabs"]), missedText(language, ["ElevenLabs"], "Ann"), refusedText(language, ""),
       ...[401, 402, 429, 500, undefined].map((status) => serviceText(language, { service: "ElevenLabs", status })),

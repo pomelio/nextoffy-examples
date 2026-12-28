@@ -275,9 +275,9 @@ function withoutIntro(custom, owner) {
  * an open question, never "leave a message". */
 export function greeting({ ownerName, custom, language }) {
   const input = String(language ?? "").toLowerCase();
-  const requested = /^zh[-_](tw|hk|mo|hant)/.test(input) ? "zh-TW" : input.split(/[-_]/)[0];
+  const requested = input.split(/[-_]/)[0];
   const locale = Object.hasOwn(greetings.opening, requested) ? requested : "en";
-  const fallback = locale === "zh" || locale === "zh-TW" ? "TA" : "the person you called";
+  const fallback = locale === "zh" ? "TA" : "the person you called";
   const intro = `${greetings.disclosure[locale].replace("{owner}", ownerName || fallback)} ${greetings.notice[locale]}`;
   const template = greetings.opening[locale];
   const body = withoutIntro(custom, ownerName || fallback) || template.replace("{subject}", ownerName || (locale === "en" ? "They" : fallback));
@@ -353,10 +353,6 @@ export function messagesFrom(transcript) {
 
 /** The language of the bot's own texts (settings page, notices) for a language tag. */
 export function language(acceptLanguage) {
-  const requested = String(acceptLanguage ?? "").trim().toLowerCase();
-  if (/^zh-(tw|hk|mo|hant)/.test(requested)) return "zh-TW";
-  if (requested.startsWith("zh")) return "zh";
-  if (requested.startsWith("ja")) return "ja";
-  if (requested.startsWith("es")) return "es";
-  return "en";
+  const [requested] = String(acceptLanguage ?? "").trim().toLowerCase().split(/[-_,;]/);
+  return Object.hasOwn(greetings.opening, requested) ? requested : "en";
 }

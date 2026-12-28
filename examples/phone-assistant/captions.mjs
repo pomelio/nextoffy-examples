@@ -40,7 +40,7 @@ export function wanted(languages, spoken) {
   });
 }
 
-const NAMES = { en: "English", "zh-CN": "Simplified Chinese", "zh-TW": "Traditional Chinese (Taiwan)", ja: "Japanese", es: "Spanish" };
+const NAMES = { en: "English", "zh-CN": "Simplified Chinese", ja: "Japanese", ko: "Korean", es: "Spanish", fr: "French", de: "German", it: "Italian" };
 
 /** The request that translates one caption. */
 export function translationRequest({ model, options, text, languages, before }) {

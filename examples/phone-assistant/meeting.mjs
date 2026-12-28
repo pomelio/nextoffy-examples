@@ -33,7 +33,7 @@ const RECENT = 40;
 /** The most of a meeting that goes into its summary, from the end. */
 const SUMMARY_CHARS = 60_000;
 
-const CALLED = /secretary|assistant|秘书|秘書|助理|アシスタント|secretari[oa]|asistente/iu;
+const CALLED = /secretary|assistant|秘书|秘書|助理|アシスタント|비서|어시스턴트|secretari[oa]|asistente|secrétaire|sekretär|assistent|segretari[oa]/iu;
 
 /** Whether a sentence names the bot or its owner. */
 export function called(text, ownerName) {
@@ -80,7 +80,7 @@ ${instructions.trim()}` : ""}`;
 
 export function minutesPrompt({ ownerName, title, transcript, language, soFar }) {
   const owner = ownerName || "your owner";
-  const name = new Intl.DisplayNames(["en"], { type: "language" }).of({ zh: "zh-Hans", "zh-TW": "zh-Hant" }[language] ?? language);
+  const name = new Intl.DisplayNames(["en"], { type: "language" }).of(language === "zh" ? "zh-Hans" : language);
   const text = minutesText(transcript).slice(-SUMMARY_CHARS);
   return `You sat in on the meeting "${title}" for ${owner}. ${soFar ? `${owner} has just joined: tell them in a few lines what they missed.` : "It is over: write them a note."}
 

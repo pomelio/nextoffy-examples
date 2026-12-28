@@ -103,7 +103,7 @@ test("the page shows masked keys and escapes what it prints", () => {
 
 test("provider settings use the profile language over the browser language", async () => {
   const key = sessionKey("secret");
-  for (const [locale, heading] of [["zh-CN", "Haiku 助理设置"], ["zh-TW", "Haiku 助理設定"], ["ja", "Haiku アシスタントの設定"], ["es", "Configuración de Haiku Assistant"], ["en", "Haiku Assistant settings"]]) {
+  for (const [locale, heading] of [["zh-CN", "Haiku 助理设置"], ["zh-TW", "Haiku 助理设置"], ["ja", "Haiku アシスタントの設定"], ["ko", "Haiku Assistant 설정"], ["es", "Configuración de Haiku Assistant"], ["fr", "Réglages de Haiku Assistant"], ["de-AT", "Einstellungen von Haiku Assistant"], ["it", "Impostazioni di Haiku Assistant"], ["en", "Haiku Assistant settings"]]) {
     const cookie = signSession(key, { installation: INSTALLATION, user: "u1", name: "Jay", language: locale }, 1000);
     const store = { get: async () => ({}), update: async (_, changes) => changes };
     const handle = settingsHandler({ store, appId: APP, secret: "secret", nextoffyUrl: "https://n", now: () => 1000_000 });

@@ -59,7 +59,9 @@ test("the card names the time from now in the owner's language", () => {
   assert.match(proposalCard([{ ...oven, title: "喝水", seconds: 86_400, repeat: 1 }], "zh"), /1天后 · 之后每1天一次/);
   assert.match(proposalCard([{ ...oven, seconds: 90_000 }], "en"), /in 1 day, 1 hour/);
   assert.equal(duration(5400, "en"), "1 hour, 30 minutes");
-  for (const language of ["en", "zh", "zh-TW", "ja", "es"]) {
+  assert.match(proposalCard([{ ...oven, seconds: 183_600 }], "de"), /in 2 Tagen, 3 Stunden/);
+  assert.match(proposalCard([{ ...oven, seconds: 183_600 }], "fr"), /dans 2\sjours, 3\sheures/);
+  for (const language of ["en", "zh", "ja", "ko", "es", "fr", "de", "it"]) {
     for (const kind of ["create", "change", "cancel"]) assert.doesNotMatch(proposalCard([{ ...oven, kind }], language), /undefined|\{n\}/);
   }
 });

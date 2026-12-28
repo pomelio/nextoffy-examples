@@ -213,8 +213,7 @@ button.plain{background:#e8e8ed;color:#1d1d1f;margin-top:8px}details{margin-top:
 function voiceField(t, current, lang) {
   const listed = current ? voiceById(current) : null;
   const previous = current && !listed;
-  const localeIndex = { zh: 0, "zh-TW": 1, ja: 2, es: 3 }[lang];
-  const character = (voice) => localeIndex === undefined ? voice.title : (voiceLocales[voice.name]?.[localeIndex] ?? voice.title);
+  const character = (voice) => voiceLocales[voice.name]?.[lang] ?? voice.title;
   const describe = (voice) => `${voice.name} — ${t.genders[voice.gender]}, ${t.ages[voice.age]}, ${t.accents[voice.accent] ?? voice.accent}: ${character(voice)}`;
   // Voices made for conversation first.
   const order = (voice) => (voice.use === "conversational" ? 0 : 1);
@@ -225,7 +224,7 @@ function voiceField(t, current, lang) {
       .join("")}</optgroup>`;
   });
   const about = VOICES.map(
-    (voice) => `<tr><td><b>${escape(voice.name)}</b></td><td>${escape(`${t.genders[voice.gender]}, ${t.ages[voice.age]}, ${t.accents[voice.accent] ?? voice.accent}`)}</td><td>${escape(localeIndex === undefined ? voice.description : character(voice))}</td></tr>`,
+    (voice) => `<tr><td><b>${escape(voice.name)}</b></td><td>${escape(`${t.genders[voice.gender]}, ${t.ages[voice.age]}, ${t.accents[voice.accent] ?? voice.accent}`)}</td><td>${escape(voiceLocales[voice.name]?.[lang] ?? voice.description)}</td></tr>`,
   ).join("");
   return `<label for="voice">${escape(t.voice)}</label><small>${escape(t.voiceHint)}</small>
 <select id="voice" name="voice"><option value=""${current ? "" : " selected"}>${escape(t.voiceDefault)}</option>${groups.join("")}${previous ? `<option value="previous" selected>${escape(t.voicePrevious)}</option>` : ""}</select>
@@ -253,7 +252,7 @@ ${secretField("anthropic_key", t.anthropic, t.anthropicHint)}
 ${secretField("elevenlabs_key", t.elevenlabs, t.elevenlabsHint)}
 ${voiceField(t, values.voice, lang)}
 ${text("greeting", t.greeting, t.greetingHint, MAX_GREETING, { placeholder: greetingTemplate(lang, session.name) })}
-${text("instructions", t.instructions, t.instructionsHint, MAX_INSTRUCTIONS, { rows: 7, placeholder: TEMPLATE[lang] })}
+${text("instructions", t.instructions, t.instructionsHint, MAX_INSTRUCTIONS, { rows: 7, placeholder: TEMPLATE[lang] ?? t.templateText })}
 <input type="hidden" name="meetings_shown" value="1"><label class="check"><input type="checkbox" name="meetings" value="on"${values.meetings === "off" ? "" : " checked"}>${escape(t.meetings)}</label><small>${escape(t.meetingsHint)}</small>
 <button class="plain" name="template" value="1" type="submit">${escape(t.template)}</button>
 <button name="save" value="1" type="submit">${escape(t.save)}</button></form></body></html>`;

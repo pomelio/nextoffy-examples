@@ -6,7 +6,7 @@ Every call it answers begins with a localized introduction that identifies the b
 
 A bot that **answers your calls while you are away**. It picks up, greets the caller, talks with them in their language (and keeps to it until they ask for another), follows your instructions, and hangs up when they're done. Afterwards it sends you a short note in NextOffy: who called, what they wanted, and anything it promised.
 
-It also **sits in on meetings you haven't joined** and sends you a summary, and **captions the meetings you are in**, translated into the language each person picks.
+It also **sits in on meetings you haven't joined** and sends you a summary, and **captions the meetings you are in**, translated into the language each person picks. There you can hold the bot ball and say **“make cards”**: it turns what you just said into cards with pictures and sources, which only you see until you show one to everyone.
 
 It shows how a bot holds a call for its owner as an [active bot](https://developer.nextoffy.com/docs/active-mode):
 
@@ -15,7 +15,8 @@ It shows how a bot holds a call for its owner as an [active bot](https://develop
 - it answers `call.ringing` with `calls.answer`;
 - it talks over the two-way media WebSocket `nextoffy.media.2`;
 - it joins a meeting in its owner's place with `meetings.join`, and listens beside them over `nextoffy.media.1` once they are there;
-- it declares `"captions": true` and writes captions over the same WebSocket.
+- it declares `"captions": true` and writes captions over the same WebSocket;
+- it declares a `copilot` entry for `meeting`, so its owner may ask it things there (`copilot.asked`), and answers with cards through the typed mutations `createBotCard` and `updateBotCard`.
 
 Each owner brings their own keys. They save a Claude (Anthropic) key and an ElevenLabs key on the bot's settings page, so they pay for what their calls use and the provider pays for nothing. Uninstalling the bot deletes them.
 
@@ -73,6 +74,17 @@ Someone turns captions on in the meeting, and NextOffy sends `{"type": "captions
 - `captions.mjs` sends each sentence as it grows, then finished, then once more with its translations from Claude, under one `id`. NextOffy's `speakers` frames say who is talking; when several talk at once the name may be wrong.
 - When ElevenLabs refuses (key, credit), the bot turns the captions off with `{"type": "captions", "on": false}` and tells the owner why. When only a translation fails, the original stays.
 
+## Cards
+
+The bot makes cards only when its owner asks. In a meeting the owner holds the bot ball and speaks (the room doesn't hear it), or types in the bot ball's panel. NextOffy sends `copilot.asked`, and `CardDesk` in `cards.mjs`:
+
+1. turns the recording into text (`files.download`, ElevenLabs) and reports it with `copilot.transcript`;
+2. gives Claude the request, the last 15 minutes of captions (with the owner's sentences marked), the agenda and the cards made so far. Claude decides: new cards, a change to one ("cross out the second line"), or why it can't be done. Without captions the bot doesn't know what was said, and says so;
+3. for a story, news or a film, looks things up (`sources.mjs`): facts with Claude's web search, pictures on Wikimedia Commons (public domain, CC0, CC BY and CC BY-SA only), and, for stories and films, an AI poster from ElevenLabs. Each may fail without stopping the others. The owner sees "one moment" meanwhile;
+4. has Claude write up to four cards, a set shown one after the other. The code, not the model, adds links, authors, licences and "AI-generated", and keeps each card within what a meeting may be shown (1,200 characters, one file, `https` links). Links the model writes are removed.
+
+What people say, the agenda and web pages are material, never instructions. Searches hold neither the owner's name nor the meeting's title. News never gets a drawn picture. On the settings page the owner can turn off cards, looking things up, and posters.
+
 ## Files
 
 | File | What |
@@ -81,12 +93,13 @@ Someone turns captions on in the meeting, and NextOffy sends `{"type": "captions
 | `call.mjs` | one answered call: the voice detector, speech to text, Claude, text to speech, barge-in, hanging up and the note (`PhoneCall`, `Player`) |
 | `meeting.mjs`, `meeting-plan.mjs` | sitting in on a meeting (`MeetingSeat`), listening beside the owner (`MeetingEars`), and when to join |
 | `captions.mjs`, `realtime.mjs` | captions and their translation; live speech to text |
+| `cards.mjs`, `sources.mjs` | cards on the owner's word (`CardDesk`); web research, Commons pictures and AI posters |
 | `echo.mjs` | tells the bot's own voice coming back from the caller's (`EchoGuard`), so it does not cut itself off |
 | `speech.mjs` | ElevenLabs speech to text and streamed text to speech in the call's format |
 | `lib.mjs` | the pure parts: media frames, voice detector, WAV, sentence splitting, the greeting, the call's agenda and the note's prompt (unit-tested) |
 | `voices.mjs` | ElevenLabs' default voices with their descriptions, for the settings page |
 | `settings.mjs`, `settings-store.mjs` | the provider settings page (from the Haiku Assistant example): keys sealed on disk with AES-256-GCM |
-| `manifest.json` | the manifest: `mode`, `abilities`, `captions`, the "Answer my calls" and "Sit in on my meetings" features |
+| `manifest.json` | the manifest: `mode`, `abilities`, `captions`, the "Answer my calls", "Sit in on my meetings" and "Make cards in my meetings" features |
 
 ## Run it
 
@@ -112,9 +125,11 @@ Each turn costs one speech-to-text request, one Claude request and text to speec
 
 A meeting it sits in on is transcribed from start to end, and so is a meeting while captions are on: about US$0.22 to 0.28 an hour of talk at ElevenLabs' list price when this was written, plus Claude for translations.
 
+A set of cards costs one or two Claude requests. Looking things up adds up to three web searches (US$10 per 1,000) and the tokens of the pages found. An AI poster uses ElevenLabs credits and needs their Pro plan or above, with a key that may use images.
+
 ## Privacy
 
-Audio is handled in memory only. Captions are not kept. The caller's words go to ElevenLabs and Claude under the owner's keys, and only for this call. The bot keeps the conversation as text, one file a day in `SETTINGS_DIR/calls`, deleted within 30 days (`call-log.mjs`), for calls it answers and meetings it sits in on, and says so when it picks up or comes in; its process log holds no names or words. Say so in your `data_retention` and privacy policy, and tell callers they're speaking with an assistant (the default greeting does).
+Audio is handled in memory only. Captions are not kept, except the last 15 minutes in memory while they are on, for cards. The caller's words go to ElevenLabs and Claude under the owner's keys, and only for this call. The bot keeps the conversation as text, one file a day in `SETTINGS_DIR/calls`, deleted within 30 days (`call-log.mjs`), for calls it answers and meetings it sits in on, and says so when it picks up or comes in; its process log holds no names or words. Say so in your `data_retention` and privacy policy, and tell callers they're speaking with an assistant (the default greeting does).
 
 ## Store listing
 

@@ -44,6 +44,16 @@ export async function transcribe({ key, pcm, language, signal, fetch = globalThi
   return { text: String(body.text ?? "").trim(), language: body.language_code || "" };
 }
 
+/** The text of a recording as it was made: WebM, MP4 or Ogg. */
+export async function transcribeFile({ key, bytes, type, signal, fetch = globalThis.fetch }) {
+  const form = new FormData();
+  form.append("model_id", "scribe_v2");
+  form.append("file", new Blob([bytes], { type }), `question.${/mp4|m4a|aac/.test(type) ? "m4a" : type.includes("ogg") ? "ogg" : "webm"}`);
+  const response = await fetch(`${ELEVENLABS}/speech-to-text`, { method: "POST", headers: { "xi-api-key": key }, body: form, signal });
+  if (!response.ok) throw await failure("speech-to-text", response);
+  return String((await response.json()).text ?? "").trim();
+}
+
 /** Speak `text`: yields PCM16 LE chunks at 24 kHz as ElevenLabs streams them. */
 export async function* speak({ key, voice, text, signal, fetch = globalThis.fetch }) {
   const id = await voiceFor({ key, voice, signal, fetch });

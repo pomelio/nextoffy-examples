@@ -1,7 +1,7 @@
 {
   "name": "My Secretary",
   "mode": "active",
-  "description": "Answers your calls while you are away, sits in on meetings you haven't joined, and shows live captions, translated if you like, in the meetings you are in. Afterwards it sends you a short note. It uses your own Claude and ElevenLabs keys, which you add on its settings page. It works for as long as it is in your bot ball.",
+  "description": "Answers your calls while you are away, sits in on meetings you haven't joined, and shows live captions, translated if you like, in the meetings you are in. There you can hold the bot ball and say “make cards”: it turns what you just said into cards with pictures and sources, which you may show to everyone. It uses your own Claude and ElevenLabs keys, which you add on its settings page. It works for as long as it is in your bot ball.",
   "abilities": [
     "llm",
     "stt",
@@ -13,7 +13,7 @@
   "settings_url": "https://phoneassistant.52.65.4.240.sslip.io/settings",
   "privacy_url": "https://phoneassistant.52.65.4.240.sslip.io/privacy",
   "icon_url": "https://phoneassistant.52.65.4.240.sslip.io/icon.png",
-  "data_retention": "In calls it answers, in meetings it sits in on for you, and while captions are on in a meeting you are in, what people say goes to ElevenLabs (speech to text) and the text to Anthropic (Claude) for replies, translations and your note; its own replies go to ElevenLabs (text to speech). All of it runs under your own keys. While you are in a meeting without captions, the meeting's sound reaches the bot's server and is dropped unheard. Sound is handled in memory and never stored; speech generated for its own sentences is kept to be played again, and deleted when it was not played for 30 days. Captions are not kept. What was said in calls it answers and meetings it sits in on is kept as text for up to 30 days; it says so when it picks up or comes in. It keeps your keys, voice, greeting and instructions, encrypted, until you remove them, and the titles and times of meetings about to start until they end.",
+  "data_retention": "In calls it answers, in meetings it sits in on for you, and while captions are on in a meeting you are in, what people say goes to ElevenLabs (speech to text) and the text to Anthropic (Claude) for replies, translations and your note; its own replies go to ElevenLabs (text to speech). All of it runs under your own keys. While you are in a meeting without captions, the meeting's sound reaches the bot's server and is dropped unheard. Sound is handled in memory and never stored; speech generated for its own sentences is kept to be played again, and deleted when it was not played for 30 days. Captions are not kept, except that while they are on the last 15 minutes stay in memory, to make cards from when you ask. When you ask for a card, your recording goes to ElevenLabs, and your request, those minutes and the meeting's agenda to Anthropic; only the topic is searched for on the web and on Wikimedia Commons, and a poster's description goes to ElevenLabs. What was said in calls it answers and meetings it sits in on is kept as text for up to 30 days; it says so when it picks up or comes in. It keeps your keys, voice, greeting and instructions, encrypted, until you remove them, and the titles and times of meetings about to start until they end.",
   "features": [
     {
       "id": "answer-calls",
@@ -52,9 +52,33 @@
         "meetings.join",
         "meetings.listen"
       ]
+    },
+    {
+      "id": "meeting-cards",
+      "name": "Make cards in my meetings",
+      "description": "Hold the bot ball in a meeting and say what you want on a card. It makes up to four, from what was just said or about a topic, with pictures and sources. Only you see them until you show one to everyone.",
+      "events": [],
+      "commands": [
+        "assist.card",
+        "meetings.get"
+      ],
+      "scopes": [
+        "meetings.read",
+        "meetings.join",
+        "meetings.listen"
+      ]
     }
   ],
   "copilot": [
+    {
+      "context": "meeting",
+      "pitch": "Hold the ball and say “make cards”: it makes them from what you just said",
+      "examples": [
+        "Make cards from what I just said",
+        "Make an agenda card",
+        "List what we decided"
+      ]
+    },
     {
       "context": "anywhere",
       "pitch": "Answers your calls and sits in on meetings for you",

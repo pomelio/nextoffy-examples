@@ -21,6 +21,10 @@ export const FIELDS = {
   instructions: { secret: false },
   // "off": don't sit in on meetings for the owner.
   meetings: { secret: false },
+  // "off": no cards when they hold the ball; nothing looked up; no AI posters.
+  cards: { secret: false },
+  cards_web: { secret: false },
+  cards_posters: { secret: false },
   // The settings page's language when the owner last saved: the greeting's.
   language: { secret: false },
 };

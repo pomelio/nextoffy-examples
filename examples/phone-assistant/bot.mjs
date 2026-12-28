@@ -18,6 +18,9 @@
 // 5. You are in a meeting: NextOffy connects the bot beside you, listening
 //    only (`nextoffy.media.1`, `MeetingEars`). It writes captions when the
 //    room wants them (captions.mjs, realtime.mjs).
+// 6. There you hold the bot ball and say "make cards" (`copilot.asked`): the
+//    bot makes cards from what you just said, or about the topic you name
+//    (cards.mjs, sources.mjs). Only you see them until you show one.
 //
 // Without the keys your devices ring as usual, and the bot tells you in
 // NextOffy which key is missing (problems.mjs).
@@ -25,7 +28,7 @@
 //   cp .env.example .env    # BOT_APP_ID, BOT_SECRET, SETTINGS_KEY, NEXTOFFY_URL
 //   npm install && npm start
 
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 
@@ -37,6 +40,7 @@ import { webhookHandler } from "../bot-graphql/webhook.mjs";
 import { CallLog } from "./call-log.mjs";
 import { PhoneCall } from "./call.mjs";
 import { Captions, translate } from "./captions.mjs";
+import { CardDesk, posterText } from "./cards.mjs";
 import { MODEL, greeting, speechOptions, verifySignature } from "./lib.mjs";
 import { MeetingEars, MeetingSeat } from "./meeting.mjs";
 import { MeetingPlan } from "./meeting-plan.mjs";
@@ -44,7 +48,8 @@ import { meetingTurn, phoneTurn } from "./phone-agent.mjs";
 import { Notices, meetingProblem, missedText, missingKeys, missingText, refusedText, serviceText } from "./problems.mjs";
 import { settingsHandler } from "./settings.mjs";
 import { SettingsStore, settingsKey } from "./settings-store.mjs";
-import { SpeechCache, transcribe } from "./speech.mjs";
+import * as sources from "./sources.mjs";
+import { SpeechCache, transcribe, transcribeFile } from "./speech.mjs";
 
 const PORT = Number(process.env.BOT_PORT ?? 53730);
 const SECRET = process.env.BOT_SECRET;
@@ -101,7 +106,7 @@ function claude(key) {
 }
 
 const privateKeyPath = process.env.BOT_PRIVATE_KEY_FILE;
-const { command } = botClient({
+const { command, query } = botClient({
   appId: APP_ID,
   secret: SECRET,
   privateKey: privateKeyPath ? readFileSync(privateKeyPath) : undefined,
@@ -112,6 +117,40 @@ const call = (name, params) => command(name, { request_id: randomUUID(), ...para
 
 /** Cards that tell the owner what keeps the bot from answering. */
 const notices = new Notices({ send: (installation, text) => call("owner.notify", { installation, text }), log });
+
+/** Cards the owner asks for in a meeting (cards.mjs), over NextOffy's typed GraphQL. */
+const desk = new CardDesk({
+  log,
+  sources,
+  claude: (own) => {
+    const model = own.model || MODEL;
+    return { client: claude(own.anthropic_key), model, options: speechOptions(model) };
+  },
+  async create(installation, input) {
+    const { createBotCard } = await query(installation, "mutation CreateBotCard($input: CreateBotCardInput!) { createBotCard(input: $input) { id } }", { input: { requestId: randomUUID(), ...input } });
+    return createBotCard;
+  },
+  update: (installation, id, markdown) =>
+    query(installation, "mutation UpdateBotCard($id: ID!, $markdown: String!, $requestId: ID) { updateBotCard(id: $id, markdown: $markdown, requestId: $requestId) { id } }", { id, markdown, requestId: randomUUID() }),
+  async upload(installation, bytes, name, type) {
+    const ticket = await call("files.upload", { installation, name, content_type: type, size: bytes.length });
+    const put = await fetch(ticket.upload_url, { method: "PUT", body: bytes, headers: { "content-type": type }, signal: AbortSignal.timeout(30_000) });
+    if (!put.ok) throw new Error(`the upload answered ${put.status}`);
+    await call("files.complete", { installation, file: ticket.file, sha256: createHash("sha256").update(bytes).digest("hex") });
+    return ticket.file;
+  },
+  async listen({ installation, data }, own) {
+    if (!data.audio?.file) return "";
+    const file = await call("files.download", { installation, file: data.audio.file });
+    const response = await fetch(file.url, { signal: AbortSignal.timeout(20_000) });
+    if (!response.ok) throw new Error(`the recording answered ${response.status}`);
+    const text = await transcribeFile({ key: own.elevenlabs_key, bytes: Buffer.from(await response.arrayBuffer()), type: data.audio.content_type ?? "audio/webm", signal: AbortSignal.timeout(30_000) });
+    if (text) await call("copilot.transcript", { installation, ask: data.ask, text: text.slice(0, 4_000) }).catch((error) => log(`copilot.transcript: ${error.message}`));
+    return text;
+  },
+  agenda: async (installation, meeting) => (await call("meetings.get", { installation, meeting })).text ?? "",
+  noPoster: (installation, own, error) => void notices.tell(installation, "poster", posterText(own.language, error)),
+});
 
 /** Calls the bot answered and is waiting to hear about on the media socket, by call id. */
 const answering = new Map();
@@ -180,11 +219,17 @@ async function onEvent(event) {
   } else if (event.type === "meeting.owner_joined") {
     // They are there: it does not take their place again.
     await plan.remove(event.installation, data.meeting);
+  } else if (event.type === "copilot.asked") {
+    // Only in a meeting: elsewhere an active bot is not asked.
+    if (!data.meeting) return;
+    log("the owner asked for a card");
+    await desk.asked(event, await ownSettings(event.installation));
   } else if (event.type === "copilot.seated") {
     log(`in the bot ball, active for ${JSON.stringify(data.active_mode ?? [])}`);
     await checkKeys(event);
   } else if (event.type === "copilot.ended") {
     log("out of the bot ball: not working");
+    desk.forget(event.installation);
     notices.forget(event.installation, "missing");
   } else if (event.type === "installation.changed") {
     log(`installation changed: ${data.state ?? ""} active for ${JSON.stringify(data.active_mode ?? [])}`);
@@ -193,6 +238,7 @@ async function onEvent(event) {
       await settings.remove(event.installation);
       await voices.remove(event.installation);
       await plan.forget(event.installation);
+      desk.forget(event.installation);
       log("uninstalled: the owner's settings and audio are deleted");
     } else await checkKeys(event);
   } else {
@@ -225,10 +271,14 @@ function listen(ws, start, own) {
   const tag = (...parts) => log(`[${start.meeting.slice(-6)}]`, ...parts);
   const { installation } = start;
   const tell = (what, problem) => notices.tell(installation, what, meetingProblem(own.language ?? start.owner?.language, what, problem));
+  const room = { installation, meeting: start.meeting };
+  desk.enter({ ...room, title: start.title, ownerName: start.owner?.name });
   new MeetingEars({
     ws,
     start,
     log: tag,
+    heard: (line) => desk.heard(room, line),
+    hears: (on) => desk.hears(room, on),
     captions: captionsFor({
       installation,
       own,

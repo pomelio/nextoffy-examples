@@ -429,6 +429,34 @@ test("beside the owner: sound is dropped until captions are on", () => {
   assert.equal(ws.readyState, 3);
 });
 
+test("beside the owner it hands on what was said, and who said it", () => {
+  const ws = new FakeSocket();
+  let ears;
+  const heard = [];
+  const on = [];
+  new MeetingEars({
+    ws,
+    start: { ...START, owner: { ...START.owner, participant: "me" }, participant: undefined, streams: START.streams.slice(0, 1) },
+    heard: (line) => heard.push(line),
+    hears: (is) => on.push(is),
+    captions: (send, said) => new Captions({ send, heard: said, key: "k", failed() {}, transcriber: (options) => (ears = new FakeEars(options)) }),
+  });
+  ws.tell({ type: "captions", on: true, languages: [] });
+  ws.hear(6000);
+  const says = (who, text) => {
+    ws.tell({ type: "speakers", active: who, levels: [] });
+    ears.onFinal(text, "en");
+  };
+  says("me", "Mine");
+  says("you", "Yours");
+  // They came back with another connection.
+  ws.tell({ type: "owner", participant: "me2" });
+  says("me2", "Mine again");
+  assert.deepEqual(heard, [{ text: "Mine", mine: true }, { text: "Yours", mine: false }, { text: "Mine again", mine: true }]);
+  ws.close();
+  assert.deepEqual(on, [true, false]);
+});
+
 test("the transcript numbers people", () => {
   assert.equal(minutesText([{ who: "person", speaker: "x", text: "Hi" }, { who: "assistant", text: "Hello" }, { who: "person", speaker: "y", text: "Hey" }, { who: "person", speaker: "x", text: "So" }]), "Person 1: Hi\nYou: Hello\nPerson 2: Hey\nPerson 1: So");
 });

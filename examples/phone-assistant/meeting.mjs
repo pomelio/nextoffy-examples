@@ -100,11 +100,19 @@ const readText = (data) => {
 };
 
 export class MeetingEars {
-  /** `captions` is made with `send`; `prepare` says whether captions can start (the owner has a key). */
-  constructor({ ws, start, captions, prepare = () => true, log = () => {} }) {
+  /**
+   * `captions` is made with `send` and `heard`; `prepare` says whether
+   * captions can start (the owner has a key). `heard` gets each finished
+   * sentence and whether the owner said it, `hears` whether captions are on.
+   */
+  constructor({ ws, start, captions, prepare = () => true, heard = () => {}, hears = () => {}, log = () => {} }) {
     Object.assign(this, { ws, log });
     const from = start.streams?.find((stream) => stream.kind === "audio" && stream.direction === "from_meeting")?.id ?? STREAM_FROM_CALL;
-    this.captions = captions((message) => ws.readyState === 1 && ws.send(JSON.stringify(message)));
+    this.owner = start.owner?.participant ?? null;
+    this.captions = captions(
+      (message) => ws.readyState === 1 && ws.send(JSON.stringify(message)),
+      (line) => heard({ text: line.text, mine: Boolean(this.owner) && line.speaker === this.owner }),
+    );
     ws.on("message", (data, isBinary) => {
       if (isBinary) {
         const frame = parseFrame(data);
@@ -113,13 +121,18 @@ export class MeetingEars {
       }
       const message = readText(data);
       if (message.type === "speakers") this.captions.speakers.heard(message);
+      else if (message.type === "owner") this.owner = message.participant ?? null;
       else if (message.type === "captions") {
         if (message.on && !prepare()) this.captions.send({ type: "captions", on: false });
-        else this.captions.set(message);
+        else {
+          this.captions.set(message);
+          hears(this.captions.on);
+        }
       } else if (message.type === "stop") ws.close(1000);
     });
     ws.on("close", () => {
       this.captions.stop();
+      hears(false);
       this.log("no longer beside the owner");
     });
     ws.on("error", (error) => this.log(`media socket: ${error.message}`));

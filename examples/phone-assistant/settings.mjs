@@ -28,6 +28,8 @@ const SESSION_SECONDS = 30 * 60;
 const MAX_FORM_BYTES = 16 * 1024;
 const MAX_GREETING = 300;
 const MAX_INSTRUCTIONS = 2000;
+/** The boxes about cards, on until they are unticked, and their texts. */
+const CARD_BOXES = [["cards", "cards"], ["cards_web", "cardsWeb"], ["cards_posters", "cardsPosters"]];
 
 /** Headers every settings response carries. */
 export const SECURITY_HEADERS = {
@@ -124,6 +126,12 @@ const TEXT = {
     instructionsHint: "What the assistant should know about you and may tell callers. It already asks why they're calling and knows how to handle work, friends, family, deliveries, sales and urgent calls; where your instructions differ, they win.",
     meetings: "Sit in on meetings I haven't joined",
     meetingsHint: "One minute after a scheduled meeting starts without you, it joins in your place. It says that it is your AI assistant and that the meeting is transcribed, answers only when it is called, and sends you a summary. It leaves its seat as soon as you join. The whole meeting is transcribed on your ElevenLabs account.",
+    cards: "Make cards when I hold the ball",
+    cardsHint: "In a meeting, hold the ball and say “make cards”: it makes them from what you just said (while captions are on) or about the topic you name. Only you see them first. While you hold the ball, the room can't hear you.",
+    cardsWeb: "Look up facts and pictures on the web",
+    cardsWebHint: "Claude's web search (US$10 per 1,000 searches, up to 3 a set) and Wikimedia Commons. Only the topic is searched for.",
+    cardsPosters: "Draw posters with AI",
+    cardsPostersHint: "For stories and films. Needs ElevenLabs' Pro plan or above and a key that may use images; each picture uses ElevenLabs credits.",
     template: "Start from the template",
     templated: "The templates are in the greeting and instructions boxes (a greeting you already had stays). Fill them in, then Save.",
     keep: "Leave empty to keep the current key",
@@ -159,6 +167,12 @@ const TEXT = {
     instructionsHint: "助理需要知道的、可以告诉来电者的关于你的事。它本来就会先问对方为什么打来，也知道怎么处理工作、朋友、家里、快递预约、推销和急事；你的指示和它不同时，以你的为准。",
     meetings: "我没到时替我参会",
     meetingsHint: "预定的会议开始 1 分钟后你还没到，它就替你进会：先说明自己是你的 AI 助理、会议会转成文字，之后只在被叫到时回答，会后给你发纪要。你一进会，它就让出位置。整场会议的转写费用算在你的 ElevenLabs 账户上。",
+    cards: "按住球做卡片",
+    cardsHint: "在会议里按住球说“准备卡片”，它就按你刚才说的内容（需要打开字幕）或你说的主题做卡片。先只有你看得到。按住时会场听不到你。",
+    cardsWeb: "上网找资料和图片",
+    cardsWebHint: "使用 Claude 网页搜索（每 1,000 次 10 美元，一组卡片最多 3 次）和 Wikimedia Commons。只搜索主题。",
+    cardsPosters: "用 AI 画海报",
+    cardsPostersHint: "用于故事和电影。需要 ElevenLabs Pro 或以上套餐，以及有图像权限的 key；每张图消耗 ElevenLabs 额度。",
     template: "用模板开始",
     templated: "模板已经放进「开场白」和「指示」里了（已有的开场白不变）。填好后点保存。",
     keep: "留空就保留现在的 key",
@@ -206,7 +220,7 @@ input,select,textarea{width:100%;box-sizing:border-box;font:inherit;padding:10px
 .row{display:flex;gap:8px;align-items:center}.row input{flex:1}.current{color:#6e6e73;font-size:14px}
 button{font:inherit;padding:10px 16px;border-radius:10px;border:0;background:#5b5bd6;color:#fff;margin-top:20px}
 button.link{background:none;color:#d70015;padding:4px;margin:0}.note{background:#eef6ee;padding:10px;border-radius:10px}.warning{background:#fff4e5}
-.check{display:flex;gap:10px;align-items:center}.check input{width:auto;margin:0}
+.check{display:flex;gap:10px;align-items:center}.check input{width:auto;margin:0}.sub{margin-left:28px}
 button.plain{background:#e8e8ed;color:#1d1d1f;margin-top:8px}details{margin-top:8px;font-size:14px}table{border-collapse:collapse}td{padding:4px 6px;vertical-align:top;border-top:1px solid #e5e5ea}`;
 
 /** The voice picker: ElevenLabs' default voices by gender. */
@@ -254,6 +268,7 @@ ${voiceField(t, values.voice, lang)}
 ${text("greeting", t.greeting, t.greetingHint, MAX_GREETING, { placeholder: greetingTemplate(lang, session.name) })}
 ${text("instructions", t.instructions, t.instructionsHint, MAX_INSTRUCTIONS, { rows: 7, placeholder: TEMPLATE[lang] ?? t.templateText })}
 <input type="hidden" name="meetings_shown" value="1"><label class="check"><input type="checkbox" name="meetings" value="on"${values.meetings === "off" ? "" : " checked"}>${escape(t.meetings)}</label><small>${escape(t.meetingsHint)}</small>
+${CARD_BOXES.map(([field, name]) => `<label class="check${field === "cards" ? "" : " sub"}"><input type="checkbox" name="${field}" value="on"${values[field] === "off" ? "" : " checked"}>${escape(t[name])}</label><small${field === "cards" ? "" : ' class="sub"'}>${escape(t[`${name}Hint`])}</small>`).join("\n")}
 <button class="plain" name="template" value="1" type="submit">${escape(t.template)}</button>
 <button name="save" value="1" type="submit">${escape(t.save)}</button></form></body></html>`;
 }
@@ -279,7 +294,9 @@ export function changesFrom(form) {
     else if (voiceById(choice)) changes.voice = choice;
   }
   // An unticked box is not sent: `meetings_shown` says it was there.
-  if (form.has("meetings_shown")) changes.meetings = form.get("meetings") ? null : "off";
+  if (form.has("meetings_shown")) {
+    for (const field of ["meetings", ...CARD_BOXES.map(([name]) => name)]) changes[field] = form.get(field) ? null : "off";
+  }
   for (const [field, max] of [["greeting", MAX_GREETING], ["instructions", MAX_INSTRUCTIONS]]) {
     if (form.has(field)) changes[field] = form.get(field).trim().slice(0, max) || null;
   }

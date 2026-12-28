@@ -45,7 +45,13 @@
     "methodNotAllowed": "この操作は許可されていません。",
     "error": "問題が発生しました。もう一度お試しください。",
     "meetings": "参加していない会議に代わりに出席する",
-    "meetingsHint": "予定された会議の開始から 1 分たってもあなたが参加していない場合、代わりに参加します。AI アシスタントであることと、会議が文字に起こされることを最初に伝え、呼ばれたときだけ答え、終了後に要約を送ります。あなたが参加すると席を譲ります。会議全体の文字起こしは、あなたの ElevenLabs アカウントで課金されます。"
+    "meetingsHint": "予定された会議の開始から 1 分たってもあなたが参加していない場合、代わりに参加します。AI アシスタントであることと、会議が文字に起こされることを最初に伝え、呼ばれたときだけ答え、終了後に要約を送ります。あなたが参加すると席を譲ります。会議全体の文字起こしは、あなたの ElevenLabs アカウントで課金されます。",
+    "cards": "ボールを長押ししてカードを作成",
+    "cardsHint": "会議中にボールを長押しして「カードを作って」と話すと、直前に話した内容（字幕がオンのとき）または指定した話題からカードを作ります。最初に見えるのはあなただけです。長押し中は会議に声が届きません。",
+    "cardsWeb": "事実と画像をウェブで探す",
+    "cardsWebHint": "Claude のウェブ検索（1,000 回あたり 10 米ドル、カード一組につき最大 3 回）と Wikimedia Commons。検索するのは話題だけです。",
+    "cardsPosters": "AI でポスターを描く",
+    "cardsPostersHint": "物語や映画向け。ElevenLabs の Pro 以上のプランと、画像を使えるキーが必要です。画像ごとに ElevenLabs のクレジットを使います。"
   },
   "ko": {
     "title": "My Secretary 설정",
@@ -93,7 +99,13 @@
     "methodNotAllowed": "허용되지 않는 작업입니다.",
     "error": "문제가 발생했습니다. 다시 시도하세요.",
     "meetings": "참여하지 않은 회의에 대신 참석",
-    "meetingsHint": "예정된 회의가 시작되고 1분이 지나도 참여하지 않으면 대신 들어갑니다. AI 비서이며 회의가 글로 기록된다고 먼저 알리고, 부를 때만 답하며, 끝나면 요약을 보냅니다. 회의에 참여하면 바로 자리를 비웁니다. 전체 회의의 음성 인식 비용은 본인의 ElevenLabs 계정에 청구됩니다."
+    "meetingsHint": "예정된 회의가 시작되고 1분이 지나도 참여하지 않으면 대신 들어갑니다. AI 비서이며 회의가 글로 기록된다고 먼저 알리고, 부를 때만 답하며, 끝나면 요약을 보냅니다. 회의에 참여하면 바로 자리를 비웁니다. 전체 회의의 음성 인식 비용은 본인의 ElevenLabs 계정에 청구됩니다.",
+    "cards": "볼을 길게 눌러 카드 만들기",
+    "cardsHint": "회의 중 볼을 길게 누르고 “카드 만들어 줘”라고 말하면 방금 말한 내용(자막이 켜져 있을 때)이나 말한 주제로 카드를 만듭니다. 먼저 나만 볼 수 있습니다. 누르고 있는 동안 회의에는 소리가 들리지 않습니다.",
+    "cardsWeb": "웹에서 사실과 사진 찾기",
+    "cardsWebHint": "Claude 웹 검색(1,000회당 10달러, 카드 한 세트에 최대 3회)과 Wikimedia Commons. 주제만 검색합니다.",
+    "cardsPosters": "AI로 포스터 그리기",
+    "cardsPostersHint": "이야기와 영화용. ElevenLabs Pro 이상 요금제와 이미지 권한이 있는 키가 필요하며, 이미지마다 ElevenLabs 크레딧을 사용합니다."
   },
   "es": {
     "title": "Configuración de My Secretary",
@@ -141,7 +153,13 @@
     "methodNotAllowed": "Operación no permitida.",
     "error": "Ha ocurrido un problema. Inténtalo de nuevo.",
     "meetings": "Asistir a las reuniones a las que no he entrado",
-    "meetingsHint": "Si un minuto después de empezar una reunión programada no has entrado, entra en tu lugar. Dice que es tu asistente de inteligencia artificial y que la reunión se transcribe, responde solo cuando la llaman y te envía un resumen. Deja su sitio en cuanto entras. La transcripción de toda la reunión se cobra en tu cuenta de ElevenLabs."
+    "meetingsHint": "Si un minuto después de empezar una reunión programada no has entrado, entra en tu lugar. Dice que es tu asistente de inteligencia artificial y que la reunión se transcribe, responde solo cuando la llaman y te envía un resumen. Deja su sitio en cuanto entras. La transcripción de toda la reunión se cobra en tu cuenta de ElevenLabs.",
+    "cards": "Crear tarjetas al mantener pulsada la bola",
+    "cardsHint": "En una reunión, mantén pulsada la bola y di «haz tarjetas»: las crea con lo que acabas de decir (con los subtítulos activados) o sobre el tema que digas. Primero solo las ves tú. Mientras la mantienes pulsada, la sala no te oye.",
+    "cardsWeb": "Buscar datos e imágenes en la web",
+    "cardsWebHint": "Búsqueda web de Claude (10 USD por 1000 búsquedas, hasta 3 por serie) y Wikimedia Commons. Solo se busca el tema.",
+    "cardsPosters": "Dibujar pósteres con IA",
+    "cardsPostersHint": "Para historias y películas. Necesita el plan Pro de ElevenLabs o superior y una clave con permiso para imágenes; cada imagen gasta créditos de ElevenLabs."
   },
   "fr": {
     "title": "Réglages de My Secretary",
@@ -189,7 +207,13 @@
     "methodNotAllowed": "Opération non autorisée.",
     "error": "Un problème est survenu. Veuillez réessayer.",
     "meetings": "Participer aux réunions que je n’ai pas rejointes",
-    "meetingsHint": "Une minute après le début d’une réunion prévue, si vous n’êtes pas là, elle participe à votre place. Elle indique qu’elle est votre assistante IA et que la réunion est transcrite, répond seulement quand on l’appelle et vous envoie un résumé. Elle laisse sa place dès votre arrivée. La transcription de toute la réunion est facturée sur votre compte ElevenLabs."
+    "meetingsHint": "Une minute après le début d’une réunion prévue, si vous n’êtes pas là, elle participe à votre place. Elle indique qu’elle est votre assistante IA et que la réunion est transcrite, répond seulement quand on l’appelle et vous envoie un résumé. Elle laisse sa place dès votre arrivée. La transcription de toute la réunion est facturée sur votre compte ElevenLabs.",
+    "cards": "Créer des cartes en maintenant la boule",
+    "cardsHint": "En réunion, maintenez la boule et dites « fais des cartes » : elles sont créées à partir de ce que vous venez de dire (sous-titres activés) ou du sujet indiqué. Vous êtes d’abord seul à les voir. Pendant ce temps, la salle ne vous entend pas.",
+    "cardsWeb": "Chercher des faits et des images sur le web",
+    "cardsWebHint": "Recherche web de Claude (10 USD les 1 000 recherches, 3 au plus par série) et Wikimedia Commons. Seul le sujet est recherché.",
+    "cardsPosters": "Dessiner des affiches avec l’IA",
+    "cardsPostersHint": "Pour les récits et les films. Nécessite l’offre Pro d’ElevenLabs ou supérieure et une clé autorisée pour les images ; chaque image consomme des crédits ElevenLabs."
   },
   "de": {
     "title": "Einstellungen von My Secretary",
@@ -237,7 +261,13 @@
     "methodNotAllowed": "Vorgang nicht erlaubt.",
     "error": "Etwas ist schiefgelaufen. Bitte versuche es noch einmal.",
     "meetings": "An Besprechungen teilnehmen, denen ich nicht beigetreten bin",
-    "meetingsHint": "Bist du eine Minute nach Beginn einer geplanten Besprechung noch nicht da, nimmt der Bot an deiner Stelle teil. Er sagt, dass er dein KI-Assistent ist und die Besprechung mitgeschrieben wird, antwortet nur, wenn er gerufen wird, und sendet dir eine Zusammenfassung. Sobald du beitrittst, macht er Platz. Die Mitschrift der ganzen Besprechung wird über dein ElevenLabs-Konto abgerechnet."
+    "meetingsHint": "Bist du eine Minute nach Beginn einer geplanten Besprechung noch nicht da, nimmt der Bot an deiner Stelle teil. Er sagt, dass er dein KI-Assistent ist und die Besprechung mitgeschrieben wird, antwortet nur, wenn er gerufen wird, und sendet dir eine Zusammenfassung. Sobald du beitrittst, macht er Platz. Die Mitschrift der ganzen Besprechung wird über dein ElevenLabs-Konto abgerechnet.",
+    "cards": "Karten erstellen, wenn ich den Ball halte",
+    "cardsHint": "Halte im Meeting den Ball und sage „Mach Karten“: Sie entstehen aus dem, was du gerade gesagt hast (bei eingeschalteten Untertiteln), oder zum genannten Thema. Zuerst siehst nur du sie. Solange du hältst, hört dich der Raum nicht.",
+    "cardsWeb": "Fakten und Bilder im Web suchen",
+    "cardsWebHint": "Websuche von Claude (10 USD je 1.000 Suchen, höchstens 3 pro Satz) und Wikimedia Commons. Gesucht wird nur das Thema.",
+    "cardsPosters": "Poster mit KI zeichnen",
+    "cardsPostersHint": "Für Geschichten und Filme. Nötig sind der ElevenLabs-Tarif Pro oder höher und ein Schlüssel mit Bildrechten; jedes Bild verbraucht ElevenLabs-Guthaben."
   },
   "it": {
     "title": "Impostazioni di My Secretary",
@@ -285,6 +315,12 @@
     "methodNotAllowed": "Operazione non consentita.",
     "error": "Qualcosa è andato storto. Riprova.",
     "meetings": "Partecipare alle riunioni a cui non sono entrato",
-    "meetingsHint": "Se un minuto dopo l’inizio di una riunione programmata non ci sei, entra al posto tuo. Dice di essere la tua assistente IA e che la riunione viene trascritta, risponde solo quando viene chiamata e ti invia un riassunto. Lascia il posto appena entri. La trascrizione dell’intera riunione viene addebitata sul tuo account ElevenLabs."
+    "meetingsHint": "Se un minuto dopo l’inizio di una riunione programmata non ci sei, entra al posto tuo. Dice di essere la tua assistente IA e che la riunione viene trascritta, risponde solo quando viene chiamata e ti invia un riassunto. Lascia il posto appena entri. La trascrizione dell’intera riunione viene addebitata sul tuo account ElevenLabs.",
+    "cards": "Creare schede tenendo premuta la palla",
+    "cardsHint": "In riunione, tieni premuta la palla e di’ «prepara le schede»: le crea da ciò che hai appena detto (con i sottotitoli attivi) o sull’argomento indicato. All’inizio le vedi solo tu. Mentre la tieni premuta, la sala non ti sente.",
+    "cardsWeb": "Cercare fatti e immagini sul web",
+    "cardsWebHint": "Ricerca web di Claude (10 USD ogni 1.000 ricerche, al massimo 3 per serie) e Wikimedia Commons. Si cerca solo l’argomento.",
+    "cardsPosters": "Disegnare poster con l’IA",
+    "cardsPostersHint": "Per storie e film. Servono il piano ElevenLabs Pro o superiore e una chiave abilitata alle immagini; ogni immagine consuma crediti ElevenLabs."
   }
 }

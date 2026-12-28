@@ -132,6 +132,19 @@ test("all profile languages render the corresponding provider settings", async (
   }
 });
 
+test("the boxes about cards are on until they are unticked", () => {
+  const of = (fields) => changesFrom(new URLSearchParams(fields));
+  const { cards, cards_web, cards_posters } = of({ meetings_shown: "1", cards: "on" });
+  assert.deepEqual([cards, cards_web, cards_posters], [null, "off", "off"]);
+  assert.equal("cards" in of({ save: "1" }), false);
+  for (const lang of ["en", "zh", "ja", "ko", "es", "fr", "de", "it"]) {
+    const html = renderPage({ lang, session: { name: "A" }, csrf: "c", values: { cards_web: "off" } });
+    assert.match(html, /name="cards" value="on" checked/);
+    assert.match(html, /name="cards_web" value="on">/);
+    assert.ok(!html.includes("undefined"), lang);
+  }
+});
+
 test("sitting in on meetings is on until it is unticked", () => {
   const of = (fields) => changesFrom(new URLSearchParams(fields)).meetings;
   assert.equal(of({ meetings_shown: "1" }), "off");

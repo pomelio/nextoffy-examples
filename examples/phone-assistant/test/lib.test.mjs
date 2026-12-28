@@ -131,7 +131,7 @@ test("the greeting and prompts carry the owner, caller and instructions", () => 
   // Every language tells it.
   for (const language of ["en", "zh", "zh-TW", "ja", "es"]) assert.match(greeting({ ownerName: "Jay", language, custom: "x" }), /30/);
   const prompt = callPrompt({ ownerName: "Jay", callerName: "Ann", instructions: "Back on Monday.", greeted: "Hi!", now: new Date("2026-12-11T09:00:00Z") });
-  assert.match(prompt, /Jay's phone assistant/);
+  assert.match(prompt, /Jay's secretary/);
   assert.match(prompt, /talking with Ann/);
   assert.match(prompt, /Back on Monday\./);
   assert.match(prompt, /already said: "Hi!"/);

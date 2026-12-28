@@ -111,25 +111,35 @@ test("the signed account language takes precedence over the browser and is saved
   let html = "";
   const response = { writeHead: () => {}, end: (text) => (html = text) };
   await handle({ url: "/settings", method: "GET", headers: { cookie: `phone_settings=${cookie}`, "accept-language": "en-US" } }, response);
-  assert.match(html, /电话助理设置/);
+  assert.match(html, /My Secretary 设置/);
   const body = new URLSearchParams({ csrf: csrfToken(key, session), greeting: "My custom greeting" }).toString();
   const post = Object.assign([Buffer.from(body)], { url: "/settings", method: "POST", headers: { cookie: `phone_settings=${cookie}`, "accept-language": "en-US" } });
   await handle(post, response);
   assert.equal(saved[0].language, "zh");
   assert.equal(saved[0].greeting, "My custom greeting");
   // Saved, but a key is missing: a warning, not a bare "Saved".
-  assert.match(html, /class="note warning">已保存，但还不能接电话：缺少 Anthropic \(Claude\) 和 ElevenLabs 的 API key/);
+  assert.match(html, /class="note warning">已保存，但还不能接电话和参加会议：缺少 Anthropic \(Claude\) 和 ElevenLabs 的 API key/);
 });
 
 test("all profile languages render the corresponding provider settings", async () => {
   const key = sessionKey("secret");
-  for (const [locale, heading] of [["zh-CN", "电话助理设置"], ["zh-TW", "電話助理設定"], ["ja", "電話アシスタントの設定"], ["es", "Configuración del asistente telefónico"], ["en", "Phone Assistant settings"]]) {
+  for (const [locale, heading] of [["zh-CN", "My Secretary 设置"], ["zh-TW", "My Secretary 設定"], ["ja", "My Secretary の設定"], ["es", "Configuración de My Secretary"], ["en", "My Secretary settings"]]) {
     const cookie = signSession(key, { installation: INSTALLATION, user: "u", name: "Jay", language: locale }, 1000);
     const handle = settingsHandler({ store: { get: async () => ({}) }, appId: "a", secret: "secret", nextoffyUrl: "https://n", now: () => 1000_000 });
     let html = "";
     await handle({ url: "/settings", method: "GET", headers: { cookie: `phone_settings=${cookie}`, "accept-language": "en-US" } }, { writeHead: () => {}, end: (text) => (html = text) });
     assert.ok(html.includes(heading));
   }
+});
+
+test("sitting in on meetings is on until it is unticked", () => {
+  const of = (fields) => changesFrom(new URLSearchParams(fields)).meetings;
+  assert.equal(of({ meetings_shown: "1" }), "off");
+  assert.equal(of({ meetings_shown: "1", meetings: "on" }), null);
+  assert.equal(of({}), undefined);
+  const page = (values) => renderPage({ session: { name: "Jay" }, csrf: "c", values });
+  assert.match(page({}), /name="meetings" value="on" checked/);
+  assert.match(page({ meetings: "off" }), /name="meetings" value="on">/);
 });
 
 test("the page never shows a saved key", () => {
@@ -144,7 +154,7 @@ test("the page never shows a saved key", () => {
   assert.match(html, /••••1234/);
   assert.match(html, /••••5678/);
   assert.match(html, /&lt;b&gt;away&lt;\/b&gt;/);
-  assert.match(renderPage({ lang: "zh", session, csrf: "c" }), /电话助理设置/);
+  assert.match(renderPage({ lang: "zh", session, csrf: "c" }), /My Secretary 设置/);
 });
 
 test("saved settings are sealed on disk", async () => {

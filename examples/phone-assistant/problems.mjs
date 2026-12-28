@@ -47,6 +47,13 @@ export function serviceText(language, { service, status }) {
   return fill(why, { service, status: status ? ` (${status})` : "" });
 }
 
+/** In a meeting: `what` stopped ("captions", "translation" or "meeting"), and why. */
+export function meetingProblem(language, what, { service, status, missing }) {
+  const t = texts(language);
+  const why = missing ? t.whyMissing : status === 401 || status === 403 ? t.whyKey : status === 402 || status === 429 ? t.whyCredit : t.whyOther;
+  return `${t[what]} ${fill(why, { service, keys: missing?.join(t.and), status: status ? ` (${status})` : "" })}`;
+}
+
 /** Tells the owner, but not the same kind of thing again within ten minutes. */
 export class Notices {
   constructor({ send, log = () => {}, now = Date.now, quietMs = 10 * 60_000 }) {

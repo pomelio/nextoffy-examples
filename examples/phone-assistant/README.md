@@ -1,15 +1,21 @@
-# Phone Assistant (NextOffy example bot, Node.js)
+# My Secretary (NextOffy example bot, Node.js)
+
+(Its folder and server are still called `phone-assistant`, the name it had first.)
 
 Every call it answers begins with a localized introduction that identifies the bot as the owner’s AI assistant and says that the call is transcribed and the text kept for up to 30 days, even when the owner sets a custom greeting. An owner-only call from your profile is a meeting with just you; it does not connect a bot as a second participant.
 
 A bot that **answers your calls while you are away**. It picks up, greets the caller, talks with them in their language (and keeps to it until they ask for another), follows your instructions, and hangs up when they're done. Afterwards it sends you a short note in NextOffy: who called, what they wanted, and anything it promised.
+
+It also **sits in on meetings you haven't joined** and sends you a summary, and **captions the meetings you are in**, translated into the language each person picks.
 
 It shows how a bot holds a call for its owner as an [active bot](https://developer.nextoffy.com/docs/active-mode):
 
 - it declares `"mode": "active"`: it works in its owner's place for as long as it is in their bot ball;
 - it declares `"abilities": ["llm", "stt", "tts"]`. NextOffy lets only a bot that thinks, hears and speaks answer calls;
 - it answers `call.ringing` with `calls.answer`;
-- it talks over the two-way media WebSocket `nextoffy.media.2`.
+- it talks over the two-way media WebSocket `nextoffy.media.2`;
+- it joins a meeting in its owner's place with `meetings.join`, and listens beside them over `nextoffy.media.1` once they are there;
+- it declares `"captions": true` and writes captions over the same WebSocket.
 
 Each owner brings their own keys. They save a Claude (Anthropic) key and an ElevenLabs key on the bot's settings page, so they pay for what their calls use and the provider pays for nothing. Uninstalling the bot deletes them.
 
@@ -47,18 +53,40 @@ caller ──► NextOffy ──call.ringing──► bot (keys saved?) ──ca
 7. **Hanging up.** When the caller says goodbye, Claude ends its reply with `[[END]]`. The bot says its last words and sends `calls.leave`. It also hangs up after 60 s of silence, or after 10 minutes. A `stop` frame or a closed socket means the caller hung up.
 8. **The note.** Claude summarises the transcript, starting with why they called and how urgent it is. The bot sends it with `owner.notify {text}`: it appears as a card beside the owner's bot ball and stays in the bot's history.
 
+## How a meeting goes
+
+1. **Before.** NextOffy sends `meeting.starting` some minutes before a meeting its owner is invited to. The bot remembers it on disk (`meeting-plan.mjs`), so a restart forgets nothing.
+2. **The owner isn't there.** One minute after the start it calls `meetings.join`. NextOffy refuses with `owner_present` when the owner has come, and `bots_not_allowed` when they or the organizer turned the bot off in this meeting. Otherwise it opens the same two-way WebSocket as for a call (`MeetingSeat` in `meeting.mjs`):
+   - when the first person is there, the bot says who it is and that the meeting is transcribed. It transcribes nothing before that;
+   - it speaks only when a sentence names it or its owner, or follows what it just said, and Claude agrees that it was meant for it. It never agrees to anything for its owner;
+   - it leaves when nobody else was there for 10 minutes;
+   - afterwards it sends the owner a summary.
+3. **The owner comes.** NextOffy ends that socket (`stop` with `owner_took_over`) and opens a new one with `nextoffy.media.1` beside the owner: the bot hears what they hear and cannot speak (`MeetingEars`). The owner gets a card with what they missed. It does not take their place again when they leave.
+
+The owner can turn sitting in off on the settings page.
+
+## Captions
+
+Someone turns captions on in the meeting, and NextOffy sends `{"type": "captions", "on": true, "languages": ["en", "ja"]}` on the media WebSocket. Until then the bot drops the sound.
+
+- `realtime.mjs` streams the sound to ElevenLabs' `scribe_v2_realtime`, only while people talk: after 30 s of silence it closes the connection, since silence is billed too.
+- `captions.mjs` sends each sentence as it grows, then finished, then once more with its translations from Claude, under one `id`. NextOffy's `speakers` frames say who is talking; when several talk at once the name may be wrong.
+- When ElevenLabs refuses (key, credit), the bot turns the captions off with `{"type": "captions", "on": false}` and tells the owner why. When only a translation fails, the original stays.
+
 ## Files
 
 | File | What |
 |---|---|
 | `bot.mjs` | the Webhook, answering, the signed media upgrade, the settings page and the icon |
 | `call.mjs` | one answered call: the voice detector, speech to text, Claude, text to speech, barge-in, hanging up and the note (`PhoneCall`, `Player`) |
+| `meeting.mjs`, `meeting-plan.mjs` | sitting in on a meeting (`MeetingSeat`), listening beside the owner (`MeetingEars`), and when to join |
+| `captions.mjs`, `realtime.mjs` | captions and their translation; live speech to text |
 | `echo.mjs` | tells the bot's own voice coming back from the caller's (`EchoGuard`), so it does not cut itself off |
 | `speech.mjs` | ElevenLabs speech to text and streamed text to speech in the call's format |
 | `lib.mjs` | the pure parts: media frames, voice detector, WAV, sentence splitting, the greeting, the call's agenda and the note's prompt (unit-tested) |
 | `voices.mjs` | ElevenLabs' default voices with their descriptions, for the settings page |
 | `settings.mjs`, `settings-store.mjs` | the provider settings page (from the Haiku Assistant example): keys sealed on disk with AES-256-GCM |
-| `manifest.json` | the manifest: `mode`, `abilities`, the "Answer my calls" feature |
+| `manifest.json` | the manifest: `mode`, `abilities`, `captions`, the "Answer my calls" and "Sit in on my meetings" features |
 
 ## Run it
 
@@ -82,9 +110,11 @@ A turn usually takes 1.5–3 s from when the caller stops talking to the bot's f
 
 Each turn costs one speech-to-text request, one Claude request and text to speech for the reply, all on the owner's keys. The bot keeps no audio.
 
+A meeting it sits in on is transcribed from start to end, and so is a meeting while captions are on: about US$0.22 to 0.28 an hour of talk at ElevenLabs' list price when this was written, plus Claude for translations.
+
 ## Privacy
 
-Audio is handled in memory only. The caller's words go to ElevenLabs and Claude under the owner's keys, and only for this call. The bot keeps the conversation as text, one file a day in `SETTINGS_DIR/calls`, deleted within 30 days (`call-log.mjs`), and tells callers so when it picks up; its process log holds no names or words. Say so in your `data_retention` and privacy policy, and tell callers they're speaking with an assistant (the default greeting does).
+Audio is handled in memory only. Captions are not kept. The caller's words go to ElevenLabs and Claude under the owner's keys, and only for this call. The bot keeps the conversation as text, one file a day in `SETTINGS_DIR/calls`, deleted within 30 days (`call-log.mjs`), for calls it answers and meetings it sits in on, and says so when it picks up or comes in; its process log holds no names or words. Say so in your `data_retention` and privacy policy, and tell callers they're speaking with an assistant (the default greeting does).
 
 ## Store listing
 

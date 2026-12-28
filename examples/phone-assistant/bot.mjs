@@ -1,6 +1,7 @@
-// Phone Assistant: a NextOffy bot that answers your calls while you are
-// away, and talks with the caller. It is an active bot (`"mode": "active"`,
-// docs: /docs/active-mode): it works while it is in your bot ball.
+// My Secretary: a NextOffy bot that answers your calls while you are away,
+// sits in on meetings you haven't joined, and captions the meetings you are
+// in. It is an active bot (`"mode": "active"`, docs: /docs/active-mode): it
+// works while it is in your bot ball.
 //
 // 1. Someone calls you. NextOffy sends this bot `call.ringing` and waits
 //    5 seconds before ringing your devices.
@@ -10,6 +11,13 @@
 //    in, the bot's voice goes out (call.mjs).
 // 3. When the call ends, the bot sends you a note (`owner.notify`): who
 //    called, why, and how urgent it is. It stays in the bot's history.
+//
+// 4. A meeting starts without you (`meeting.starting`, meeting-plan.mjs): a
+//    minute later the bot joins in your place (`meetings.join`), over the
+//    same kind of socket (`MeetingSeat` in meeting.mjs).
+// 5. You are in a meeting: NextOffy connects the bot beside you, listening
+//    only (`nextoffy.media.1`, `MeetingEars`). It writes captions when the
+//    room wants them (captions.mjs, realtime.mjs).
 //
 // Without the keys your devices ring as usual, and the bot tells you in
 // NextOffy which key is missing (problems.mjs).
@@ -28,9 +36,12 @@ import { botClient } from "../bot-graphql/client.mjs";
 import { webhookHandler } from "../bot-graphql/webhook.mjs";
 import { CallLog } from "./call-log.mjs";
 import { PhoneCall } from "./call.mjs";
+import { Captions, translate } from "./captions.mjs";
 import { MODEL, greeting, speechOptions, verifySignature } from "./lib.mjs";
-import { phoneTurn } from "./phone-agent.mjs";
-import { Notices, missedText, missingKeys, missingText, refusedText, serviceText } from "./problems.mjs";
+import { MeetingEars, MeetingSeat } from "./meeting.mjs";
+import { MeetingPlan } from "./meeting-plan.mjs";
+import { meetingTurn, phoneTurn } from "./phone-agent.mjs";
+import { Notices, meetingProblem, missedText, missingKeys, missingText, refusedText, serviceText } from "./problems.mjs";
 import { settingsHandler } from "./settings.mjs";
 import { SettingsStore, settingsKey } from "./settings-store.mjs";
 import { SpeechCache, transcribe } from "./speech.mjs";
@@ -41,7 +52,9 @@ const APP_ID = process.env.BOT_APP_ID;
 if (!SECRET || !APP_ID) throw new Error("Set BOT_APP_ID and BOT_SECRET (developer.nextoffy.com → Your bots)");
 if (!process.env.SETTINGS_KEY) throw new Error("Set SETTINGS_KEY (openssl rand -base64 32): owners' keys are sealed with it");
 const NEXTOFFY_URL = process.env.NEXTOFFY_URL ?? "http://localhost:53173";
-const MEDIA_PROTOCOL = "nextoffy.media.2";
+/** In a call or meeting in the owner's place, and beside the owner (listening only). */
+const TAKES_PART = "nextoffy.media.2";
+const BESIDE = "nextoffy.media.1";
 
 const log = (...parts) => console.log(new Date().toISOString().slice(11, 19), ...parts);
 
@@ -104,9 +117,36 @@ const notices = new Notices({ send: (installation, text) => call("owner.notify",
 const answering = new Map();
 const ANSWER_WAIT_MS = 30_000;
 
+/** Meetings being joined, or sat in on, for their owners: `installation:meeting`. */
+const seats = new Set();
+
+/** A minute after a meeting started: join it unless the owner is there. */
+async function sitIn({ installation, meeting }) {
+  const own = await ownSettings(installation);
+  if (own.meetings === "off") return;
+  if (!ready(own)) {
+    await notices.tell(installation, "missing", missingText(own.language, missingKeys(own)));
+    return;
+  }
+  const key = MeetingPlan.key(installation, meeting);
+  if (seats.has(key)) return;
+  seats.add(key);
+  try {
+    await call("meetings.join", { installation, meeting });
+    log("sitting in on a meeting for its owner");
+  } catch (error) {
+    seats.delete(key);
+    if (/owner_present/.test(error.message)) await plan.remove(installation, meeting);
+    // The owner is there, turned the bot off in this meeting, or took it out of the bot ball.
+    log(`meetings.join: ${error.message}`);
+  }
+}
+
+const plan = new MeetingPlan({ dir: process.env.SETTINGS_DIR ?? "./data", go: sitIn, log });
+
 /** Working for its owner without the keys: say which are missing. */
 async function checkKeys({ installation, data }) {
-  if (data?.state !== "active" || !data.active_mode?.includes("calls")) return notices.forget(installation, "missing");
+  if (data?.state !== "active" || !data.active_mode?.length) return notices.forget(installation, "missing");
   const own = await ownSettings(installation);
   if (!ready(own)) await notices.tell(installation, "missing", missingText(own.language, missingKeys(own)));
 }
@@ -134,11 +174,17 @@ async function onEvent(event) {
   } else if (event.type === "call.answered") {
     // `by`: this_bot, owner (they picked up first), other_bot or nobody.
     log(`call ${data.state} by ${data.by}`);
+  } else if (event.type === "meeting.starting") {
+    log(`a meeting starts at ${data.starts_at}`);
+    await plan.add({ installation: event.installation, ...data });
+  } else if (event.type === "meeting.owner_joined") {
+    // They are there: it does not take their place again.
+    await plan.remove(event.installation, data.meeting);
   } else if (event.type === "copilot.seated") {
     log(`in the bot ball, active for ${JSON.stringify(data.active_mode ?? [])}`);
     await checkKeys(event);
   } else if (event.type === "copilot.ended") {
-    log("out of the bot ball: not answering calls");
+    log("out of the bot ball: not working");
     notices.forget(event.installation, "missing");
   } else if (event.type === "installation.changed") {
     log(`installation changed: ${data.state ?? ""} active for ${JSON.stringify(data.active_mode ?? [])}`);
@@ -146,6 +192,7 @@ async function onEvent(event) {
       // The privacy policy promises this: their keys do not outlive the bot.
       await settings.remove(event.installation);
       await voices.remove(event.installation);
+      await plan.forget(event.installation);
       log("uninstalled: the owner's settings and audio are deleted");
     } else await checkKeys(event);
   } else {
@@ -153,12 +200,103 @@ async function onEvent(event) {
   }
 }
 
-/** A media socket NextOffy opened after `calls.answer`. */
+/** What a meeting's captions need, whichever way the bot is in it. */
+function captionsFor({ installation, own, me, always, tag, failed }) {
+  const model = MODEL;
+  return (send, heard) => new Captions({
+    send,
+    heard,
+    key: own.elevenlabs_key,
+    always,
+    own: me,
+    log: tag,
+    failed,
+    translate: own.anthropic_key
+      ? (request) => translate({ client: claude(own.anthropic_key), model, options: speechOptions(model), ...request })
+      : async () => {
+        await notices.tell(installation, "translation", meetingProblem(own.language, "translation", { missing: ["Anthropic (Claude)"] }));
+        return {};
+      },
+  });
+}
+
+/** Beside the owner in a meeting. */
+function listen(ws, start, own) {
+  const tag = (...parts) => log(`[${start.meeting.slice(-6)}]`, ...parts);
+  const { installation } = start;
+  const tell = (what, problem) => notices.tell(installation, what, meetingProblem(own.language ?? start.owner?.language, what, problem));
+  new MeetingEars({
+    ws,
+    start,
+    log: tag,
+    captions: captionsFor({
+      installation,
+      own,
+      always: false,
+      tag,
+      failed: (service, error) => {
+        tag(`${service}: ${error.message}`);
+        void tell(service === "ElevenLabs" ? "captions" : "translation", { service, status: error.status });
+      },
+    }),
+    prepare() {
+      if (own.elevenlabs_key) return true;
+      void tell("captions", { missing: ["ElevenLabs"] });
+      return false;
+    },
+  });
+}
+
+/** In a meeting in the owner's place. */
+function takeSeat(ws, start, own) {
+  const tag = (...parts) => log(`[${start.meeting.slice(-6)}]`, ...parts);
+  const { installation, meeting } = start;
+  const model = own.model || MODEL;
+  const client = claude(own.anthropic_key);
+  const tell = (service, error) => notices.tell(installation, "meeting", meetingProblem(own.language ?? start.owner?.language, "meeting", { service, status: /credit balance/i.test(error.message) ? 402 : error.status }));
+  const make = captionsFor({ installation, own, me: start.participant, always: true, tag });
+  new MeetingSeat({
+    ws,
+    start,
+    own,
+    log: tag,
+    said: (line) => void callLog.write(`[${meeting.slice(-6)}] ${line}`).catch((error) => log(`call log: ${error.message}`)),
+    command: call,
+    failed: (service, error) => {
+      tag(`${service}: ${error.message}`);
+      void tell(service, error);
+    },
+    captions(send, heard, fault) {
+      const captions = make(send, heard);
+      // Without a translation it goes on; without its ears it doesn't.
+      captions.failed = (service, error) => (service === "ElevenLabs" ? fault(service, error) : notices.tell(installation, "translation", meetingProblem(own.language, "translation", { service, status: error.status })));
+      return captions;
+    },
+    speak: (text, signal) => voices.speak({ installation, key: own.elevenlabs_key, voice: own.voice, text, signal }),
+    think: ({ system, messages }, signal) => meetingTurn({ client, model, options: speechOptions(model), system, messages, signal }),
+    write: (prompt) => writeNote(client, model, prompt),
+  });
+  ws.on("close", () => seats.delete(MeetingPlan.key(installation, meeting)));
+}
+
+/** One short text from Claude. */
+async function writeNote(client, model, prompt) {
+  const reply = await client.messages.create({ model, max_tokens: 2048, messages: [{ role: "user", content: prompt }] });
+  const text = reply.content.filter((block) => block.type === "text").map((block) => block.text).join("");
+  if (!text.trim()) log(`the note came back empty (stop_reason ${reply.stop_reason}, blocks ${reply.content.map((block) => block.type).join(",") || "none"})`);
+  return text;
+}
+
+/** A media socket NextOffy opened: a call, a meeting, or beside the owner. */
 async function onMedia(ws) {
+  // What comes while the settings are read is handed on afterwards.
+  const early = [];
+  const keep = (data, isBinary) => early.push([data, isBinary]);
   const start = await new Promise((resolve) => {
     const timer = setTimeout(() => resolve(null), 10_000);
     ws.once("message", (data, isBinary) => {
       clearTimeout(timer);
+      ws.on("message", keep);
       try {
         resolve(isBinary ? null : JSON.parse(String(data)));
       } catch {
@@ -171,9 +309,20 @@ async function onMedia(ws) {
     return;
   }
   const own = await ownSettings(start.installation);
+  ws.off("message", keep);
+  const handOn = () => early.splice(0).forEach(([data, isBinary]) => ws.emit("message", data, isBinary));
+  if (ws.protocol === BESIDE) {
+    listen(ws, start, own);
+    return handOn();
+  }
+  const seat = seats.has(MeetingPlan.key(start.installation, start.meeting));
+  if (seat && ready(own)) {
+    takeSeat(ws, start, own);
+    return handOn();
+  }
   if (!ready(own)) {
     log("media socket opened, but the keys are gone: hanging up");
-    await call("calls.leave", { installation: start.installation, call: start.meeting }).catch(() => {});
+    await (seat ? call("meetings.leave", { installation: start.installation, meeting: start.meeting }) : call("calls.leave", { installation: start.installation, call: start.meeting })).catch(() => {});
     ws.close(1000);
     return;
   }
@@ -195,14 +344,10 @@ async function onMedia(ws) {
     async *think({ system, messages }, signal) {
       yield* phoneTurn({ client, model, options: speechOptions(model), system, messages, signal });
     },
-    async write(prompt) {
-      const reply = await client.messages.create({ model, max_tokens: 1024, messages: [{ role: "user", content: prompt }] });
-      const text = reply.content.filter((block) => block.type === "text").map((block) => block.text).join("");
-      if (!text.trim()) log(`the note came back empty (stop_reason ${reply.stop_reason}, blocks ${reply.content.map((block) => block.type).join(",") || "none"})`);
-      return text;
-    },
+    write: (prompt) => writeNote(client, model, prompt),
   });
   if (waiting) log(`media ready ${Date.now() - waiting.at} ms after ringing`);
+  handOn();
   await phone.begin();
 }
 
@@ -257,7 +402,7 @@ const server = createServer(async (request, response) => {
 
 const mediaSockets = new WebSocketServer({
   noServer: true,
-  handleProtocols: (protocols) => (protocols.has(MEDIA_PROTOCOL) ? MEDIA_PROTOCOL : false),
+  handleProtocols: (protocols) => [TAKES_PART, BESIDE].find((protocol) => protocols.has(protocol)) ?? false,
 });
 
 server.on("upgrade", (request, socket, head) => {
@@ -269,7 +414,7 @@ server.on("upgrade", (request, socket, head) => {
   const installation = String(request.headers["x-nextoffy-installations"] ?? "");
   const session = String(request.headers["x-nextoffy-session"] ?? "");
   if (request.headers["x-nextoffy-app"] !== APP_ID ||
-      !request.headers["sec-websocket-protocol"]?.split(",").some((p) => p.trim() === MEDIA_PROTOCOL) ||
+      !request.headers["sec-websocket-protocol"]?.split(",").some((p) => [TAKES_PART, BESIDE].includes(p.trim())) ||
       !verifySignature(SECRET, request.headers["x-nextoffy-signature"], `${installation}.${session}`)) {
     socket.end("HTTP/1.1 401 Unauthorized\r\n\r\n");
     log("refused a media connection with a bad signature");
@@ -281,6 +426,7 @@ server.on("upgrade", (request, socket, head) => {
   }));
 });
 
+await plan.load();
 server.listen(PORT, "127.0.0.1", () => {
-  log(`Phone Assistant on http://127.0.0.1:${server.address().port} (/events, /media, /settings)`);
+  log(`My Secretary on http://127.0.0.1:${server.address().port} (/events, /media, /settings)`);
 });

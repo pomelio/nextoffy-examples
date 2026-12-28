@@ -13,6 +13,7 @@ import { test } from "node:test";
 
 import { Notices, missedText, missingKeys, missingText, refusedText, savedText, serviceText } from "../problems.mjs";
 import { SettingsStore } from "../settings-store.mjs";
+import { WebSocket } from "ws";
 
 test("every language names what is missing or failed, with nothing left to fill in", () => {
   assert.deepEqual(missingKeys({}), ["Anthropic (Claude)", "ElevenLabs"]);
@@ -75,8 +76,10 @@ test("the bot: a missing key is told in the app, and uninstalling deletes the ke
   }, stdio: ["ignore", "pipe", "inherit"] });
   t.after(() => bot.kill());
   const lines = createInterface({ input: bot.stdout }); t.after(() => lines.close());
+  const output = []; lines.on("line", (line) => output.push(line));
+  const said = (line) => t.waitFor(() => assert.ok(output.some((one) => line.test(one))), { timeout: 5000 });
   const port = await new Promise((resolve) => lines.on("line", (line) => {
-    const m = /Phone Assistant on http:\/\/127\.0\.0\.1:(\d+)/.exec(line); if (m) resolve(m[1]);
+    const m = /My Secretary on http:\/\/127\.0\.0\.1:(\d+)/.exec(line); if (m) resolve(m[1]);
   }));
   const deliver = async (to, type, data) => {
     const body = JSON.stringify({ installation: to, id: randomUUID(), type, data });
@@ -102,6 +105,36 @@ test("the bot: a missing key is told in the app, and uninstalling deletes the ke
   await count(4);
   assert.deepEqual(commands.slice(2).map(({ command }) => command), ["calls.answer", "owner.notify"]);
   assert.match(commands[3].text, /Ann called, but I could not pick up/);
+
+  // A meeting that began two minutes ago without its owner; not one they came to.
+  const meeting = randomUUID();
+  const started = (id) => ({ meeting: id, title: "Weekly sync", starts_at: new Date(Date.now() - 120_000).toISOString(), duration_minutes: 30, video: true });
+  await deliver(able, "meeting.starting", started(meeting));
+  await count(5);
+  assert.deepEqual([commands[4].command, commands[4].meeting], ["meetings.join", meeting]);
+  // NextOffy opens the media socket: in the owner's place, then beside them.
+  const media = async (protocol, frame) => {
+    const session = randomUUID();
+    const seconds = Math.floor(Date.now() / 1000);
+    const signature = createHmac("sha256", secret).update(`${seconds}.${able}.${session}`).digest("hex");
+    const socket = new WebSocket(`ws://127.0.0.1:${port}/media`, protocol, { headers: { "x-nextoffy-app": app, "x-nextoffy-installations": able, "x-nextoffy-session": session, "x-nextoffy-signature": `t=${seconds},v1=${signature}` } });
+    t.after(() => socket.terminate());
+    await once(socket, "open");
+    assert.equal(socket.protocol, protocol);
+    socket.send(JSON.stringify({ type: "start", session, installation: able, meeting, title: "Weekly sync", owner: { id: "u", name: "Jay", language: "en", participant: null }, streams: [], ...frame }));
+    socket.send(JSON.stringify({ type: "captions", on: protocol.endsWith("1"), languages: ["ja"] }));
+    return socket;
+  };
+  const seat = await media("nextoffy.media.2", { protocol: "nextoffy.media/2", participant: "p-bot" });
+  await said(/sitting in on a meeting$/);
+  seat.send(JSON.stringify({ type: "stop", reason: "owner_took_over" }));
+  await once(seat, "close");
+  const beside = await media("nextoffy.media.1", { protocol: "nextoffy.media/1" });
+  await said(/beside the owner in a meeting$/);
+  await said(/captions on, translated into ja$/);
+  beside.send(JSON.stringify({ type: "stop", reason: "meeting_ended" }));
+  await once(beside, "close");
+  assert.equal(commands.length, 5, "nobody spoke: nothing to tell");
 
   await deliver(installation, "installation.changed", { state: "uninstalled", active_mode: [] });
   const gone = (path) => access(path).then(() => false, () => true);

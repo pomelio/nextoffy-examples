@@ -3,39 +3,44 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Phone Assistant privacy policy</title>
+<title>My Secretary privacy policy</title>
 <style>body{font:16px/1.6 system-ui,sans-serif;max-width:42rem;margin:3rem auto;padding:0 1rem;color:#1c2230}h1{font-size:1.6rem}h2{font-size:1.15rem;margin-top:2rem}</style>
 </head>
 <body>
-<h1>Phone Assistant: privacy policy</h1>
-<p>Phone Assistant answers calls in NextOffy for the person who installed it. It is an AI assistant. It is run by its developer, Jay, on Jay's own server (phoneassistant.52.65.4.240.sslip.io), which also serves its settings page. Everything this policy says the bot receives or keeps is on that server, not in NextOffy. It acts only for the one person who installed it, with the permissions that person granted in NextOffy, and only for the features they turned on.</p>
+<h1>My Secretary: privacy policy</h1>
+<p>My Secretary (formerly Phone Assistant) answers calls, sits in on meetings and writes captions in NextOffy for the person who installed it. It is an AI assistant. It is run by its developer, Jay, on Jay's own server (phoneassistant.52.65.4.240.sslip.io), which also serves its settings page. Everything this policy says the bot receives or keeps is on that server, not in NextOffy. It acts only for the one person who installed it, with the permissions that person granted in NextOffy, and only for the features they turned on.</p>
 
 <h2>What it receives</h2>
 <ul>
-<li><b>Calls it answers for you.</b> Only while it is in your bot ball in NextOffy and you have saved your keys: who is calling, and the sound of the call (everyone but the assistant itself). NextOffy treats a call as a meeting, so this uses the permissions to read, join and listen to meetings (<code>meetings.read</code>, <code>meetings.join</code>, <code>meetings.listen</code>). The bot uses them only for calls it answers for you and joins no other meetings; all sound it gets through them is handled as described here for calls.</li>
+<li><b>Calls it answers for you.</b> Only while it is in your bot ball in NextOffy and you have saved your keys: who is calling, and the sound of the call (everyone but the assistant itself). NextOffy treats a call as a meeting, so this uses the permissions to read, join and listen to meetings (<code>meetings.read</code>, <code>meetings.join</code>, <code>meetings.listen</code>). </li>
+<li><b>Meetings it sits in on for you.</b> While it is in your bot ball: the title, time and length of a meeting about to start and, when you haven't joined a minute after it started, the sound of the meeting until you join or it ends. You can turn this off on its settings page.</li>
+<li><b>Meetings you are in.</b> While it is in your bot ball, NextOffy connects it beside you and it receives the meeting's sound as you hear it. Unless captions are on, that sound is dropped as it arrives: it is not transcribed, sent on or stored. In NextOffy, everyone in the meeting can see that it is listening, and you or the organizer can turn it off.</li>
 <li><b>Your settings.</b> What you save on its settings page: your Anthropic and ElevenLabs API keys, a model, a voice, a greeting and instructions.</li>
 </ul>
 
 <h2>What it does with it</h2>
 <ul>
 <li><b>Calls it answers.</b> The caller's voice is sent to ElevenLabs to turn it into text, the conversation is sent to Anthropic's API (Claude) to write the assistant's replies, and the replies are sent to ElevenLabs to turn them into speech, all under your own keys and only for that call. Afterwards it sends you a short note in NextOffy about who called and why.</li>
+<li><b>Meetings it sits in on.</b> It first says that it is your AI assistant and that the meeting is transcribed. Then what people say is handled in the same way, and you get a summary.</li>
+<li><b>Captions.</b> While captions are on, what people in the meeting say is sent to ElevenLabs to turn it into text and, when someone chose another language, the text is sent to Anthropic to translate it. The captions go to NextOffy, which shows them to the people in the meeting and does not store them.</li>
 </ul>
 <p>Anthropic and ElevenLabs process this data under their commercial API terms, with your keys.</p>
 
 <h2>What it keeps</h2>
 <ul>
-<li>The caller's audio is handled in memory and never stored by the bot. Speech it generated for its own sentences is kept to be played again, and deleted when it was not played for 30 days.</li>
+<li>Sound from calls and meetings is handled in memory and never stored by the bot. Captions are not stored either. Speech it generated for its own sentences is kept to be played again, and deleted when it was not played for 30 days.</li>
 <li>Your saved settings, including your Anthropic and ElevenLabs API keys, encrypted on Jay's server, for your installation only, until you remove them on its settings page or uninstall it.</li>
-<li>What was said in calls, as text, for up to 30 days, to fix problems. The bot tells callers this when it picks up.</li>
+<li>What was said in calls it answers and meetings it sits in on, as text, for up to 30 days, to fix problems. The bot says so when it picks up or comes in.</li>
+<li>The titles and times of meetings about to start, until they end.</li>
 <li>Operational logs, without names or what was said.</li>
 </ul>
 <p>Nothing is sold or shared for any other purpose.</p>
 
 <h2>Your choices</h2>
-<p>In NextOffy, Settings → Bots, you can turn each feature off, pause the bot or uninstall it at any time; it then receives nothing more. Taking it out of the bot ball stops it answering calls at once. Remove your keys on its settings page to delete them.</p>
+<p>In NextOffy, Settings → Bots, you can turn each feature off, pause the bot or uninstall it at any time; it then receives nothing more. Taking it out of the bot ball stops it at once. Remove your keys on its settings page to delete them.</p>
 
 <h2>Contact</h2>
 <p>Questions about your data go to the developer, Jay: <a href="mailto:nextoffy@gmail.com">nextoffy@gmail.com</a>.</p>
-<p>Last updated 26 December 2026.</p>
+<p>Last updated 28 December 2026.</p>
 </body>
 </html>

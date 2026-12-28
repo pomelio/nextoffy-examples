@@ -1,13 +1,13 @@
 {
   "zh-TW": {
-    "title": "電話助理設定",
-    "intro": "已從 NextOffy 以 {name} 的身分進入。設定由電話助理的服務商加密保存，僅用於目前的安裝。NextOffy 無法查看。",
-    "how": "儲存兩個金鑰後，只要助理在 bot 球裡，就會替你接電話；否則電話照常響鈴。",
+    "title": "My Secretary 設定",
+    "intro": "已從 NextOffy 以 {name} 的身分進入。設定由 My Secretary 的服務商加密保存，僅用於目前的安裝。NextOffy 無法查看。",
+    "how": "儲存兩個金鑰後，只要秘書在 bot 球裡，就會替你接電話，並在你沒到時替你參加會議。你在會議裡時，它可以顯示即時字幕。沒有金鑰時，電話照常響鈴。",
     "anthropic": "Anthropic API 金鑰",
-    "anthropicHint": "你的 Claude 金鑰，用來與來電者對話並產生通話紀錄。",
+    "anthropicHint": "你的 Claude 金鑰，用來對話、翻譯字幕，並產生通話和會議紀錄。",
     "model": "模型",
     "elevenlabs": "ElevenLabs API 金鑰",
-    "elevenlabsHint": "用於語音辨識與語音合成。",
+    "elevenlabsHint": "用於語音辨識（來電、會議和字幕）與語音合成。",
     "voice": "聲音",
     "voiceHint": "選擇 ElevenLabs 的預設聲音。",
     "voiceDefault": "預設：Sarah（女聲、年輕、美式，成熟而令人安心）",
@@ -43,17 +43,19 @@
     "failed": "無法確認頁面訪客，請從 NextOffy 重新開啟服務商設定。",
     "templateText": "關於我：……\n什麼算急事：……\n急事時告訴對方：……\n重要的人：……\n不要告訴來電者：……",
     "methodNotAllowed": "不支援此操作。",
-    "error": "發生問題，請再試一次。"
+    "error": "發生問題，請再試一次。",
+    "meetings": "我沒到時替我參加會議",
+    "meetingsHint": "預定的會議開始 1 分鐘後你還沒到，它就替你進入會議：先說明自己是你的 AI 助理、會議會轉成文字，之後只在被叫到時回答，會後給你發紀要。你一進入會議，它就讓出位置。整場會議的轉寫費用算在你的 ElevenLabs 帳戶上。"
   },
   "ja": {
-    "title": "電話アシスタントの設定",
+    "title": "My Secretary の設定",
     "intro": "NextOffy から {name} としてログインしています。設定は提供者が暗号化し、このインストール専用に保存します。NextOffy には表示されません。",
-    "how": "両方のキーを保存すると、アシスタントがボットボールにある間、代わりに電話に応答します。",
+    "how": "両方のキーを保存すると、ボットボールにある間、代わりに電話に応答し、あなたが参加していない会議に出席します。あなたが会議にいるときは、字幕を表示できます。キーがない場合、電話は通常どおり鳴ります。",
     "anthropic": "Anthropic API キー",
-    "anthropicHint": "通話と通話メモに使用する Claude キー。",
+    "anthropicHint": "会話、字幕の翻訳、通話と会議のメモに使用する Claude キー。",
     "model": "モデル",
     "elevenlabs": "ElevenLabs API キー",
-    "elevenlabsHint": "音声認識と音声合成に使用します。",
+    "elevenlabsHint": "音声認識（通話、会議、字幕）と音声合成に使用します。",
     "voice": "声",
     "voiceHint": "ElevenLabs の標準の声を選択します。",
     "voiceDefault": "標準：Sarah（女性、若年、米国英語）",
@@ -89,17 +91,19 @@
     "failed": "訪問者を確認できませんでした。NextOffy から設定を開き直してください。",
     "templateText": "自分について：…\n緊急の条件：…\n緊急時に伝えること：…\n大切な人：…\n発信者に伝えないこと：…",
     "methodNotAllowed": "この操作は許可されていません。",
-    "error": "問題が発生しました。もう一度お試しください。"
+    "error": "問題が発生しました。もう一度お試しください。",
+    "meetings": "参加していない会議に代わりに出席する",
+    "meetingsHint": "予定された会議の開始から 1 分たってもあなたが参加していない場合、代わりに参加します。AI アシスタントであることと、会議が文字に起こされることを最初に伝え、呼ばれたときだけ答え、終了後に要約を送ります。あなたが参加すると席を譲ります。会議全体の文字起こしは、あなたの ElevenLabs アカウントで課金されます。"
   },
   "es": {
-    "title": "Configuración del asistente telefónico",
+    "title": "Configuración de My Secretary",
     "intro": "Has iniciado sesión desde NextOffy como {name}. El proveedor guarda esta configuración cifrada solo para esta instalación. NextOffy no puede verla.",
-    "how": "Con ambas claves guardadas, el asistente contesta tus llamadas mientras esté en la bola del bot. Sin ellas, tu teléfono suena como siempre.",
+    "how": "Con ambas claves guardadas, tu secretaria contesta tus llamadas y asiste a las reuniones a las que no has entrado, mientras esté en la bola del bot. Cuando estás en una reunión, puede mostrar subtítulos. Sin las claves, tu teléfono suena como siempre.",
     "anthropic": "Clave API de Anthropic",
-    "anthropicHint": "Tu clave de Claude para conversar y preparar notas de llamada.",
+    "anthropicHint": "Tu clave de Claude para conversar, traducir subtítulos y preparar notas de llamadas y reuniones.",
     "model": "Modelo",
     "elevenlabs": "Clave API de ElevenLabs",
-    "elevenlabsHint": "Para reconocimiento y síntesis de voz.",
+    "elevenlabsHint": "Para reconocimiento de voz (llamadas, reuniones y subtítulos) y síntesis de voz.",
     "voice": "Voz",
     "voiceHint": "Elige una voz predeterminada de ElevenLabs.",
     "voiceDefault": "Predeterminada: Sarah (femenina, joven, estadounidense)",
@@ -135,6 +139,8 @@
     "failed": "No se pudo confirmar quién abrió la página. Abre de nuevo la configuración desde NextOffy.",
     "templateText": "Sobre mí: …\nQué es urgente: …\nEn caso urgente, decir: …\nPersonas importantes: …\nNo decir a quienes llamen: …",
     "methodNotAllowed": "Operación no permitida.",
-    "error": "Ha ocurrido un problema. Inténtalo de nuevo."
+    "error": "Ha ocurrido un problema. Inténtalo de nuevo.",
+    "meetings": "Asistir a las reuniones a las que no he entrado",
+    "meetingsHint": "Si un minuto después de empezar una reunión programada no has entrado, entra en tu lugar. Dice que es tu asistente de inteligencia artificial y que la reunión se transcribe, responde solo cuando la llaman y te envía un resumen. Deja su sitio en cuanto entras. La transcripción de toda la reunión se cobra en tu cuenta de ElevenLabs."
   }
 }

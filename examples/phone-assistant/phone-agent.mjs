@@ -11,3 +11,11 @@ export async function* phoneTurn({ client, model, options, system, messages, sig
   }
   if (end && stopReason === "tool_use" && !signal.aborted) yield " [[END]]";
 }
+
+/** Stream what to say in a meeting: words only, no tools. */
+export async function* meetingTurn({ client, model, options, system, messages, signal }) {
+  const stream = client.messages.stream({ model, ...options, system, messages }, { signal });
+  for await (const event of stream) {
+    if (event.type === "content_block_delta" && event.delta.type === "text_delta") yield event.delta.text;
+  }
+}

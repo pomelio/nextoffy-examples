@@ -9,7 +9,7 @@ COPY examples/phone-assistant/package.json examples/phone-assistant/package-lock
 RUN npm ci --omit=dev --no-audit --no-fund && mkdir -p /bot/data && chown node:node /bot/data
 COPY examples/phone-assistant/*.mjs examples/phone-assistant/icon.png examples/phone-assistant/privacy.html ./
 COPY examples/phone-assistant/settings-locales.json examples/phone-assistant/problem-locales.json ./
-COPY examples/phone-assistant/call-locales.json ./
+COPY examples/phone-assistant/call-locales.json examples/phone-assistant/meeting-locales.json ./
 COPY examples/phone-assistant/voice-locales.json ./
 COPY examples/bot-graphql/client.mjs examples/bot-graphql/webhook.mjs /bot-graphql/
 USER node

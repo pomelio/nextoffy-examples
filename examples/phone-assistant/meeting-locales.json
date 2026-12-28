@@ -1,0 +1,42 @@
+{
+  "en": {
+    "hello": "Hi, I'm {owner}'s AI assistant, sitting in until {owner} joins. This meeting is transcribed, and the text is kept for up to 30 days. Say “secretary” if you need me.",
+    "soFar": "🗒 {title}: so far",
+    "minutes": "🗒 {title}: what was said",
+    "nobody": "🗒 {title}: I joined for you and waited {minutes} minutes, but nobody came.",
+    "quiet": "🗒 {title}: I sat in for you. Nobody said anything.",
+    "raw": "I could not write a summary. The last things said:"
+  },
+  "zh": {
+    "hello": "大家好，我是 {owner} 的 AI 助理，在 {owner} 来之前先替 TA 参会。会议会转成文字，最多保存 30 天。需要我的时候，叫一声“秘书”。",
+    "soFar": "🗒 {title}：到目前为止",
+    "minutes": "🗒 {title}：会议纪要",
+    "nobody": "🗒 {title}：我替你进了会议，等了 {minutes} 分钟，没有人来。",
+    "quiet": "🗒 {title}：我替你参加了会议，没有人说话。",
+    "raw": "没能写出总结。最后说的内容："
+  },
+  "zh-TW": {
+    "hello": "大家好，我是 {owner} 的 AI 助理，在 {owner} 來之前先替 TA 參加會議。會議會轉成文字，最多保存 30 天。需要我的時候，叫一聲「秘書」。",
+    "soFar": "🗒 {title}：到目前為止",
+    "minutes": "🗒 {title}：會議紀要",
+    "nobody": "🗒 {title}：我替你進了會議，等了 {minutes} 分鐘，沒有人來。",
+    "quiet": "🗒 {title}：我替你參加了會議，沒有人說話。",
+    "raw": "沒能寫出總結。最後說的內容："
+  },
+  "ja": {
+    "hello": "こんにちは、{owner} の AI アシスタントです。{owner} が参加するまで代わりに出席します。この会議は文字に起こされ、最長30日間保存されます。ご用の際は「秘書」とお呼びください。",
+    "soFar": "🗒 {title}：ここまでの内容",
+    "minutes": "🗒 {title}：議事メモ",
+    "nobody": "🗒 {title}：代わりに参加して {minutes} 分待ちましたが、誰も来ませんでした。",
+    "quiet": "🗒 {title}：代わりに参加しましたが、発言はありませんでした。",
+    "raw": "要約を作成できませんでした。最後の発言："
+  },
+  "es": {
+    "hello": "Hola, soy el asistente de inteligencia artificial de {owner} y asisto hasta que llegue. Esta reunión se transcribe y el texto se conserva hasta 30 días. Digan «secretaria» si me necesitan.",
+    "soFar": "🗒 {title}: hasta ahora",
+    "minutes": "🗒 {title}: lo que se dijo",
+    "nobody": "🗒 {title}: entré por ti y esperé {minutes} minutos, pero no vino nadie.",
+    "quiet": "🗒 {title}: asistí por ti. Nadie dijo nada.",
+    "raw": "No pude escribir un resumen. Lo último que se dijo:"
+  }
+}

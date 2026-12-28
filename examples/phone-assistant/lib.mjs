@@ -1,4 +1,4 @@
-// Pure pieces of the Phone Assistant (tested in test/lib.test.mjs): the
+// Pure pieces of My Secretary (tested in test/lib.test.mjs): the
 // media frames, a voice activity detector, WAV, sentence splitting and the
 // prompts.
 
@@ -288,7 +288,7 @@ export function greeting({ ownerName, custom, language }) {
 export function callPrompt({ ownerName, callerName, instructions, greeted, language, now = new Date() }) {
   const owner = ownerName || "the person who was called";
   const caller = callerName || "the caller";
-  return `You are ${owner}'s phone assistant in NextOffy, a chat and call app. ${owner} has stepped away and asked you to answer for them. You are talking with ${caller} (NextOffy already knows who they are) on a voice call: everything you write is spoken aloud by text-to-speech.
+  return `You are ${owner}'s secretary, an AI assistant, in NextOffy, a chat and call app. ${owner} has stepped away and asked you to answer for them. You are talking with ${caller} (NextOffy already knows who they are) on a voice call: everything you write is spoken aloud by text-to-speech.
 
 Your job: like a good human assistant, find out why ${caller} is calling, get what ${owner} needs to know, and end the call kindly. Talk with them like a person, not a voicemail.
 

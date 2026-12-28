@@ -1,4 +1,4 @@
-// The Phone Assistant's settings page at its provider (NextOffy's
+// My Secretary's settings page at its provider (NextOffy's
 // "Provider settings"), copied from the Haiku Assistant example. The owner
 // opens it from NextOffy with a one-time code:
 //
@@ -102,14 +102,14 @@ export async function redeemCode({ code, nextoffyUrl, appId, secret, fetch = glo
 
 const TEXT = {
   en: {
-    title: "Phone Assistant settings",
-    intro: (name) => `Signed in from NextOffy as ${name}. These settings are kept by the Phone Assistant's provider, encrypted, for this installation only. NextOffy never sees them.`,
-    how: "With both keys saved, the assistant answers your calls while it is in your bot ball. Without them your phone rings as usual.",
+    title: "My Secretary settings",
+    intro: (name) => `Signed in from NextOffy as ${name}. These settings are kept by My Secretary's provider, encrypted, for this installation only. NextOffy never sees them.`,
+    how: "With both keys saved, your secretary answers your calls and sits in on meetings you haven't joined, for as long as it is in your bot ball. When you are in a meeting it can show live captions there. Without the keys your phone rings as usual.",
     anthropic: "Anthropic API key",
-    anthropicHint: "Your own key for Claude: it holds the conversation and writes you a note after each call.",
+    anthropicHint: "Your own key for Claude: it holds the conversation, translates captions and writes you a note after each call and meeting.",
     model: "Model",
     elevenlabs: "ElevenLabs API key",
-    elevenlabsHint: "Your own key for speech to text (understanding callers) and text to speech (talking to them).",
+    elevenlabsHint: "Your own key for speech to text (understanding callers, meetings and captions) and text to speech (talking to them).",
     voice: "Voice",
     voiceHint: "ElevenLabs' default voices, which every plan may use. Each speaks the caller's language.",
     voiceDefault: "Default: Sarah (female, young, American: mature, reassuring, confident)",
@@ -122,6 +122,8 @@ const TEXT = {
     greetingHint: "What it says when it picks up, in any language. When empty, the default follows your profile language.",
     instructions: "Instructions (optional)",
     instructionsHint: "What the assistant should know about you and may tell callers. It already asks why they're calling and knows how to handle work, friends, family, deliveries, sales and urgent calls; where your instructions differ, they win.",
+    meetings: "Sit in on meetings I haven't joined",
+    meetingsHint: "One minute after a scheduled meeting starts without you, it joins in your place. It says that it is your AI assistant and that the meeting is transcribed, answers only when it is called, and sends you a summary. It leaves its seat as soon as you join. The whole meeting is transcribed on your ElevenLabs account.",
     template: "Start from the template",
     templated: "The templates are in the greeting and instructions boxes (a greeting you already had stays). Fill them in, then Save.",
     keep: "Leave empty to keep the current key",
@@ -135,14 +137,14 @@ const TEXT = {
     error: "Something went wrong. Please try again.",
   },
   zh: {
-    title: "电话助理设置",
-    intro: (name) => `已从 NextOffy 以 ${name} 的身份进入。这些设置由电话助理的服务商加密保存，只用于这个安装。NextOffy 看不到。`,
-    how: "两个 key 都保存后，只要助理在 bot 球里，就会替你接电话。没有 key 时，电话照常打给你。",
+    title: "My Secretary 设置",
+    intro: (name) => `已从 NextOffy 以 ${name} 的身份进入。这些设置由 My Secretary 的服务商加密保存，只用于这个安装。NextOffy 看不到。`,
+    how: "两个 key 都保存后，只要秘书在 bot 球里，就会替你接电话，并在你没到时替你参加会议。你在会议里时，它可以显示实时字幕。没有 key 时，电话照常打给你。",
     anthropic: "Anthropic API key",
-    anthropicHint: "你自己的 Claude key：用来和来电者对话，并在每通电话后给你写一条记录。",
+    anthropicHint: "你自己的 Claude key：用来对话、翻译字幕，并在每通电话和会议后给你写一条记录。",
     model: "模型",
     elevenlabs: "ElevenLabs API key",
-    elevenlabsHint: "你自己的 key，用于语音转文字（听懂来电者）和文字转语音（对来电者说话）。",
+    elevenlabsHint: "你自己的 key，用于语音转文字（听懂来电者和会议、生成字幕）和文字转语音（说话）。",
     voice: "声音",
     voiceHint: "ElevenLabs 的默认声音，所有套餐都能用。每个声音都会用来电者的语言说话。",
     voiceDefault: "默认：Sarah（女声，年轻，美式：成熟、让人安心、自信）",
@@ -155,6 +157,8 @@ const TEXT = {
     greetingHint: "接起电话时说的话，可以用任何语言。留空时使用账户语言的默认开场白。",
     instructions: "指示（可选）",
     instructionsHint: "助理需要知道的、可以告诉来电者的关于你的事。它本来就会先问对方为什么打来，也知道怎么处理工作、朋友、家里、快递预约、推销和急事；你的指示和它不同时，以你的为准。",
+    meetings: "我没到时替我参会",
+    meetingsHint: "预定的会议开始 1 分钟后你还没到，它就替你进会：先说明自己是你的 AI 助理、会议会转成文字，之后只在被叫到时回答，会后给你发纪要。你一进会，它就让出位置。整场会议的转写费用算在你的 ElevenLabs 账户上。",
     template: "用模板开始",
     templated: "模板已经放进「开场白」和「指示」里了（已有的开场白不变）。填好后点保存。",
     keep: "留空就保留现在的 key",
@@ -202,6 +206,7 @@ input,select,textarea{width:100%;box-sizing:border-box;font:inherit;padding:10px
 .row{display:flex;gap:8px;align-items:center}.row input{flex:1}.current{color:#6e6e73;font-size:14px}
 button{font:inherit;padding:10px 16px;border-radius:10px;border:0;background:#5b5bd6;color:#fff;margin-top:20px}
 button.link{background:none;color:#d70015;padding:4px;margin:0}.note{background:#eef6ee;padding:10px;border-radius:10px}.warning{background:#fff4e5}
+.check{display:flex;gap:10px;align-items:center}.check input{width:auto;margin:0}
 button.plain{background:#e8e8ed;color:#1d1d1f;margin-top:8px}details{margin-top:8px;font-size:14px}table{border-collapse:collapse}td{padding:4px 6px;vertical-align:top;border-top:1px solid #e5e5ea}`;
 
 /** The voice picker: ElevenLabs' default voices by gender. */
@@ -249,6 +254,7 @@ ${secretField("elevenlabs_key", t.elevenlabs, t.elevenlabsHint)}
 ${voiceField(t, values.voice, lang)}
 ${text("greeting", t.greeting, t.greetingHint, MAX_GREETING, { placeholder: greetingTemplate(lang, session.name) })}
 ${text("instructions", t.instructions, t.instructionsHint, MAX_INSTRUCTIONS, { rows: 7, placeholder: TEMPLATE[lang] })}
+<input type="hidden" name="meetings_shown" value="1"><label class="check"><input type="checkbox" name="meetings" value="on"${values.meetings === "off" ? "" : " checked"}>${escape(t.meetings)}</label><small>${escape(t.meetingsHint)}</small>
 <button class="plain" name="template" value="1" type="submit">${escape(t.template)}</button>
 <button name="save" value="1" type="submit">${escape(t.save)}</button></form></body></html>`;
 }
@@ -273,6 +279,8 @@ export function changesFrom(form) {
     if (choice === "") changes.voice = null;
     else if (voiceById(choice)) changes.voice = choice;
   }
+  // An unticked box is not sent: `meetings_shown` says it was there.
+  if (form.has("meetings_shown")) changes.meetings = form.get("meetings") ? null : "off";
   for (const [field, max] of [["greeting", MAX_GREETING], ["instructions", MAX_INSTRUCTIONS]]) {
     if (form.has(field)) changes[field] = form.get(field).trim().slice(0, max) || null;
   }

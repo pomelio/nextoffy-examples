@@ -2,7 +2,7 @@
   "name": "nextoffy-phone-assistant",
   "private": true,
   "version": "0.1.0",
-  "description": "A NextOffy bot that answers your calls while you are away: ElevenLabs speech and Claude",
+  "description": "My Secretary, a NextOffy bot that answers your calls, sits in on meetings and captions them: ElevenLabs speech and Claude",
   "type": "module",
   "engines": {
     "node": ">=22.12.0"

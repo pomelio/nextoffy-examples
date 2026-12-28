@@ -119,6 +119,13 @@ export function fullSentence(text) {
   return cjk >= 6 || text.trim().split(/\s+/).length >= 3;
 }
 
+/** Whether `text` was said by the bot itself (`words`: its latest sentences). */
+export function ownWords(text, words) {
+  const plain = (said) => speechKey(said).replaceAll(" ", "");
+  const heard = plain(text);
+  return heard.length > 0 && plain(words.join(" ")).includes(heard);
+}
+
 export class PhoneCall {
   /**
    * @param {object} options
@@ -246,9 +253,7 @@ export class PhoneCall {
 
   /** Whether `text` is the bot's own words, heard while it still had more to say. */
   ownWords(text) {
-    const plain = (words) => speechKey(words).replaceAll(" ", "");
-    const heard = plain(text);
-    return this.player.busy && heard.length > 0 && plain(this.words.join(" ")).includes(heard);
+    return this.player.busy && ownWords(text, this.words);
   }
 
   /** The text of what the caller said, "" when it was nothing. */

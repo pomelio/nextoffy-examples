@@ -5,8 +5,10 @@
   "age_rating": "13+",
   "icon": "icon.png",
   "screenshots": [
-    "screenshot-1-call-note.png",
-    "screenshot-2-settings.png"
+    "screenshot-1-cards.png",
+    "screenshot-2-stage.png",
+    "screenshot-3-settings.png",
+    "screenshot-4-choices.png"
   ],
   "description_md": "description.md",
   "support_url": "https://github.com/pomelio/nextoffy-examples/issues",

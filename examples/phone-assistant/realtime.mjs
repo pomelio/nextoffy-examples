@@ -4,10 +4,13 @@
 // again (with the last second of sound) when someone speaks.
 //
 // https://elevenlabs.io/docs/api-reference/speech-to-text/v-1-speech-to-text-realtime
+//
+// `CommitTranscriber` does the same with NextOffy's models and OpenAI's.
 
 import WebSocket from "ws";
 
-import { FRAME_BYTES, FRAME_MS, SAMPLE_RATE, rms } from "./lib.mjs";
+import { refused } from "../bot-ai/chat.mjs";
+import { FRAME_BYTES, FRAME_MS, SAMPLE_RATE, guessLanguage, rms } from "./lib.mjs";
 
 const URL_ = "wss://api.elevenlabs.io/v1/speech-to-text/realtime";
 export const REALTIME_MODEL = "scribe_v2_realtime";
@@ -41,8 +44,8 @@ export class LiveTranscriber {
    * @param {(text: string, language: string) => void} options.onFinal a finished sentence
    * @param {(error: Error & {status?: number}) => void} options.onFailure it gave up
    */
-  constructor({ key, onPartial, onFinal, onFailure, log = () => {}, connect = (url, options) => new WebSocket(url, options), idleMs = 30_000, retryMs = 1_000 }) {
-    Object.assign(this, { key, onPartial, onFinal, onFailure, log, connect, idleMs, retryMs });
+  constructor({ key, name = "ElevenLabs", onPartial, onFinal, onFailure, log = () => {}, connect = (url, options) => new WebSocket(url, options), idleMs = 30_000, retryMs = 1_000 }) {
+    Object.assign(this, { key, name, onPartial, onFinal, onFailure, log, connect, idleMs, retryMs });
     this.waiting = [];
     this.floor = 150;
     this.loud = 0;
@@ -91,15 +94,18 @@ export class LiveTranscriber {
   }
 
   open() {
-    const socket = this.connect(realtimeUrl(), { headers: { "xi-api-key": this.key } });
+    this.attach(this.connect(realtimeUrl(), { headers: { "xi-api-key": this.key } }));
+  }
+
+  attach(socket) {
     this.socket = socket;
     this.ready = false;
     socket.on("message", (data) => this.socket === socket && this.receive(data));
     socket.on("unexpected-response", (request, response) => {
-      // ElevenLabs refused before the socket opened.
+      // Refused before the socket opened.
       response.resume?.();
       request.destroy?.();
-      this.broke(socket, `ElevenLabs answered ${response.statusCode}`, response.statusCode);
+      this.broke(socket, `${this.name} answered ${response.statusCode}`, response.statusCode);
     });
     socket.on("error", (error) => this.broke(socket, error.message));
     socket.on("close", () => this.broke(socket, "the connection closed"));
@@ -160,7 +166,7 @@ export class LiveTranscriber {
     this.settle();
     this.log(`speech to text: ${why}`);
     this.tries += 1;
-    const fatal = [401, 402, 403].includes(status);
+    const fatal = [401, 402, 403, 404].includes(status);
     if (fatal || this.tries >= TRIES) {
       this.stop();
       this.onFailure(Object.assign(new Error(why), { status }));
@@ -195,6 +201,106 @@ export class LiveTranscriber {
     clearTimeout(this.retry);
     this.drop();
     this.waiting = [];
+  }
+}
+
+/** The end of a sentence: this long without speech. */
+const SENTENCE_MS = 700;
+/** A long one is cut at a breath after this long, and in any case a while later. */
+const LONG_MS = 20_000;
+const LONGEST_MS = 35_000;
+
+/**
+ * Live speech to text the way OpenAI and NextOffy do it: the server does not
+ * notice pauses, so this says when a sentence is over (`commit`). Sound is
+ * charged by the second, so between sentences nothing is sent.
+ */
+export class CommitTranscriber extends LiveTranscriber {
+  /**
+   * @param {object} options as for `LiveTranscriber`, without `key`, and:
+   * @param {() => Promise<{url: string, headers: object}>} options.address
+   * @param {object} options.session what `session.update` sets
+   */
+  constructor({ address, session, sentenceMs = SENTENCE_MS, ...options }) {
+    super(options);
+    Object.assign(this, { address, session, sentenceMs });
+    /** When the sentence being sent began, or 0. */
+    this.since = 0;
+    this.partials = new Map();
+  }
+
+  open() {
+    this.since = Date.now();
+    this.partials.clear();
+    // Getting the bot's pass takes a moment; meanwhile sound waits.
+    const waiting = { on() {}, close() {} };
+    this.socket = waiting;
+    this.ready = false;
+    this.address().then(
+      ({ url, headers }) => this.socket === waiting && !this.stopped && this.attach(this.connect(url, { headers })),
+      (error) => this.broke(waiting, error.message, error.status),
+    );
+  }
+
+  flush() {
+    if (!this.ready) return;
+    const now = Date.now();
+    if (!this.since) {
+      if (this.loud < 3) {
+        if (this.waiting.length > PRE_FRAMES) this.waiting.splice(0, this.waiting.length - PRE_FRAMES);
+        return;
+      }
+      this.since = now;
+    }
+    const quiet = now - this.spokeAt;
+    const long = now - this.since;
+    const over = quiet >= this.sentenceMs || (long > LONG_MS && quiet > 200) || long > LONGEST_MS;
+    while (this.waiting.length >= CHUNK_FRAMES || (over && this.waiting.length)) {
+      this.socket.send(JSON.stringify({ type: "input_audio_buffer.append", audio: Buffer.concat(this.waiting.splice(0, CHUNK_FRAMES)).toString("base64") }));
+    }
+    if (!over) return;
+    this.socket.send(JSON.stringify({ type: "input_audio_buffer.commit" }));
+    this.since = 0;
+  }
+
+  receive(data) {
+    let event;
+    try {
+      event = JSON.parse(String(data));
+    } catch {
+      return;
+    }
+    const item = event.item_id ?? "";
+    switch (event.type) {
+      case "session.created":
+        this.socket.send(JSON.stringify({ type: "session.update", session: this.session }));
+        this.ready = true;
+        this.flush();
+        return;
+      case "conversation.item.input_audio_transcription.delta": {
+        const text = (this.partials.get(item) ?? "") + (event.delta ?? "");
+        this.partials.set(item, text);
+        if (text.trim()) this.onPartial(text.trim());
+        return;
+      }
+      case "conversation.item.input_audio_transcription.completed": {
+        this.partials.delete(item);
+        const text = String(event.transcript ?? "").trim();
+        if (text) this.finished(text, event.languages?.[0]?.code ?? guessLanguage(text));
+        return;
+      }
+      case "conversation.item.input_audio_transcription.failed":
+        this.partials.delete(item);
+        this.log(`speech to text: a sentence was lost (${event.error?.code ?? "unknown"})`);
+        return;
+      case "error": {
+        const { code, message } = event.error ?? {};
+        // A cough too short to be written down.
+        if (/commit_empty/.test(code ?? "")) return;
+        const error = refused(this.name, undefined, code, String(message ?? "").slice(0, 200));
+        this.broke(this.socket, error.message, error.status);
+      }
+    }
   }
 }
 

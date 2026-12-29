@@ -17,7 +17,10 @@ import { appAuthorization, graphql } from "../bot-graphql/client.mjs";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-import { FIELDS, MODELS, mask } from "./settings-store.mjs";
+import { PROVIDERS, TALK, offeredOf, pick } from "../bot-ai/chat.mjs";
+import { AI_STYLE, jobPart, keyField, keysFrom, modelPart, nameOf, optionOf, selectField } from "../bot-ai/page.mjs";
+import { HEAR, SPEAK, chosen } from "./engines.mjs";
+import { FIELDS } from "./settings-store.mjs";
 import { greeting as defaultGreeting, language } from "./lib.mjs";
 import { missingKeys, savedText } from "./problems.mjs";
 import { VOICES, voiceById } from "./voices.mjs";
@@ -106,12 +109,24 @@ const TEXT = {
   en: {
     title: "My Secretary settings",
     intro: (name) => `Signed in from NextOffy as ${name}. These settings are kept by My Secretary's provider, encrypted, for this installation only. NextOffy never sees them.`,
-    how: "With both keys saved, your secretary answers your calls and sits in on meetings you haven't joined, for as long as it is in your bot ball. When you are in a meeting it can show live captions there. Without the keys your phone rings as usual.",
-    anthropic: "Anthropic API key",
-    anthropicHint: "Your own key for Claude: it holds the conversation, translates captions and writes you a note after each call and meeting.",
+    how: "Once the keys it needs are saved, your secretary answers your calls and sits in on meetings you haven't joined, for as long as it is in your bot ball. When you are in a meeting it can show live captions there. Without the keys your phone rings as usual.",
+    anthropicHint: "Create it at platform.claude.com. You pay Anthropic directly.",
     model: "Model",
-    elevenlabs: "ElevenLabs API key",
-    elevenlabsHint: "Your own key for speech to text (understanding callers, meetings and captions) and text to speech (talking to them).",
+    elevenlabsHint: "Create it at elevenlabs.io. You pay ElevenLabs directly.",
+    talk: "LLM",
+    talkHint: "The model that holds the conversation, translates captions, makes cards and writes you a note after each call and meeting.",
+    hear: "Speech to text",
+    hearHint: "Understands callers and meetings, and writes captions.",
+    speak: "Text to speech",
+    speakHint: "The voice callers hear. Each one speaks the caller's language.",
+    provider: "Provider",
+    openaiVoiceHint: "OpenAI does not describe its voices; it recommends Marin and Cedar. Its model reads the text itself and may change a word now and then.",
+    nextoffyHint: "Create it on {link}. It is paid from your balance there and works only in NextOffy's own bots.",
+    openaiHint: "Create it at platform.openai.com. You pay OpenAI directly.",
+    key: "API key",
+    sameKey: "Uses the {provider} key above.",
+    nextoffyVoiceHint: "The first group costs the least. Prices: {link}.",
+    posterKeyHint: "AI posters are drawn by ElevenLabs, so they need its key.",
     voice: "Voice",
     voiceHint: "ElevenLabs' default voices, which every plan may use. Each speaks the caller's language.",
     voiceDefault: "Default: Sarah (female, young, American: mature, reassuring, confident)",
@@ -125,11 +140,11 @@ const TEXT = {
     instructions: "Instructions (optional)",
     instructionsHint: "What the assistant should know about you and may tell callers. It already asks why they're calling and knows how to handle work, friends, family, deliveries, sales and urgent calls; where your instructions differ, they win.",
     meetings: "Sit in on meetings I haven't joined",
-    meetingsHint: "One minute after a scheduled meeting starts without you, it joins in your place. It says that it is your AI assistant and that the meeting is transcribed, answers only when it is called, and sends you a summary. It leaves its seat as soon as you join. The whole meeting is transcribed on your ElevenLabs account.",
+    meetingsHint: "One minute after a scheduled meeting starts without you, it joins in your place. It says that it is your AI assistant and that the meeting is transcribed, answers only when it is called, and sends you a summary. It leaves its seat as soon as you join. The whole meeting is transcribed and charged to the provider chosen under Speech to text.",
     cards: "Make cards when I hold the ball",
     cardsHint: "In a meeting, hold the ball and say “make cards”: it makes them from what you just said (while captions are on) or about the topic you name. Only you see them first. While you hold the ball, the room can't hear you.",
     cardsWeb: "Look up facts and pictures on the web",
-    cardsWebHint: "Claude's web search (US$10 per 1,000 searches, up to 3 a set) and Wikimedia Commons. Only the topic is searched for.",
+    cardsWebHint: "Pictures come from Wikimedia Commons. Facts come from Claude's or OpenAI's web search (US$10 per 1,000 searches, up to 3 a set); with a NextOffy model, from Wikipedia, so without news. Only the topic is searched for.",
     cardsPosters: "Draw posters with AI",
     cardsPostersHint: "For stories and films. Needs ElevenLabs' Pro plan or above and a key that may use images; each picture uses ElevenLabs credits.",
     template: "Start from the template",
@@ -147,12 +162,24 @@ const TEXT = {
   zh: {
     title: "My Secretary 设置",
     intro: (name) => `已从 NextOffy 以 ${name} 的身份进入。这些设置由 My Secretary 的服务商加密保存，只用于这个安装。NextOffy 看不到。`,
-    how: "两个 key 都保存后，只要秘书在 bot 球里，就会替你接电话，并在你没到时替你参加会议。你在会议里时，它可以显示实时字幕。没有 key 时，电话照常打给你。",
-    anthropic: "Anthropic API key",
-    anthropicHint: "你自己的 Claude key：用来对话、翻译字幕，并在每通电话和会议后给你写一条记录。",
+    how: "需要的 key 都保存后，只要秘书在 bot 球里，就会替你接电话，并在你没到时替你参加会议。你在会议里时，它可以显示实时字幕。没有 key 时，电话照常打给你。",
+    anthropicHint: "在 platform.claude.com 创建，费用直接付给 Anthropic。",
     model: "模型",
-    elevenlabs: "ElevenLabs API key",
-    elevenlabsHint: "你自己的 key，用于语音转文字（听懂来电者和会议、生成字幕）和文字转语音（说话）。",
+    elevenlabsHint: "在 elevenlabs.io 创建，费用直接付给 ElevenLabs。",
+    talk: "LLM（大模型）",
+    talkHint: "用来对话、翻译字幕、做卡片，并在每通电话和会议后给你写一条记录。",
+    hear: "语音转文字",
+    hearHint: "听懂来电者和会议，生成字幕。",
+    speak: "文字转语音",
+    speakHint: "来电者听到的声音。每个声音都会用来电者的语言说话。",
+    provider: "服务商",
+    openaiVoiceHint: "OpenAI 没有说明各声音的特色，推荐 Marin 和 Cedar。它的模型是自己把文字读出来，偶尔会改动个别字词。",
+    nextoffyHint: "在 {link} 创建。费用从你在那里的余额扣除，只能在 NextOffy 自己的 bot 里使用。",
+    openaiHint: "在 platform.openai.com 创建，费用直接付给 OpenAI。",
+    key: "API key",
+    sameKey: "使用上面的 {provider} key。",
+    nextoffyVoiceHint: "第一组最便宜。价格见 {link}。",
+    posterKeyHint: "AI 海报由 ElevenLabs 绘制，所以需要它的 key。",
     voice: "声音",
     voiceHint: "ElevenLabs 的默认声音，所有套餐都能用。每个声音都会用来电者的语言说话。",
     voiceDefault: "默认：Sarah（女声，年轻，美式：成熟、让人安心、自信）",
@@ -166,11 +193,11 @@ const TEXT = {
     instructions: "指示（可选）",
     instructionsHint: "助理需要知道的、可以告诉来电者的关于你的事。它本来就会先问对方为什么打来，也知道怎么处理工作、朋友、家里、快递预约、推销和急事；你的指示和它不同时，以你的为准。",
     meetings: "我没到时替我参会",
-    meetingsHint: "预定的会议开始 1 分钟后你还没到，它就替你进会：先说明自己是你的 AI 助理、会议会转成文字，之后只在被叫到时回答，会后给你发纪要。你一进会，它就让出位置。整场会议的转写费用算在你的 ElevenLabs 账户上。",
+    meetingsHint: "预定的会议开始 1 分钟后你还没到，它就替你进会：先说明自己是你的 AI 助理、会议会转成文字，之后只在被叫到时回答，会后给你发纪要。你一进会，它就让出位置。整场会议都会转写，费用算在「语音转文字」选的服务商那里。",
     cards: "按住球做卡片",
     cardsHint: "在会议里按住球说“准备卡片”，它就按你刚才说的内容（需要打开字幕）或你说的主题做卡片。先只有你看得到。按住时会场听不到你。",
     cardsWeb: "上网找资料和图片",
-    cardsWebHint: "使用 Claude 网页搜索（每 1,000 次 10 美元，一组卡片最多 3 次）和 Wikimedia Commons。只搜索主题。",
+    cardsWebHint: "图片来自 Wikimedia Commons。资料来自 Claude 或 OpenAI 的网页搜索（每 1,000 次 10 美元，一组卡片最多 3 次）；使用 NextOffy 的模型时来自维基百科，所以查不到新闻。只搜索主题。",
     cardsPosters: "用 AI 画海报",
     cardsPostersHint: "用于故事和电影。需要 ElevenLabs Pro 或以上套餐，以及有图像权限的 key；每张图消耗 ElevenLabs 额度。",
     template: "用模板开始",
@@ -187,6 +214,8 @@ const TEXT = {
   },
 };
 const extraLocales = JSON.parse(readFileSync(new URL("./settings-locales.json", import.meta.url), "utf8"));
+/** NextOffy's voices, as Vultr's voice list describes them (December 2026). */
+const modelVoices = JSON.parse(readFileSync(new URL("./model-voice-locales.json", import.meta.url), "utf8"));
 const voiceLocales = JSON.parse(readFileSync(new URL("./voice-locales.json", import.meta.url), "utf8"));
 for (const [locale, messages] of Object.entries(extraLocales)) {
   TEXT[locale] = { ...messages, intro: (name) => messages.intro.replace("{name}", name) };
@@ -221,7 +250,8 @@ input,select,textarea{width:100%;box-sizing:border-box;font:inherit;padding:10px
 button{font:inherit;padding:10px 16px;border-radius:10px;border:0;background:#5b5bd6;color:#fff;margin-top:20px}
 button.link{background:none;color:#d70015;padding:4px;margin:0}.note{background:#eef6ee;padding:10px;border-radius:10px}.warning{background:#fff4e5}
 .check{display:flex;gap:10px;align-items:center}.check input{width:auto;margin:0}.sub{margin-left:28px}
-button.plain{background:#e8e8ed;color:#1d1d1f;margin-top:8px}details{margin-top:8px;font-size:14px}table{border-collapse:collapse}td{padding:4px 6px;vertical-align:top;border-top:1px solid #e5e5ea}`;
+button.plain{background:#e8e8ed;color:#1d1d1f;margin-top:8px}details{margin-top:8px;font-size:14px}table{border-collapse:collapse}td{padding:4px 6px;vertical-align:top;border-top:1px solid #e5e5ea}
+${AI_STYLE}`;
 
 /** The voice picker: ElevenLabs' default voices by gender. */
 function voiceField(t, current, lang) {
@@ -245,30 +275,41 @@ function voiceField(t, current, lang) {
 <details><summary>${escape(t.voicesAbout)}</summary><table>${about}</table></details>`;
 }
 
+/** Talk, hear and speak: a provider for each, then its models. The page has
+ * no scripts: CSS shows the part of the provider that is ticked. */
+function jobs(t, values, lang) {
+  const now = chosen(values);
+  const voices = (provider) => {
+    if (provider === "elevenlabs") return voiceField(t, values.voice, lang);
+    const { field, groups } = SPEAK[provider];
+    const current = pick(SPEAK[provider], values);
+    const hint = t[`${provider}VoiceHint`];
+    if (provider === "openai") return selectField(field, t.voice, SPEAK.openai.models.map((id) => optionOf(id, nameOf(id.split("/")[1]), current)).join(""), hint);
+    return selectField(field, t.voice, Object.entries(groups).map(([model, people]) => `<optgroup label="${escape(nameOf(model))}">${people
+      .map((voice) => optionOf(`${model}/${voice}`, `${nameOf(voice)} — ${modelVoices[`${model}/${voice}`][lang]}`, current)).join("")}</optgroup>`).join(""), hint);
+  };
+  return [
+    jobPart(t, { job: "talk", list: TALK, current: now.talk, values, part: (provider) => modelPart(t, TALK[provider], values) }),
+    jobPart(t, { job: "hear", list: HEAR, current: now.hear, values, above: ["talk"] }),
+    jobPart(t, { job: "speak", list: SPEAK, current: now.speak, values, above: ["talk", "hear"], part: voices }),
+  ].join("\n");
+}
+
 /** The settings page (or a message page when `message` alone is given). */
 export function renderPage({ lang = "en", session, csrf, values = {}, notice, warning, message }) {
   const t = TEXT[lang];
   const head = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(t.title)}</title><style>${STYLE}</style></head><body><h1>${escape(t.title)}</h1>`;
   if (message) return `${head}<p>${escape(message)}</p></body></html>`;
-  const secretField = (field, label, hint) => {
-    const current = values[field];
-    return `<label for="${field}">${escape(label)}</label><small>${escape(hint)}</small>
-<div class="row"><input id="${field}" name="${field}" type="password" autocomplete="off" placeholder="${escape(current ? t.keep : t.none)}">
-${current ? `<span class="current">${escape(mask(current))}</span><button class="link" name="remove" value="${field}" type="submit">${escape(t.remove)}</button>` : ""}</div>`;
-  };
-  const model = values.model && MODELS.includes(values.model) ? values.model : MODELS[0];
   const text = (field, label, hint, max, { rows = 3, placeholder = "" } = {}) => `<label for="${field}">${escape(label)}</label><small>${escape(hint)}</small>
 <textarea id="${field}" name="${field}" rows="${rows}" maxlength="${max}" placeholder="${escape(placeholder).replace(/\n/g, "&#10;")}">${escape(values[field] ?? "")}</textarea>`;
   return `${head}<p>${escape(t.intro(session.name))}</p><p>${escape(t.how)}</p>${notice ? `<p class="note">${escape(notice)}</p>` : ""}${warning ? `<p class="note warning">${escape(warning)}</p>` : ""}
 <form method="post" action="${PATH}"><input type="hidden" name="csrf" value="${escape(csrf)}">
-${secretField("anthropic_key", t.anthropic, t.anthropicHint)}
-<label for="model">${escape(t.model)}</label><select id="model" name="model">${MODELS.map((name) => `<option${name === model ? " selected" : ""}>${escape(name)}</option>`).join("")}</select>
-${secretField("elevenlabs_key", t.elevenlabs, t.elevenlabsHint)}
-${voiceField(t, values.voice, lang)}
+${jobs(t, values, lang)}
 ${text("greeting", t.greeting, t.greetingHint, MAX_GREETING, { placeholder: greetingTemplate(lang, session.name) })}
 ${text("instructions", t.instructions, t.instructionsHint, MAX_INSTRUCTIONS, { rows: 7, placeholder: TEMPLATE[lang] ?? t.templateText })}
 <input type="hidden" name="meetings_shown" value="1"><label class="check"><input type="checkbox" name="meetings" value="on"${values.meetings === "off" ? "" : " checked"}>${escape(t.meetings)}</label><small>${escape(t.meetingsHint)}</small>
 ${CARD_BOXES.map(([field, name]) => `<label class="check${field === "cards" ? "" : " sub"}"><input type="checkbox" name="${field}" value="on"${values[field] === "off" ? "" : " checked"}>${escape(t[name])}</label><small${field === "cards" ? "" : ' class="sub"'}>${escape(t[`${name}Hint`])}</small>`).join("\n")}
+<div class="no-elevenlabs sub">${keyField(t, { name: "elevenlabs_key", field: "elevenlabs_key", label: `ElevenLabs ${t.key}`, hint: `${t.posterKeyHint} ${t.elevenlabsHint}`, saved: values.elevenlabs_key })}</div>
 <button class="plain" name="template" value="1" type="submit">${escape(t.template)}</button>
 <button name="save" value="1" type="submit">${escape(t.save)}</button></form></body></html>`;
 }
@@ -281,12 +322,12 @@ export function changesFrom(form) {
     changes[removal] = null;
     return changes;
   }
-  for (const field of ["anthropic_key", "elevenlabs_key"]) {
-    const value = (form.get(field) ?? "").trim();
-    if (value) changes[field] = value.slice(0, 500);
+  Object.assign(changes, keysFrom(form, ["talk", "hear", "speak"]));
+  for (const [field, list] of [["talk_provider", TALK], ["hear_provider", HEAR], ["speak_provider", SPEAK]]) {
+    const provider = form.get(field);
+    if (offeredOf(list).includes(provider)) changes[field] = provider;
+    for (const { field: choice, models } of Object.values(list)) if (choice !== "voice" && models?.includes(form.get(choice))) changes[choice] = form.get(choice);
   }
-  const model = form.get("model");
-  if (MODELS.includes(model)) changes.model = model;
   if (form.has("voice")) {
     // An older unlisted voice remains unchanged until the owner chooses a voice.
     const choice = form.get("voice");
@@ -363,7 +404,7 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
           // Show the template in the box without saving anything: the owner
           // fills it in and saves. What they typed elsewhere stays on the page
           // (keys excepted: those are never sent back).
-          const { anthropic_key: _a, elevenlabs_key: _e, ...typed } = changesFrom(form);
+          const typed = Object.fromEntries(Object.entries(changesFrom(form)).filter(([field]) => !FIELDS[field].secret));
           const values = { ...(await store.get(session.installation)), ...typed, instructions: TEMPLATE[lang] ?? extraLocales[lang]?.templateText ?? TEMPLATE.en };
           if (!values.greeting) values.greeting = greetingTemplate(lang, session.name);
           send(200, renderPage({ lang, session, csrf: csrfToken(key, session), values, notice: TEXT[lang].templated }));

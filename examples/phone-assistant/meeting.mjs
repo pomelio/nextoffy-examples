@@ -146,6 +146,7 @@ export class MeetingSeat {
    * @param {import("ws").WebSocket} options.ws
    * @param {object} options.start its start frame
    * @param {object} options.own the owner's settings
+   * @param {{talk: string, hear: string, speak: string}} [options.services] the providers' names
    * @param {(send: Function, heard: Function, failed: Function) => import("./captions.mjs").Captions} options.captions
    * @param {(prompt: {system: string, messages: object[]}, signal: AbortSignal) => AsyncIterable<string>} options.think
    * @param {(prompt: string) => Promise<string>} options.write
@@ -153,8 +154,8 @@ export class MeetingSeat {
    * @param {(name: string, params: object) => Promise<unknown>} options.command
    * @param {(service: string, error: Error) => void} [options.failed] tells the owner
    */
-  constructor({ ws, start, own, captions, think, write, speak, command, failed = () => {}, log = () => {}, said = () => {}, settleMs = 1_500, tickMs = 1_000, aloneMs = ALONE_MS }) {
-    Object.assign(this, { ws, own, think, write, speak, command, failed, log, said, settleMs, aloneMs });
+  constructor({ ws, start, own, services = { talk: "Anthropic (Claude)", hear: "ElevenLabs", speak: "ElevenLabs" }, captions, think, write, speak, command, failed = () => {}, log = () => {}, said = () => {}, settleMs = 1_500, tickMs = 1_000, aloneMs = ALONE_MS }) {
+    Object.assign(this, { ws, own, services, think, write, speak, command, failed, log, said, settleMs, aloneMs });
     this.installation = start.installation;
     this.meeting = start.meeting;
     this.title = start.title || "…";
@@ -218,7 +219,7 @@ export class MeetingSeat {
     } catch (error) {
       if (this.ended) return;
       // It must not listen without having said so.
-      this.fault("ElevenLabs", error);
+      this.fault(this.services.speak, error);
       return;
     }
     this.introduced = true;
@@ -272,16 +273,16 @@ export class MeetingSeat {
       if (!signal.aborted) spoken += `${spoken ? " " : ""}${sentence}`;
       return true;
     };
-    let service = "Anthropic (Claude)";
+    let service = this.services.talk;
     try {
       reply: for await (const chunk of this.think(prompt, signal)) {
         for (const sentence of splitter.push(chunk)) {
-          service = "ElevenLabs";
+          service = this.services.speak;
           if (!(await speak(sentence))) break reply;
-          service = "Anthropic (Claude)";
+          service = this.services.talk;
         }
       }
-      service = "ElevenLabs";
+      service = this.services.speak;
       for (const sentence of splitter.flush()) if (!(await speak(sentence))) break;
     } catch (error) {
       if (!signal.aborted) this.failed(service, error);

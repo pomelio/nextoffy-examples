@@ -1,0 +1,83 @@
+// The part of a bot's settings page where owners choose their models: an LLM,
+// speech to text, text to speech, each with a provider and its key. The pages have no scripts: CSS shows what belongs to the provider
+// that is ticked.
+
+import { PROVIDERS, offeredOf, pick } from "./chat.mjs";
+
+const escape = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+
+/** `••••abcd`: enough to recognise a key, never the key. */
+export function mask(value) {
+  const text = String(value ?? "");
+  if (!text) return "";
+  return `••••${text.length > 8 ? text.slice(-4) : ""}`;
+}
+
+/** Where owners make a NextOffy key. */
+const AI_PAGE = new URL("/ai", process.env.MY_SITE_URL || "https://my.nextoffy.com");
+export const AI_LINK = `<a href="${escape(AI_PAGE.href)}" target="_blank" rel="noopener">${escape(AI_PAGE.host)} → AI</a>`;
+
+/** Models' names as their makers write them; others are shown as they are. */
+const NAMES = {
+  "glm-5.4": "GLM 5.4", "glm-5.3-flash": "GLM 5.3 Flash", "deepseek-v4.1-flash": "DeepSeek V4.1 Flash",
+  "gpt-6.1-terra": "GPT-6.1 Terra", "gpt-6-luna": "GPT-6 Luna", "gpt-6.2-sol": "GPT-6.2 Sol",
+  "claude-haiku-5-5": "Claude Haiku 5.5", "claude-sonnet-5-5": "Claude Sonnet 5.5", "claude-opus-5-5": "Claude Opus 5.5",
+  "qwen3-asr": "Qwen3-ASR", "nemotron-3.5-asr": "Nemotron 3.5 ASR", "gpt-transcribe": "GPT Transcribe", scribe_v2: "Scribe v2",
+  "ming-3-tts": "Ming 3.0 TTS", "qwen3-tts": "Qwen3-TTS", "moss-tts-1.5": "MOSS-TTS 1.5", "gpt-realtime-2.1-mini": "GPT Realtime 2.1 mini",
+};
+export const nameOf = (id) => NAMES[id] ?? id.split("_").map((word) => word[0].toUpperCase() + word.slice(1)).join(" ");
+
+export const optionOf = (value, name, current) => `<option value="${escape(value)}"${value === current ? " selected" : ""}>${escape(name)}</option>`;
+export const selectField = (field, label, options, hint = "") => `<label for="${field}">${escape(label)}</label>${hint ? `<small>${escape(hint).replace("{link}", AI_LINK)}</small>` : ""}<select id="${field}" name="${field}">${options}</select>`;
+
+/** The models of a provider to choose from. */
+export const modelPart = (t, one, values) => selectField(one.field, t.model, one.models.map((id) => optionOf(id, nameOf(id), pick(one, values))).join(""));
+
+/** A key: what is saved shows as its last four characters and can be removed. */
+export function keyField(t, { name, field, label, hint, saved }) {
+  return `<label for="${name}">${escape(label)}</label><small>${escape(hint).replace("{link}", AI_LINK)}</small>
+<div class="row"><input id="${name}" name="${name}" type="password" autocomplete="off" placeholder="${escape(saved ? t.keep : t.none)}">
+${saved ? `<span class="current">${escape(mask(saved))}</span><button class="link" name="remove" value="${field}" type="submit">${escape(t.remove)}</button>` : ""}</div>`;
+}
+
+/**
+ * One kind of model (talk, hear, speak): the providers, then for the ticked
+ * one its key and what else there is to choose (`part`). A provider has one
+ * key for everything, so where a job `above` uses it already, the page says
+ * so instead of asking again.
+ */
+export function jobPart(t, { job, list, current, values, above = [], part = () => "" }) {
+  const offered = offeredOf(list);
+  const key = (provider) => {
+    const { name, field } = PROVIDERS[provider];
+    const own = `<div class="key-${job}-${provider}">${keyField(t, { name: `${job}_${field}`, field, label: `${name.replace(" (Claude)", "")} ${t.key}`, hint: t[`${provider}Hint`], saved: values[field] })}</div>`;
+    return above.length ? `${own}<p class="same-${job}-${provider}">${escape(t.sameKey.replace("{provider}", name))}</p>` : own;
+  };
+  return `<fieldset><legend>${escape(t[job])}</legend><small>${escape(t[`${job}Hint`])}</small>
+<label>${escape(t.provider)}</label>
+<div class="picks" role="radiogroup" aria-label="${escape(t.provider)}">${offered.map((provider) => `<label><input type="radio" name="${job}_provider" value="${provider}"${provider === current ? " checked" : ""}>${escape(PROVIDERS[provider].name)}</label>`).join("")}</div>
+${offered.map((provider) => `<div class="of-${provider}">${job === "talk" ? part(provider) + key(provider) : key(provider) + part(provider)}</div>`).join("\n")}</fieldset>`;
+}
+
+/** The keys typed into a form: each provider's from the first job that uses it. */
+export function keysFrom(form, jobs) {
+  const keys = {};
+  for (const [provider, { field }] of Object.entries(PROVIDERS)) {
+    const names = [...jobs.filter((job) => form.get(`${job}_provider`) === provider).map((job) => `${job}_${field}`), field];
+    const value = names.map((name) => (form.get(name) ?? "").trim()).find(Boolean);
+    if (value) keys[field] = value.slice(0, 500);
+  }
+  return keys;
+}
+
+const ticked = (job, provider) => `form:has([name="${job}_provider"][value="${provider}"]:checked)`;
+const twice = Object.keys(PROVIDERS).flatMap((provider) => [["hear", ["talk"]], ["speak", ["talk", "hear"]]].flatMap(([job, above]) => above.map((other) => [ticked(other, provider), `${job}-${provider}`])));
+
+/** Without `:has()` everything shows. `.no-elevenlabs`: only while no job uses ElevenLabs. */
+export const AI_STYLE = `fieldset{border:1px solid #d2d2d7;border-radius:14px;padding:4px 14px 16px;margin:20px 0 0;min-width:0}legend{font-weight:700;font-size:18px;padding:0 6px}
+.picks{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.picks label{display:flex;gap:6px;align-items:center;margin:0;font-weight:400;border:1px solid #c7c7cc;border-radius:10px;padding:8px 12px}
+.picks input{width:auto;margin:0}.picks label:has(:checked){border-color:#5b5bd6;background:#f0f0ff}a{color:#5b5bd6}[class^="same-"]{color:#6e6e73;margin:14px 0 0}
+@supports selector(:has(*)){[class^="of-"],[class^="same-"]{display:none}
+${Object.keys(PROVIDERS).map((provider) => `fieldset:has(input[value="${provider}"]:checked) .of-${provider}`).join(",")}{display:block}
+${twice.map(([when, what]) => `${when} .key-${what}`).join(",")},form:has(input[value="elevenlabs"]:checked) .no-elevenlabs{display:none}
+${twice.map(([when, what]) => `${when} .same-${what}`).join(",")}{display:block}}`;

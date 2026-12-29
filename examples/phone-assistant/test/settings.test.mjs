@@ -182,3 +182,31 @@ test("saved settings are sealed on disk", async () => {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("a provider for talking, hearing and speaking, each with its models", () => {
+  const session = { installation: INSTALLATION, user: "u", name: "Jay" };
+  const page = (values, lang = "en") => renderPage({ lang, session, csrf: "c", values });
+  assert.doesNotMatch(page({}), /_provider" value="nextoffy"|name="nextoffy_key"/, "not offered where its models can't be reached");
+  assert.equal("talk_provider" in changesFrom(new URLSearchParams({ talk_provider: "nextoffy" })), false);
+  process.env.NEXTOFFY_AI_URL = "http://127.0.0.1:1/ai/v1";
+  try {
+    for (const lang of ["en", "zh", "ja", "ko", "es", "fr", "de", "it"]) {
+      const html = page({ nextoffy_key: "noa_secret_1234" }, lang);
+      assert.doesNotMatch(html, /undefined|\{link\}|noa_secret/, lang);
+      for (const job of ["talk", "hear", "speak"]) assert.match(html, new RegExp(`name="${job}_provider" value="nextoffy" checked`));
+      assert.match(html, /href="https:\/\/my\.nextoffy\.com\/ai"/);
+    }
+    assert.match(page({ anthropic_key: "a" }), /name="talk_provider" value="anthropic" checked/);
+    assert.deepEqual(changesFrom(new URLSearchParams({
+      talk_provider: "openai", hear_provider: "anthropic", speak_provider: "nextoffy",
+      openai_model: "gpt-6-luna", nextoffy_model: "made-up", nextoffy_voice: "qwen3-tts/ryan", openai_voice: "ryan", nextoffy_key: " noa_1 ",
+    })), { talk_provider: "openai", speak_provider: "nextoffy", openai_model: "gpt-6-luna", nextoffy_voice: "qwen3-tts/ryan", nextoffy_key: "noa_1" });
+    // A provider has one key, typed where the page asks for it first.
+    assert.deepEqual(changesFrom(new URLSearchParams({
+      talk_provider: "openai", hear_provider: "nextoffy", speak_provider: "nextoffy",
+      talk_openai_key: "sk-2", talk_nextoffy_key: "left over", hear_nextoffy_key: "noa_2", speak_nextoffy_key: "", speak_elevenlabs_key: "left over",
+    })), { talk_provider: "openai", hear_provider: "nextoffy", speak_provider: "nextoffy", openai_key: "sk-2", nextoffy_key: "noa_2" });
+  } finally {
+    delete process.env.NEXTOFFY_AI_URL;
+  }
+});

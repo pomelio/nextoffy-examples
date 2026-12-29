@@ -1,5 +1,6 @@
 // Speech with the owner's own ElevenLabs key: the caller's words to text,
 // and the assistant's replies to the call's audio format (PCM16, 24 kHz).
+// Also the store of spoken audio, whoever spoke it (engines.mjs).
 
 import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
@@ -97,7 +98,7 @@ export function speechKey(text) {
 
 /**
  * Spoken audio kept on disk per installation, so text said before plays from
- * the file with no ElevenLabs request. Texts that differ only in punctuation,
+ * the file with no request to anyone. Texts that differ only in punctuation,
  * case or spacing share one file. The files stay across restarts. The
  * greeting has a slot of its own (only the latest is kept); other phrases are
  * kept up to `limit`, least recently used dropped first, and a phrase not
@@ -136,19 +137,21 @@ export class SpeechCache {
     for (const kind of ["greeting", "phrase"]) await rm(this.folder(installation, kind), { recursive: true, force: true });
   }
 
-  static name({ voice, text }) {
-    const id = isVoiceId(voice) ? voice : DEFAULT_VOICE;
-    return `${createHash("sha256").update(JSON.stringify([id, TTS_MODEL, SAMPLE_RATE, speechKey(text)])).digest("hex").slice(0, 32)}.pcm`;
+  /** `engine.voice` names another provider's model and voice. */
+  static name({ engine, voice, text }) {
+    const id = engine?.voice ? [engine.voice] : [isVoiceId(voice) ? voice : DEFAULT_VOICE, TTS_MODEL];
+    return `${createHash("sha256").update(JSON.stringify([...id, SAMPLE_RATE, speechKey(text)])).digest("hex").slice(0, 32)}.pcm`;
   }
 
-  /** Yields the audio of `text`: from the file if there is one, else from ElevenLabs (and keeps it). */
-  async *speak({ installation, key, voice, text, signal, kind = "phrase" }) {
+  /** Yields the audio of `text`: from the file if there is one, else from `engine` (and keeps it). */
+  async *speak({ installation, engine, key, voice, text, signal, kind = "phrase" }) {
+    const say = () => (engine ? engine.speak({ text, signal }) : this.say({ key, voice, text, signal }));
     if (!speechKey(text)) {
-      yield* this.say({ key, voice, text, signal });
+      yield* say();
       return;
     }
     const folder = this.folder(installation, kind);
-    const file = join(folder, SpeechCache.name({ voice, text }));
+    const file = join(folder, SpeechCache.name({ engine, voice, text }));
     const kept = await readFile(file).catch(() => null);
     if (kept) {
       const now = new Date();
@@ -157,7 +160,7 @@ export class SpeechCache {
       return;
     }
     const parts = [];
-    for await (const pcm of this.say({ key, voice, text, signal })) {
+    for await (const pcm of say()) {
       parts.push(pcm);
       yield pcm;
     }

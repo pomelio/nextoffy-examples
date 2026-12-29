@@ -8,6 +8,7 @@ COPY examples/haiku-assistant/package.json examples/haiku-assistant/package-lock
 RUN npm ci --omit=dev --no-audit --no-fund
 COPY examples/haiku-assistant/*.mjs examples/haiku-assistant/icon.png examples/haiku-assistant/privacy.html ./
 COPY examples/haiku-assistant/settings-locales.json ./
+COPY examples/bot-ai/*.mjs /bot-ai/
 COPY examples/bot-graphql/client.mjs examples/bot-graphql/webhook.mjs /bot-graphql/
 USER node
 CMD ["node", "bot.mjs"]

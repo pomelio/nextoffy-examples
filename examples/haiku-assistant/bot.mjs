@@ -37,7 +37,8 @@ import { setTimeout as pause } from "node:timers/promises";
 import Anthropic from "@anthropic-ai/sdk";
 import { WebSocketServer } from "ws";
 
-import { MODEL, verifySignature } from "./lib.mjs";
+import { OPENAI, PROVIDERS, TALK, api, completionsClient, pick, responsesClient, talkProvider } from "../bot-ai/chat.mjs";
+import { verifySignature } from "./lib.mjs";
 import { MissingKey, errorCard, errorKind, languageOf } from "./errors.mjs";
 import { StageRecorder, clipToMp4, parseAudioFrame } from "./clip.mjs";
 import { settingsHandler } from "./settings.mjs";
@@ -69,17 +70,27 @@ async function settingsOf(installation) {
   return installation ? settings.get(installation) : {};
 }
 
-/** The Claude client and model for an installation, with its owner's own key;
+/** The client and model an installation's owner chose, with their own key;
  * throws `MissingKey` when they saved none. */
-async function claudeFor(installation) {
+async function modelFor(installation) {
   const own = await settingsOf(installation);
-  if (!own.anthropic_key) throw new MissingKey();
+  const provider = talkProvider(own);
+  const { name, field } = PROVIDERS[provider];
+  if (!own[field]) throw new MissingKey(name);
+  const model = pick(TALK[provider], own);
+  // Their reasoning counts as part of the answer.
+  const maxTokens = 4000;
+  if (provider === "nextoffy") {
+    const service = api({ service: name, url: process.env.NEXTOFFY_AI_URL.replace(/\/$/, ""), key: own[field], pass: (fresh) => aiPass(installation, fresh) });
+    return { client: completionsClient(service, { effort: "low" }), model, maxTokens, images: false };
+  }
+  if (provider === "openai") return { client: responsesClient(api({ service: name, url: OPENAI, key: own[field] }), { effort: "low" }), model, maxTokens };
   let client = ownClients.get(own.anthropic_key);
   if (!client) {
     client = new Anthropic({ apiKey: own.anthropic_key });
     ownClients.set(own.anthropic_key, client);
   }
-  return { client, model: own.model || MODEL };
+  return { client, model };
 }
 /** Media belongs to an installation, including when two owners share a room. */
 const rooms = new Map();
@@ -240,9 +251,9 @@ function eventHandler(call, query) {
     });
     let answer;
     try {
-      const { client, model } = await claudeFor(installation);
+      const talk = await modelFor(installation);
       answer = await runAgent({
-        client, model, question: text, context,
+        ...talk, question: text, context,
         handlers: {
           async view_stage() {
             const room = await currentRoom();
@@ -348,7 +359,7 @@ const settingsRoutes = settingsHandler({
 const appId = process.env.BOT_APP_ID;
 const privateKeyPath = process.env.BOT_PRIVATE_KEY_FILE;
 const privateKey = privateKeyPath ? readFileSync(privateKeyPath) : undefined;
-const { command: call, query } = botClient({
+const { command: call, query, aiPass } = botClient({
   appId, secret: SECRET, privateKey, origin: process.env.NEXTOFFY_URL ?? "http://localhost:53173",
 });
 
@@ -409,6 +420,6 @@ server.on("upgrade", (request, socket, head) => {
 
 server.listen(PORT, "127.0.0.1", () => {
   const port = server.address().port;
-  say(`Haiku assistant on http://127.0.0.1:${port}/events (model ${MODEL})`);
+  say(`Haiku assistant on http://127.0.0.1:${port}/events`);
   say(`settings page on http://127.0.0.1:${port}/settings`);
 });

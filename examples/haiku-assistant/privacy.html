@@ -15,25 +15,25 @@
 <li><b>Chats.</b> When you ask it something in a chat: the recent messages of that conversation. It receives no messages until you ask.</li>
 <li><b>Your work.</b> When you ask about it: the calendar entries, tasks, workspaces and meetings you allowed it to read.</li>
 <li><b>Meetings it joins beside you.</b> The meeting's audio and the stage: the active speaker, a shared screen, or in a video call the stage video.</li>
-<li><b>Your settings.</b> What you save on its settings page: your own Anthropic key and a model (and any voice key or setting an earlier version kept, until you remove it).</li>
+<li><b>Your settings.</b> What you save on its settings page: the provider you chose, your own keys and models (and any voice key or setting an earlier version kept, until you remove it).</li>
 </ul>
 
 <h2>What it does with it</h2>
 <ul>
-<li><b>Draft replies.</b> When you ask for a reply, your question and the recent conversation are sent to Anthropic's API (Claude Haiku) to write a draft. The draft waits in NextOffy until you send, edit or discard it; the bot never sends anything for you.</li>
-<li><b>Questions about your work.</b> Your question and the calendar entries, tasks, workspaces and meetings needed to answer it are sent to Anthropic's API. The answer is a private card that only you see.</li>
-<li><b>Reminders.</b> When you ask to be reminded of something, your request is sent to Anthropic's API; to change or cancel a reminder, so is the list of the coming reminders the bot made for you. It shows you what it will save and saves it in your NextOffy calendar only when you confirm. It can change only the reminders it made, never your other entries. The words of a reminder can appear on your lock screen when it is due.</li>
-<li><b>Questions.</b> Haiku receives text questions and takes no private calls. On supported Apple devices, speech can be transcribed on the device and sent as text. Haiku sends nothing to a speech service. Meeting audio is not used to answer questions: it is handled in memory, never transcribed or sent to Anthropic, and used only as the sound of clips you ask for.</li>
-<li><b>Pictures.</b> The bot never sends a video stream anywhere. Only when you ask about what the meeting, your camera or your screen shows does it take a still picture and send it to Anthropic's API with your question.</li>
-<li><b>Photos and clips you ask for.</b> When you ask it to take a photo or record a short clip (up to 30 seconds, with the meeting's sound) of what a meeting shows, it uploads them to your NextOffy bot history (only you can see them there, until you delete them) and sends the photo, or one frame of the clip, to Anthropic's API to describe it.</li>
+<li><b>Draft replies.</b> When you ask for a reply, your question and the recent conversation are sent to the AI provider you chose to write a draft. The draft waits in NextOffy until you send, edit or discard it; the bot never sends anything for you.</li>
+<li><b>Questions about your work.</b> Your question and the calendar entries, tasks, workspaces and meetings needed to answer it are sent to the AI provider you chose. The answer is a private card that only you see.</li>
+<li><b>Reminders.</b> When you ask to be reminded of something, your request is sent to the AI provider you chose; to change or cancel a reminder, so is the list of the coming reminders the bot made for you. It shows you what it will save and saves it in your NextOffy calendar only when you confirm. It can change only the reminders it made, never your other entries. The words of a reminder can appear on your lock screen when it is due.</li>
+<li><b>Questions.</b> Haiku receives text questions and takes no private calls. On supported Apple devices, speech can be transcribed on the device and sent as text. Haiku sends nothing to a speech service. Meeting audio is not used to answer questions: it is handled in memory, never transcribed or sent to an AI provider, and used only as the sound of clips you ask for.</li>
+<li><b>Pictures.</b> The bot never sends a video stream anywhere. Only when you ask about what the meeting, your camera or your screen shows does it take a still picture and send it to the AI provider you chose with your question.</li>
+<li><b>Photos and clips you ask for.</b> When you ask it to take a photo or record a short clip (up to 30 seconds, with the meeting's sound) of what a meeting shows, it uploads them to your NextOffy bot history (only you can see them there, until you delete them) and sends the photo, or one frame of the clip, to the AI provider you chose to describe it.</li>
 </ul>
-<p>Anthropic processes this data under its commercial API terms, under your own key.</p>
+<p><b>The AI provider</b> is the one you choose on the settings page, and it works under your own key. With <b>OpenAI</b> or <b>Anthropic</b> the bot sends the data to them directly, and they process it under their commercial API terms. With <b>NextOffy</b> (a key from my.nextoffy.com) it goes to NextOffy's AI service, which passes it to Vultr, where the models run in the United States, and keeps how much was used and what it cost, never the words. NextOffy's models receive no pictures.</p>
 
 <h2>What it keeps</h2>
 <ul>
 <li>Pending webhook events are encrypted on this host until processed or until they expire after 30 minutes. Only delivery IDs are kept for up to seven days, to prevent duplicate processing.</li>
 <li>The bot itself stores no meeting audio, pictures or video. Only the photos and clips you ask for are kept, in your NextOffy bot history, until you delete them; all other meeting audio and video is handled in memory and discarded.</li>
-<li>Your saved settings, including your Anthropic key, encrypted on Jay's server, for your installation only, until you remove them there or uninstall it. NextOffy never sees your keys.</li>
+<li>Your saved settings, including your API keys, encrypted on Jay's server, for your installation only, until you remove them there or uninstall it. NextOffy never sees your keys.</li>
 <li>A reminder you have not confirmed yet, encrypted, for up to a day. Confirmed reminders are in your NextOffy calendar, not on this server, until you delete them; they stay when you uninstall the bot.</li>
 <li>Operational logs for up to 30 days, to fix problems.</li>
 </ul>
@@ -44,6 +44,6 @@
 
 <h2>Contact</h2>
 <p>Questions about your data go to the developer, Jay: <a href="mailto:nextoffy@gmail.com">nextoffy@gmail.com</a>.</p>
-<p>Last updated 27 December 2026.</p>
+<p>Last updated 29 December 2026.</p>
 </body>
 </html>

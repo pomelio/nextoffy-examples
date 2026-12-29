@@ -28,5 +28,15 @@
     "fr": "Cet appel est transcrit et le texte est conservé jusqu’à 30 jours.",
     "de": "Dieser Anruf wird mitgeschrieben, und der Text wird bis zu 30 Tage aufbewahrt.",
     "it": "Questa chiamata viene trascritta e il testo è conservato fino a 30 giorni."
+  },
+  "goodbye": {
+    "en": "Thanks for calling. Goodbye!",
+    "zh": "谢谢来电，再见！",
+    "ja": "お電話ありがとうございました。失礼いたします。",
+    "ko": "전화 주셔서 감사합니다. 안녕히 계세요.",
+    "es": "Gracias por llamar. ¡Adiós!",
+    "fr": "Merci de votre appel. Au revoir !",
+    "de": "Danke für den Anruf. Auf Wiederhören!",
+    "it": "Grazie della chiamata. Arrivederci!"
   }
 }

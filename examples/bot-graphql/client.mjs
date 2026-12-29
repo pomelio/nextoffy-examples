@@ -6,6 +6,14 @@ const EXCHANGE = `
   }
 `;
 
+// A pass for NextOffy's AI models (my.nextoffy.com → AI): ten minutes, for
+// this app, installation and owner only.
+const AI_PASS = `
+  mutation CreateAiPass($installation: ID!) {
+    createAiPass(installation: $installation) { pass expiresAt }
+  }
+`;
+
 const COMMAND = `
   mutation RunBotCommand($command: BotCommandName!, $parameters: JSON!, $requestId: ID) {
     botCommand(command: $command, parameters: $parameters, requestId: $requestId)
@@ -50,28 +58,33 @@ export async function graphql(endpoint, authorization, query, variables = {}, fe
 export function botClient({ appId, secret, privateKey, origin = "https://nextoffy.com" }) {
   if (!appId || (!secret && !privateKey)) throw new Error("Set the Bot app ID and credentials");
   const endpoint = new URL("/graphql", origin).href;
-  const tokens = new Map();
-  const exchanges = new Map();
+  const authorization = (installation) =>
+    privateKey
+      ? `BotAssertion ${signAssertion({ appId, installation, endpoint, privateKey })}`
+      : appAuthorization(appId, secret);
 
-  async function accessToken(installation) {
-    const existing = tokens.get(installation);
-    if (existing && Date.parse(existing.expiresAt) > Date.now() + 30_000) {
-      return existing.accessToken;
-    }
-    if (!exchanges.has(installation)) {
-      const auth = privateKey
-        ? `BotAssertion ${signAssertion({ appId, installation, endpoint, privateKey })}`
-        : appAuthorization(appId, secret);
-      const pending = graphql(endpoint, auth, EXCHANGE, { installation })
-        .then(({ exchangeBotToken }) => {
-          tokens.set(installation, exchangeBotToken);
-          return exchangeBotToken.accessToken;
-        })
-        .finally(() => exchanges.delete(installation));
-      exchanges.set(installation, pending);
-    }
-    return exchanges.get(installation);
+  /** Fetch something short-lived per installation, and again `early` ms before it ends. */
+  function renewed(operation, field, value, early) {
+    const kept = new Map();
+    const asking = new Map();
+    return async (installation, fresh = false) => {
+      const existing = kept.get(installation);
+      if (!fresh && existing && Date.parse(existing.expiresAt) > Date.now() + early) return existing[value];
+      if (!asking.has(installation)) {
+        const pending = graphql(endpoint, authorization(installation), operation, { installation })
+          .then((data) => {
+            kept.set(installation, data[field]);
+            return data[field][value];
+          })
+          .finally(() => asking.delete(installation));
+        asking.set(installation, pending);
+      }
+      return asking.get(installation);
+    };
   }
+
+  const accessToken = renewed(EXCHANGE, "exchangeBotToken", "accessToken", 30_000);
+  const aiPass = renewed(AI_PASS, "createAiPass", "pass", 60_000);
 
   async function query(installation, operation, variables) {
     const token = await accessToken(installation);
@@ -81,6 +94,7 @@ export function botClient({ appId, secret, privateKey, origin = "https://nextoff
   return {
     query,
     accessToken,
+    aiPass,
     async command(command, { installation, request_id: requestId, ...parameters }) {
       const data = await query(installation, COMMAND, { command, parameters, requestId });
       return data.botCommand;

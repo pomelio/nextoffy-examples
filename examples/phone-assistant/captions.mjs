@@ -64,7 +64,7 @@ export function translationRequest({ model, options, text, languages, before }) 
   };
 }
 
-/** Translate with Claude: `{language: text}`. */
+/** Translate with the owner's model: `{language: text}`. */
 export async function translate({ client, signal, ...request }) {
   const reply = await client.messages.create(translationRequest(request), { signal, timeout: 15_000, maxRetries: 1 });
   if (reply.stop_reason !== "end_turn") throw new Error(`the translation stopped early (${reply.stop_reason})`);
@@ -103,15 +103,16 @@ export class Captions {
   /**
    * @param {object} options
    * @param {(message: object) => void} options.send a text frame to NextOffy
-   * @param {string} options.key the owner's ElevenLabs key
+   * @param {string} [options.key] the owner's ElevenLabs key, unless `transcriber` brings its own
+   * @param {{hear: string, talk: string}} [options.services] the providers' names, for `failed`
    * @param {(options: {text: string, languages: string[], before: string[], signal: AbortSignal}) => Promise<Record<string, string>>} options.translate
    * @param {(line: {text: string, language: string, speaker: string | null}) => void} [options.heard] every finished sentence
-   * @param {(service: string, error: Error & {status?: number}) => void} options.failed
+   * @param {(service: string, error: Error & {status?: number}, job: "hear" | "talk") => void} options.failed
    * @param {boolean} [options.always] transcribe even while nobody wants captions (the bot sits in for its owner)
    * @param {string} [options.own] the bot's own participant id
    */
-  constructor({ send, key, translate: turn, heard = () => {}, failed, always = false, own = null, log = () => {}, transcriber = (options) => new LiveTranscriber(options) }) {
-    Object.assign(this, { send, key, turn, heard, failed, always, own, log, transcriber });
+  constructor({ send, key, translate: turn, heard = () => {}, failed, always = false, own = null, log = () => {}, services = { hear: "ElevenLabs", talk: "Anthropic (Claude)" }, transcriber = (options) => new LiveTranscriber(options) }) {
+    Object.assign(this, { services, send, key, turn, heard, failed, always, own, log, transcriber });
     this.on = false;
     this.languages = [];
     this.before = [];
@@ -154,7 +155,7 @@ export class Captions {
         this.live = null;
         this.over.abort();
         if (this.on) this.send({ type: "captions", on: false });
-        this.failed("ElevenLabs", error);
+        this.failed(this.services.hear, error, "hear");
       },
     });
     this.live.push(echo ? SILENCE : pcm);
@@ -195,7 +196,7 @@ export class Captions {
       if (signal.aborted) return;
       this.log(`translation failed: ${error.message}`);
       // The original stays on screen; say it once.
-      if (!this.untranslated) this.failed("Anthropic (Claude)", error);
+      if (!this.untranslated) this.failed(this.services.talk, error, "talk");
       this.untranslated = true;
     }
   }

@@ -4,6 +4,7 @@
 
 import { readFileSync } from "node:fs";
 
+import { PROVIDERS } from "../bot-ai/chat.mjs";
 import { language as textLanguage } from "./lib.mjs";
 
 const TEXT = JSON.parse(readFileSync(new URL("./problem-locales.json", import.meta.url), "utf8"));
@@ -11,10 +12,10 @@ const TEXT = JSON.parse(readFileSync(new URL("./problem-locales.json", import.me
 const texts = (language) => TEXT[textLanguage(language)];
 const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, name) => values[name] ?? "");
 
-/** The services whose key the owner has not saved. */
-export function missingKeys(own) {
-  return [["anthropic_key", "Anthropic (Claude)"], ["elevenlabs_key", "ElevenLabs"]].filter(([field]) => !own[field]).map(([, name]) => name);
-}
+export { missingKeys } from "./engines.mjs";
+
+/** NextOffy's own answers: an empty balance is topped up on my.nextoffy.com. */
+const topUp = (service, status) => service === PROVIDERS.nextoffy.name && status === 402;
 
 /** "I can't answer yet": it is in the bot ball without the keys. */
 export function missingText(language, missing) {
@@ -43,14 +44,14 @@ export function refusedText(language, caller) {
 /** A service failed. `status` is its HTTP answer, if it gave one. */
 export function serviceText(language, { service, status }) {
   const t = texts(language);
-  const why = status === 401 || status === 403 ? t.key : status === 402 || status === 429 ? t.credit : t.other;
+  const why = topUp(service, status) ? t.topUp : status === 404 ? t.model : status === 401 || status === 403 ? t.key : status === 402 || status === 429 ? t.credit : t.other;
   return fill(why, { service, status: status ? ` (${status})` : "" });
 }
 
 /** In a meeting: `what` stopped ("captions", "translation" or "meeting"), and why. */
 export function meetingProblem(language, what, { service, status, missing }) {
   const t = texts(language);
-  const why = missing ? t.whyMissing : status === 401 || status === 403 ? t.whyKey : status === 402 || status === 429 ? t.whyCredit : t.whyOther;
+  const why = missing ? t.whyMissing : topUp(service, status) ? t.whyTopUp : status === 404 ? t.model : status === 401 || status === 403 ? t.whyKey : status === 402 || status === 429 ? t.whyCredit : t.whyOther;
   return `${t[what]} ${fill(why, { service, keys: missing?.join(t.and), status: status ? ` (${status})` : "" })}`;
 }
 

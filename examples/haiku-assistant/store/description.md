@@ -1,6 +1,6 @@
 ## A quick, private helper for your chats and meetings
 
-Haiku Assistant is an AI assistant built on Claude Haiku. Ask it from the bot ball: it drafts a reply, sets reminders, answers questions about your day and helps you in meetings. It answers and drafts only when you ask; in a meeting it listens only after you wake it and turn on its Audio. Everything it says to you is a private card or a draft that only you see. It never sends anything for you.
+Haiku Assistant is an AI assistant. Ask it from the bot ball: it drafts a reply, sets reminders, answers questions about your day and helps you in meetings. It answers and drafts only when you ask; in a meeting it listens only after you wake it and turn on its Audio. Everything it says to you is a private card or a draft that only you see. It never sends anything for you.
 
 ![How Haiku Assistant helps](how-it-works.png)
 
@@ -30,13 +30,13 @@ Open the bot ball and ask "What's on tomorrow?" or "Which tasks are due this wee
 ## Before you start
 
 - **Text questions.** Type your question, or use available on-device dictation on iPhone, iPad or Mac. Haiku receives the resulting text, takes no private calls and needs no speech key.
-- **Your own Claude key** is required: add an Anthropic API key (and choose a model) on its settings page, which this bot's developer, Jay, runs (haikuassistant.52.65.4.240.sslip.io). **Your key leaves NextOffy:** it is stored there encrypted until you remove it, and used only to call Anthropic for your questions. Without one, the bot tells you so instead of answering.
-- **Price.** Try it free for 7 days, then subscribe monthly at the price shown on this page. AI usage is not included: Anthropic charges your own account for it.
+- **Your own key** is required: choose NextOffy (a key from my.nextoffy.com, paid from your balance there), OpenAI or Anthropic (Claude), and a model, on its settings page, which this bot's developer, Jay, runs (haikuassistant.52.65.4.240.sslip.io). **Your key leaves NextOffy:** it is stored there encrypted until you remove it, and used only to call that provider for your questions. NextOffy's models can't see pictures; choose OpenAI or Claude for questions about what a meeting shows. Without one, the bot tells you so instead of answering.
+- **Price.** Try it free for 7 days, then subscribe monthly at the price shown on this page. AI usage is not included: the provider you chose charges you for it.
 
 ## Your data
 
-- When you ask in a chat, the recent conversation goes to Anthropic's API with your question. It reads no messages until you ask. The calendar entries, tasks and meetings needed for an answer, and the reminders you ask for, go there too.
-- Audio, pictures and video are handled in memory. A picture goes to Anthropic only when you ask about it.
+- When you ask in a chat, the recent conversation goes to the AI provider you chose with your question. NextOffy's models run at Vultr in the United States. It reads no messages until you ask. The calendar entries, tasks and meetings needed for an answer, and the reminders you ask for, go there too.
+- Audio, pictures and video are handled in memory. A picture goes to OpenAI or Anthropic only when you ask about it.
 - Photos and clips you ask for are kept in your NextOffy bot history until you delete them. Operational logs are kept for up to 30 days, and your own keys encrypted until you remove them.
 
 Read the full [privacy policy](https://haikuassistant.52.65.4.240.sslip.io/privacy).

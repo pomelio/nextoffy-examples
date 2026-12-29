@@ -202,3 +202,24 @@ test("open with a code, get a session, save with the CSRF token", async () => {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("the owner picks a provider and a model; errors name that provider", async () => {
+  const { errorCard, MissingKey } = await import("../errors.mjs");
+  const page = (values, lang = "en") => renderPage({ lang, session: { name: "Jay" }, csrf: "c", values });
+  assert.doesNotMatch(page({}), /_provider" value="nextoffy"/);
+  process.env.NEXTOFFY_AI_URL = "http://127.0.0.1:1/ai/v1";
+  try {
+    for (const lang of ["en", "zh", "ja", "ko", "es", "fr", "de", "it"]) {
+      const html = page({ nextoffy_key: "noa_secret_1234" }, lang);
+      assert.match(html, /name="talk_provider" value="nextoffy" checked/);
+      assert.doesNotMatch(html, /undefined|\{link\}|noa_secret/, lang);
+      const card = errorCard(Object.assign(new Error("x"), { status: 402, service: "NextOffy" }), lang);
+      assert.match(card, /my\.nextoffy\.com/);
+      assert.doesNotMatch(card + errorCard(new MissingKey("OpenAI"), lang), /Anthropic|\{|undefined/);
+    }
+    assert.match(page({ anthropic_key: "a" }), /name="talk_provider" value="anthropic" checked/);
+    assert.deepEqual(changesFrom(new URLSearchParams({ talk_provider: "openai", openai_key: " sk-1 ", openai_model: "gpt-6-luna", nextoffy_model: "x" })), { talk_provider: "openai", openai_key: "sk-1", openai_model: "gpt-6-luna" });
+  } finally {
+    delete process.env.NEXTOFFY_AI_URL;
+  }
+});

@@ -253,6 +253,36 @@ export function otherLanguage(text, language) {
   return ["en", "es", "fr", "de", "it", "pt", "nl"].includes(language) && letters >= 2 && latin < letters / 2;
 }
 
+/** Frequent short words that tell these languages apart. */
+const COMMON = Object.fromEntries(Object.entries({
+  en: "the and is are you to of that it what this with have can i my for was not be do we they your will would please hey hi hello how when where he she me there about tomorrow today",
+  es: "el los las que es una por para con no está estoy usted qué pero como mi hola quiero puede tengo del al muy gracias se lo su",
+  fr: "le les des est une que pour avec pas je vous il elle qui dans sur ce suis bonjour mais mon votre et du au ne nous oui merci",
+  de: "der die das ist und ich nicht sie ein eine mit für auf wir zu haben kann bitte es den mein ihr von dem im wie auch danke",
+  it: "il gli che è una per con non sono ho mi della di le lo questo come può vorrei buongiorno ma del sono grazie si ci mio",
+}).map(([code, words]) => [code, new Set(words.split(" "))]));
+
+/** The language a text is in, judged by its letters and commonest words, or
+ * "" when that does not settle it. For models that don't say what they heard. */
+export function guessLanguage(text) {
+  const all = text.match(/\p{L}/gu)?.length ?? 0;
+  if (!all) return "";
+  const share = (code) => (text.match(SCRIPTS[code])?.length ?? 0) / all;
+  if (/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text) && share("ja") > 0.3) return "ja";
+  for (const code of ["zh", "ko", "ru", "ar", "he", "hi", "th", "el"]) if (share(code) > 0.3) return code;
+  const words = text.toLowerCase().match(/[\p{L}\p{M}]+/gu) ?? [];
+  const [first, second] = Object.entries(COMMON).map(([code, common]) => [words.filter((word) => common.has(word)).length, code]).sort((a, b) => b[0] - a[0]);
+  return first[0] >= 2 && first[0] > second[0] ? first[1] : "";
+}
+
+const FAREWELL = /\b(good\s?bye|bye|take care|see you|talk (to you )?(soon|later)|have a (good|great|nice|lovely|wonderful) (one|day|evening|night|weekend|afternoon|rest)|adi[oó]s|hasta (luego|pronto|mañana)|que tenga (un )?buen|au revoir|à bientôt|bonne (journée|soirée)|tsch[uü]ss?|auf wieder(hören|sehen)|arrivederci|buona (giornata|serata))(?!\p{L})|再见|再見|拜拜|さようなら|失礼(いた)?します|バイバイ|안녕히|끊을게요|끊겠습니다/iu;
+
+/** Whether someone says goodbye. */
+export const farewell = (text) => FAREWELL.test(text);
+
+/** A goodbye for a model that hangs up without a word. */
+export const goodbye = (code) => greetings.goodbye[code] ?? greetings.goodbye.en;
+
 /** What the prompt says about the call's language once it is settled. */
 export function languageRule(code) {
   const name = new Intl.DisplayNames(["en"], { type: "language" }).of(code);

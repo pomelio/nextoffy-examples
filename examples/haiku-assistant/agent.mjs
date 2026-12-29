@@ -99,15 +99,16 @@ export function cardMarkdown(answer, attachments = []) {
   return [`# ${title}`, rest, ...attachments].filter(Boolean).join("\n\n");
 }
 
-/** Complete a bounded Anthropic tool-use conversation. It ends early, without
+/** Complete a bounded tool-use conversation with Claude, or a client that
+ * talks like it (../bot-ai/chat.mjs); `images`: whether the model sees them. It ends early, without
  * an answer (`null`), when every tool of a turn had the last word (`final`). */
-export async function runAgent({ client, model, question, context, handlers }) {
+export async function runAgent({ client, model, maxTokens = 1200, images = true, question, context, handlers }) {
   const messages = [{ role: "user", content: `Context: ${context}.\n\nQuestion:\n${question}` }];
   const attachments = [];
   let calls = 0;
   for (let round = 0; round < 8; round++) {
     const response = await client.messages.create({
-      model, max_tokens: 1200, output_config: { effort: "low" },
+      model, max_tokens: maxTokens, output_config: { effort: "low" },
       system: prompt, tools: tools.filter((tool) => typeof handlers[tool.name] === "function"), messages,
     });
     const blocks = response.content ?? [];
@@ -129,7 +130,9 @@ export async function runAgent({ client, model, question, context, handlers }) {
         const result = await handlers[use.name](use.input ?? {});
         final &&= result.final === true;
         if (result.attachment) attachments.push(result.attachment);
-        content = result.image
+        content = result.image && !images
+          ? "The picture is attached to the card, but you cannot see pictures. Tell the owner so, and that a Claude or OpenAI model chosen in the bot's provider settings can. Do not guess what it shows."
+          : result.image
           ? [
               { type: "text", text: "Fresh stage screenshot." },
               { type: "image", source: { type: "base64", media_type: "image/jpeg", data: result.image.toString("base64") } },

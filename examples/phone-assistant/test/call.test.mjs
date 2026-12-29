@@ -440,3 +440,22 @@ test("a caller on speaker: the bot does not cut itself off, and still hears the 
     await one.done;
   }
 });
+
+test("a model that forgets to hang up, or says nothing when it does", async () => {
+  const forgetful = phone({ reply: ["Thanks, I'll tell him. Goodbye!"] });
+  await forgetful.call.begin();
+  await forgetful.call.player.drained();
+  callerSays(forgetful.ws);
+  await wait(500);
+  await forgetful.call.done;
+  assert.equal(forgetful.commands[0].name, "calls.leave");
+  assert.equal(forgetful.call.transcript.at(-1).text, "Thanks, I'll tell him. Goodbye!");
+
+  const silent = phone({ reply: [" [[END]]"] });
+  await silent.call.begin();
+  await silent.call.player.drained();
+  callerSays(silent.ws);
+  await wait(500);
+  await silent.call.done;
+  assert.equal(silent.call.transcript.at(-1).text, "Thanks for calling. Goodbye!");
+});

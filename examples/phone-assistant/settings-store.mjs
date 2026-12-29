@@ -13,8 +13,20 @@ import { join } from "node:path";
 
 /** The fields a person may set, and which of them are secret. */
 export const FIELDS = {
+  // Who talks, hears and speaks: a provider for each (engines.mjs).
+  talk_provider: { secret: false },
+  hear_provider: { secret: false },
+  speak_provider: { secret: false },
+  nextoffy_key: { secret: true },
+  nextoffy_model: { secret: false },
+  nextoffy_voice: { secret: false },
+  openai_key: { secret: true },
+  openai_model: { secret: false },
+  openai_voice: { secret: false },
+  // Anthropic's key and model.
   anthropic_key: { secret: true },
   model: { secret: false },
+  // ElevenLabs' key and voice.
   elevenlabs_key: { secret: true },
   voice: { secret: false },
   greeting: { secret: false },
@@ -28,9 +40,6 @@ export const FIELDS = {
   // The settings page's language when the owner last saved: the greeting's.
   language: { secret: false },
 };
-
-/** Models the page offers. */
-export const MODELS = ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -58,12 +67,7 @@ export function open(key, installation, field, sealed) {
   return Buffer.concat([decipher.update(Buffer.from(sealed.data, "base64")), decipher.final()]).toString("utf8");
 }
 
-/** `••••abcd`: enough to recognise a key, never the key. */
-export function mask(value) {
-  const text = String(value ?? "");
-  if (!text) return "";
-  return `••••${text.length > 8 ? text.slice(-4) : ""}`;
-}
+export { mask } from "../bot-ai/page.mjs";
 
 /** The settings of every installation, on disk. */
 export class SettingsStore {

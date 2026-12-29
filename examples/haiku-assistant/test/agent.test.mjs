@@ -56,3 +56,19 @@ test("asked for a reply, the model leaves one draft that answers the question", 
   assert.match(answer, /I will check\./);
   assert.deepEqual(calls, [{ name: "suggestions.create", params: { kind: "message", ask: "q", conversation: "c", text: "I will check." } }]);
 });
+
+test("a model that cannot see pictures is told so, and the picture stays on the card", async () => {
+  const asked = [];
+  const answers = [
+    { stop_reason: "tool_use", content: [{ type: "tool_use", id: "t", name: "view_stage", input: {} }] },
+    { stop_reason: "end_turn", content: [{ type: "text", text: "I can't see it." }] },
+  ];
+  const client = { messages: { create: async (request) => (asked.push(structuredClone(request)), answers.shift()) } };
+  const result = await runAgent({
+    client, model: "m", maxTokens: 4000, images: false, question: "Where is this?", context: "a meeting",
+    handlers: { view_stage: async () => ({ image: Buffer.from("jpeg"), attachment: "![](attachment:1)" }) },
+  });
+  assert.equal(asked[0].max_tokens, 4000);
+  assert.match(asked[1].messages.at(-1).content[0].content, /cannot see pictures/);
+  assert.deepEqual(result.attachments, ["![](attachment:1)"]);
+});

@@ -17,7 +17,9 @@ import { appAuthorization, graphql } from "../bot-graphql/client.mjs";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-import { FIELDS, MODELS, mask } from "./settings-store.mjs";
+import { TALK, offeredOf, talkProvider } from "../bot-ai/chat.mjs";
+import { AI_STYLE, jobPart, keysFrom, mask, modelPart } from "../bot-ai/page.mjs";
+import { FIELDS } from "./settings-store.mjs";
 
 export const PATH = "/settings";
 const COOKIE = "haiku_settings";
@@ -99,9 +101,14 @@ const TEXT = {
   en: {
     title: "Haiku Assistant settings",
     intro: (name) => `Signed in from NextOffy as ${name}. These settings are kept by Haiku Assistant's provider, encrypted, for this installation only. NextOffy never sees them.`,
-    anthropic: "Anthropic API key",
-    anthropicHint: "Required: the bot works with your own Claude key and does not answer without one.",
+    provider: "Provider",
     model: "Model",
+    key: "API key",
+    nextoffyHint: "Create it on {link}. It is paid from your balance there and works only in NextOffy's own bots.",
+    openaiHint: "Create it at platform.openai.com. You pay OpenAI directly.",
+    anthropicHint: "Create it at platform.claude.com. You pay Anthropic directly.",
+    talk: "LLM",
+    talkHint: "The model that answers you. NextOffy's models can't see pictures: for questions about what a meeting shows, choose OpenAI or Claude.",
     stt: "Previously saved speech-to-text key (ElevenLabs)",
     sttHint: "Haiku understands typed questions only and no longer uses this key. You may remove it.",
     tts: "Previously saved text-to-speech key",
@@ -135,28 +142,21 @@ h1{font-size:22px}label{display:block;font-weight:600;margin-top:18px}small{disp
 input,select{width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid #c7c7cc;border-radius:10px;margin-top:6px}
 .row{display:flex;gap:8px;align-items:center}.row input{flex:1}.current{color:#6e6e73;font-size:14px}
 button{font:inherit;padding:10px 16px;border-radius:10px;border:0;background:#5b5bd6;color:#fff;margin-top:20px}
-button.link{background:none;color:#d70015;padding:4px;margin:0}.note{background:#eef6ee;padding:10px;border-radius:10px}`;
+button.link{background:none;color:#d70015;padding:4px;margin:0}.note{background:#eef6ee;padding:10px;border-radius:10px}
+${AI_STYLE}`;
 
 /** The settings page (or a message page when `message` alone is given). */
 export function renderPage({ lang = "en", session, csrf, values = {}, notice, message }) {
   const t = TEXT[lang];
   const head = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(t.title)}</title><style>${STYLE}</style></head><body><h1>${escape(t.title)}</h1>`;
   if (message) return `${head}<p>${escape(message)}</p></body></html>`;
-  const secretField = (field, label, hint) => {
-    const current = values[field];
-    return `<label for="${field}">${escape(label)}</label><small>${escape(hint)}</small>
-<div class="row"><input id="${field}" name="${field}" type="password" autocomplete="off" placeholder="${escape(current ? t.keep : t.none)}">
-${current ? `<span class="current">${escape(mask(current))}</span><button class="link" name="remove" value="${field}" type="submit">${escape(t.remove)}</button>` : ""}</div>`;
-  };
   // Keys Haiku no longer uses: shown only so they can be removed.
   const legacyField = (field, label, hint) => values[field]
     ? `<label>${escape(label)}</label><small>${escape(hint)}</small><span class="current">${escape(mask(values[field]))}</span> <button class="link" name="remove" value="${field}" type="submit">${escape(t.remove)}</button>`
     : "";
-  const model = values.model && MODELS.includes(values.model) ? values.model : MODELS[0];
   return `${head}<p>${escape(t.intro(session.name))}</p>${notice ? `<p class="note">${escape(notice)}</p>` : ""}
 <form method="post" action="${PATH}"><input type="hidden" name="csrf" value="${escape(csrf)}">
-${secretField("anthropic_key", t.anthropic, t.anthropicHint)}
-<label for="model">${escape(t.model)}</label><select id="model" name="model">${MODELS.map((name) => `<option${name === model ? " selected" : ""}>${escape(name)}</option>`).join("")}</select>
+${jobPart(t, { job: "talk", list: TALK, current: talkProvider(values), values, part: (provider) => modelPart(t, TALK[provider], values) })}
 ${legacyField("stt_key", t.stt, t.sttHint)}
 ${legacyField("tts_key", t.tts, t.ttsHint)}
 <button name="save" value="1" type="submit">${escape(t.save)}</button></form></body></html>`;
@@ -170,10 +170,10 @@ export function changesFrom(form) {
     changes[removal] = null;
     return changes;
   }
-  const value = (form.get("anthropic_key") ?? "").trim();
-  if (value) changes.anthropic_key = value.slice(0, 500);
-  const model = form.get("model");
-  if (MODELS.includes(model)) changes.model = model;
+  const provider = form.get("talk_provider");
+  if (offeredOf(TALK).includes(provider)) changes.talk_provider = provider;
+  for (const { field, models } of Object.values(TALK)) if (models.includes(form.get(field))) changes[field] = form.get(field);
+  Object.assign(changes, keysFrom(form, ["talk"]));
   return changes;
 }
 

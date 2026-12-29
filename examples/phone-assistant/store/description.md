@@ -25,22 +25,23 @@ When you can't pick up, My Secretary answers for you. It is an AI assistant: it 
 ### Answers your calls
 
 - **Only when you say so.** It is an active bot: it answers for as long as it is in your bot ball, also while you are offline. Take it out and your calls ring as usual.
-- **In the caller's language.** It listens with speech-to-text, thinks with Claude and replies with a natural voice. Its default greeting comes in English, Chinese, Japanese, Korean, Spanish, French, German and Italian.
+- **In the caller's language.** It listens with speech-to-text, thinks with the model you chose and replies with a natural voice. Its default greeting comes in English, Chinese, Japanese, Korean, Spanish, French, German and Italian.
 - **Your way.** Write your own greeting and instructions after the AI introduction, for example "Take a message for anything about invoices" or "Tell family I'll call back after 6pm". Pick the voice it speaks with.
 - **A note after every call.** Who called, what it was about and anything they asked you to do, in a private note only you see.
 
 ## Before you start
 
-- **Your own keys.** It uses your own Anthropic (Claude) and ElevenLabs keys. You enter them on a settings page that opens from NextOffy but belongs to this bot's developer, Jay (phoneassistant.52.65.4.240.sslip.io). **Your keys leave NextOffy:** they are sent to Jay's server and kept there encrypted until you remove them. Calls, meetings and captions are billed to those accounts.
-- **Price.** Try it free for 7 days, then subscribe monthly at the price shown on this page. AI and voice usage is not included: Anthropic and ElevenLabs charge your own accounts for it. AI posters need ElevenLabs' Pro plan or above.
+- **You choose the AI.** Pick who talks, hears and speaks: NextOffy, OpenAI, Anthropic (Claude, talking only) or ElevenLabs (hearing and speaking). With NextOffy, one key from my.nextoffy.com does all three and is paid from your balance there.
+- **Your own keys.** You enter them on a settings page that opens from NextOffy but belongs to this bot's developer, Jay (phoneassistant.52.65.4.240.sslip.io). **Your keys leave NextOffy:** they are sent to Jay's server and kept there encrypted until you remove them. Calls, meetings and captions are billed to those providers' accounts.
+- **Price.** Try it free for 7 days, then subscribe monthly at the price shown on this page. AI and voice usage is not included: the providers you chose charge you for it. AI posters always need an ElevenLabs key: their Pro plan or above.
 
 ## Your data
 
 - Sound is handled in memory and never stored by the bot. Speech it generated for its own sentences is kept to be played again, and deleted when it was not played for 30 days.
-- In calls it answers, meetings it sits in on, and while captions are on, speech goes to ElevenLabs (speech-to-text and text-to-speech) and the text to Anthropic, all under your keys. While you are in a meeting without captions, the meeting's sound reaches the bot's server and is dropped unheard.
+- In calls it answers, meetings it sits in on, and while captions are on, speech and text go to the providers you chose, under your keys. NextOffy's models run at Vultr in the United States. While you are in a meeting without captions, the meeting's sound reaches the bot's server and is dropped unheard.
 - Captions are not kept. While they are on, the last 15 minutes stay in memory, for cards you ask for.
-- When you ask for a card, your request and those minutes go to Anthropic. Only the topic is searched for on the web and on Wikimedia Commons. You can turn cards, looking things up and posters off on the settings page.
-- Your keys, voice, greeting and instructions are kept encrypted until you remove them. What was said in calls it answers and meetings it sits in on is kept as text for up to 30 days, and the bot says so when it picks up or comes in.
+- When you ask for a card, your request and those minutes go to the provider you chose for talking. Only the topic is searched for on the web or Wikipedia, and on Wikimedia Commons. You can turn cards, looking things up and posters off on the settings page.
+- Your keys, choices, voice, greeting and instructions are kept encrypted until you remove them. What was said in calls it answers and meetings it sits in on is kept as text for up to 30 days, and the bot says so when it picks up or comes in.
 
 Read the full [privacy policy](https://phoneassistant.52.65.4.240.sslip.io/privacy).
 

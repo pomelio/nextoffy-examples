@@ -21,6 +21,8 @@ import {
   VoiceDetector,
   callPrompt,
   encodeAudio,
+  farewell,
+  goodbye,
   greeting,
   messagesFrom,
   parseFrame,
@@ -133,16 +135,17 @@ export class PhoneCall {
    * @param {object} options.start its start frame
    * @param {string} [options.callerName] from `call.ringing`
    * @param {object} options.own the owner's settings (keys, model, voice, greeting, instructions)
-   * @param {(text: string, signal: AbortSignal) => AsyncIterable<string>} options.think streams Claude's reply
-   * @param {(prompt: string) => Promise<string>} options.write one short answer from Claude
+   * @param {{talk: string, hear: string, speak: string}} [options.services] the providers' names, for the owner's note
+   * @param {(text: string, signal: AbortSignal) => AsyncIterable<string>} options.think streams the model's reply
+   * @param {(prompt: string) => Promise<string>} options.write one short answer from the model
    * @param {(pcm: Buffer, signal: AbortSignal, language?: string) => Promise<{text: string, language: string} | string>} options.transcribe
    * @param {(text: string, signal: AbortSignal) => AsyncIterable<Buffer>} options.speak
    * @param {(text: string, signal: AbortSignal) => AsyncIterable<Buffer>} [options.greet] speaks the greeting (from a cache), else `speak`
    * @param {(name: string, params: object) => Promise<unknown>} options.command a NextOffy bot command
    * @param {(line: string) => void} [options.said] keeps what was said (`log` never gets names or words)
    */
-  constructor({ ws, start, callerName, own, think, write, transcribe, speak, greet, command, log = () => {}, said = () => {}, pickup = { wait: 7_000, lead: 500 } }) {
-    Object.assign(this, { ws, own, think, write, transcribe, speak, greet: greet ?? speak, command, log, said, pickup });
+  constructor({ ws, start, callerName, own, services = { talk: "Anthropic (Claude)", hear: "ElevenLabs", speak: "ElevenLabs" }, think, write, transcribe, speak, greet, command, log = () => {}, said = () => {}, pickup = { wait: 7_000, lead: 500 } }) {
+    Object.assign(this, { ws, own, services, think, write, transcribe, speak, greet: greet ?? speak, command, log, said, pickup });
     // The caller's audio arriving means their side of the call is connected.
     this.connected = new Promise((resolve) => (this.onConnected = resolve));
     // The greeting's language until the caller's first full sentence settles it.
@@ -204,7 +207,7 @@ export class PhoneCall {
     try {
       await this.say(hello, this.turn.signal, this.greet);
     } catch (error) {
-      if (!this.turn.signal.aborted) this.fault("ElevenLabs", error, "greeting failed");
+      if (!this.turn.signal.aborted) this.fault(this.services.speak, error, "greeting failed");
     }
   }
 
@@ -266,7 +269,7 @@ export class PhoneCall {
     const before = this.heard;
     this.hearing += 1;
     const asked = this.transcribe(pcm, signal, short ? this.language || undefined : undefined).catch((error) => {
-      if (!signal.aborted) this.fault("ElevenLabs", error, "speech to text failed");
+      if (!signal.aborted) this.fault(this.services.hear, error, "speech to text failed");
       return "";
     });
     // In the order they were said.
@@ -345,7 +348,7 @@ export class PhoneCall {
           spoken += `${spoken ? " " : ""}${part.text}`;
         } catch (error) {
           unspoken = true;
-          if (!signal.aborted) this.fault("ElevenLabs", error, "speaking failed");
+          if (!signal.aborted) this.fault(this.services.speak, error, "speaking failed");
         }
       });
       return true;
@@ -366,9 +369,12 @@ export class PhoneCall {
         again = true;
         await reply({ ...prompt, system: `${prompt.system}\n\nYour last attempt was in the wrong language. ${languageRule(this.language)}` });
       }
+      // Some models say nothing when they hang up, or say goodbye and forget to.
+      if (end && !begun) queue(goodbye(this.language));
       await speaking;
+      if (!end && farewell(text) && farewell(spoken)) end = true;
     } catch (error) {
-      if (!signal.aborted) this.fault("Anthropic (Claude)", error, "reply failed");
+      if (!signal.aborted) this.fault(this.services.talk, error, "reply failed");
     }
     if (spoken) this.transcript.push({ who: "assistant", text: spoken });
     if (signal.aborted) return;
@@ -441,7 +447,7 @@ export class PhoneCall {
     let note = "They hung up without saying anything.";
     if (said.length) {
       const summary = (await this.write(summaryPrompt({ ownerName: this.ownerName, callerName: this.callerName, transcript: this.transcript, seconds })).catch((error) => {
-        this.fault("Anthropic (Claude)", error, "summary failed");
+        this.fault(this.services.talk, error, "summary failed");
         return "";
       })).trim();
       // Without a summary, pass on what they said.

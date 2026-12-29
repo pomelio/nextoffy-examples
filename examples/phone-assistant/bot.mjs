@@ -5,8 +5,8 @@
 //
 // 1. Someone calls you. NextOffy sends this bot `call.ringing` and waits
 //    5 seconds before ringing your devices.
-// 2. If you saved your Claude and ElevenLabs keys on the settings page,
-//    the bot answers (`calls.answer`). NextOffy then opens a WebSocket to
+// 2. If you chose who talks, hears and speaks and saved the keys on the
+//    settings page (engines.mjs), the bot answers (`calls.answer`). NextOffy then opens a WebSocket to
 //    `media_url` (subprotocol `nextoffy.media.2`): the caller's voice comes
 //    in, the bot's voice goes out (call.mjs).
 // 3. When the call ends, the bot sends you a note (`owner.notify`): who
@@ -25,7 +25,7 @@
 // Without the keys your devices ring as usual, and the bot tells you in
 // NextOffy which key is missing (problems.mjs).
 //
-//   cp .env.example .env    # BOT_APP_ID, BOT_SECRET, SETTINGS_KEY, NEXTOFFY_URL
+//   cp .env.example .env    # BOT_APP_ID, BOT_SECRET, SETTINGS_KEY, NEXTOFFY_URL, NEXTOFFY_AI_URL
 //   npm install && npm start
 
 import { createHash, randomUUID } from "node:crypto";
@@ -41,7 +41,8 @@ import { CallLog } from "./call-log.mjs";
 import { PhoneCall } from "./call.mjs";
 import { Captions, translate } from "./captions.mjs";
 import { CardDesk, posterText } from "./cards.mjs";
-import { MODEL, greeting, speechOptions, verifySignature } from "./lib.mjs";
+import { engines, missingKey } from "./engines.mjs";
+import { greeting, verifySignature } from "./lib.mjs";
 import { MeetingEars, MeetingSeat } from "./meeting.mjs";
 import { MeetingPlan } from "./meeting-plan.mjs";
 import { meetingTurn, phoneTurn } from "./phone-agent.mjs";
@@ -49,7 +50,7 @@ import { Notices, meetingProblem, missedText, missingKeys, missingText, refusedT
 import { settingsHandler } from "./settings.mjs";
 import { SettingsStore, settingsKey } from "./settings-store.mjs";
 import * as sources from "./sources.mjs";
-import { SpeechCache, transcribe, transcribeFile } from "./speech.mjs";
+import { SpeechCache } from "./speech.mjs";
 
 const PORT = Number(process.env.BOT_PORT ?? 53730);
 const SECRET = process.env.BOT_SECRET;
@@ -106,12 +107,15 @@ function claude(key) {
 }
 
 const privateKeyPath = process.env.BOT_PRIVATE_KEY_FILE;
-const { command, query } = botClient({
+const { command, query, aiPass } = botClient({
   appId: APP_ID,
   secret: SECRET,
   privateKey: privateKeyPath ? readFileSync(privateKeyPath) : undefined,
   origin: NEXTOFFY_URL,
 });
+/** Who talks, hears and speaks for each owner. */
+const ai = engines({ anthropic: claude, pass: aiPass });
+
 /** A NextOffy command. Each needs its own `request_id` (NextOffy runs it once). */
 const call = (name, params) => command(name, { request_id: randomUUID(), ...params });
 
@@ -122,10 +126,7 @@ const notices = new Notices({ send: (installation, text) => call("owner.notify",
 const desk = new CardDesk({
   log,
   sources,
-  claude: (own) => {
-    const model = own.model || MODEL;
-    return { client: claude(own.anthropic_key), model, options: speechOptions(model) };
-  },
+  talk: ai.talk,
   async create(installation, input) {
     const { createBotCard } = await query(installation, "mutation CreateBotCard($input: CreateBotCardInput!) { createBotCard(input: $input) { id } }", { input: { requestId: randomUUID(), ...input } });
     return createBotCard;
@@ -144,7 +145,7 @@ const desk = new CardDesk({
     const file = await call("files.download", { installation, file: data.audio.file });
     const response = await fetch(file.url, { signal: AbortSignal.timeout(20_000) });
     if (!response.ok) throw new Error(`the recording answered ${response.status}`);
-    const text = await transcribeFile({ key: own.elevenlabs_key, bytes: Buffer.from(await response.arrayBuffer()), type: data.audio.content_type ?? "audio/webm", signal: AbortSignal.timeout(30_000) });
+    const text = await ai.hear(installation, own).transcribeFile({ bytes: Buffer.from(await response.arrayBuffer()), type: data.audio.content_type ?? "audio/webm", signal: AbortSignal.timeout(30_000) });
     if (text) await call("copilot.transcript", { installation, ask: data.ask, text: text.slice(0, 4_000) }).catch((error) => log(`copilot.transcript: ${error.message}`));
     return text;
   },
@@ -248,19 +249,22 @@ async function onEvent(event) {
 
 /** What a meeting's captions need, whichever way the bot is in it. */
 function captionsFor({ installation, own, me, always, tag, failed }) {
-  const model = MODEL;
+  const hear = ai.hear(installation, own);
+  const missing = missingKey(own, "talk");
+  const talk = missing ? null : ai.talk(installation, own);
   return (send, heard) => new Captions({
     send,
     heard,
-    key: own.elevenlabs_key,
+    transcriber: hear.live,
+    services: { hear: hear.service, talk: talk?.service },
     always,
     own: me,
     log: tag,
     failed,
-    translate: own.anthropic_key
-      ? (request) => translate({ client: claude(own.anthropic_key), model, options: speechOptions(model), ...request })
+    translate: talk
+      ? (request) => translate({ client: talk.client, model: talk.quick ?? talk.model, options: talk.quickOptions ?? talk.options, ...request })
       : async () => {
-        await notices.tell(installation, "translation", meetingProblem(own.language, "translation", { missing: ["Anthropic (Claude)"] }));
+        await notices.tell(installation, "translation", meetingProblem(own.language, "translation", { missing: [missing] }));
         return {};
       },
   });
@@ -284,14 +288,15 @@ function listen(ws, start, own) {
       own,
       always: false,
       tag,
-      failed: (service, error) => {
+      failed: (service, error, job) => {
         tag(`${service}: ${error.message}`);
-        void tell(service === "ElevenLabs" ? "captions" : "translation", { service, status: error.status });
+        void tell(job === "hear" ? "captions" : "translation", { service, status: error.status });
       },
     }),
     prepare() {
-      if (own.elevenlabs_key) return true;
-      void tell("captions", { missing: ["ElevenLabs"] });
+      const missing = missingKey(own, "hear");
+      if (!missing) return true;
+      void tell("captions", { missing: [missing] });
       return false;
     },
   });
@@ -301,14 +306,15 @@ function listen(ws, start, own) {
 function takeSeat(ws, start, own) {
   const tag = (...parts) => log(`[${start.meeting.slice(-6)}]`, ...parts);
   const { installation, meeting } = start;
-  const model = own.model || MODEL;
-  const client = claude(own.anthropic_key);
+  const talk = ai.talk(installation, own);
+  const voice = ai.speak(installation, own);
   const tell = (service, error) => notices.tell(installation, "meeting", meetingProblem(own.language ?? start.owner?.language, "meeting", { service, status: /credit balance/i.test(error.message) ? 402 : error.status }));
   const make = captionsFor({ installation, own, me: start.participant, always: true, tag });
   new MeetingSeat({
     ws,
     start,
     own,
+    services: { talk: talk.service, hear: ai.hear(installation, own).service, speak: voice.service },
     log: tag,
     said: (line) => void callLog.write(`[${meeting.slice(-6)}] ${line}`).catch((error) => log(`call log: ${error.message}`)),
     command: call,
@@ -319,18 +325,18 @@ function takeSeat(ws, start, own) {
     captions(send, heard, fault) {
       const captions = make(send, heard);
       // Without a translation it goes on; without its ears it doesn't.
-      captions.failed = (service, error) => (service === "ElevenLabs" ? fault(service, error) : notices.tell(installation, "translation", meetingProblem(own.language, "translation", { service, status: error.status })));
+      captions.failed = (service, error, job) => (job === "hear" ? fault(service, error) : notices.tell(installation, "translation", meetingProblem(own.language, "translation", { service, status: error.status })));
       return captions;
     },
-    speak: (text, signal) => voices.speak({ installation, key: own.elevenlabs_key, voice: own.voice, text, signal }),
-    think: ({ system, messages }, signal) => meetingTurn({ client, model, options: speechOptions(model), system, messages, signal }),
-    write: (prompt) => writeNote(client, model, prompt),
+    speak: (text, signal) => voices.speak({ installation, engine: voice, voice: own.voice, text, signal }),
+    think: ({ system, messages }, signal) => meetingTurn({ ...talk, system, messages, signal }),
+    write: (prompt) => writeNote(talk, prompt),
   });
   ws.on("close", () => seats.delete(MeetingPlan.key(installation, meeting)));
 }
 
-/** One short text from Claude. */
-async function writeNote(client, model, prompt) {
+/** One short text from the owner's model. */
+async function writeNote({ client, model }, prompt) {
   const reply = await client.messages.create({ model, max_tokens: 2048, messages: [{ role: "user", content: prompt }] });
   const text = reply.content.filter((block) => block.type === "text").map((block) => block.text).join("");
   if (!text.trim()) log(`the note came back empty (stop_reason ${reply.stop_reason}, blocks ${reply.content.map((block) => block.type).join(",") || "none"})`);
@@ -378,23 +384,26 @@ async function onMedia(ws) {
   }
   const waiting = answering.get(start.meeting);
   answering.delete(start.meeting);
-  const client = claude(own.anthropic_key);
-  const model = own.model || MODEL;
+  const { installation } = start;
+  const talk = ai.talk(installation, own);
+  const hear = ai.hear(installation, own);
+  const voice = ai.speak(installation, own);
   const phone = new PhoneCall({
     ws,
     start,
     callerName: waiting?.caller,
     own,
+    services: { talk: talk.service, hear: hear.service, speak: voice.service },
     log: (...parts) => log(`[${start.meeting.slice(-6)}]`, ...parts),
     said: (line) => void callLog.write(`[${start.meeting.slice(-6)}] ${line}`).catch((error) => log(`call log: ${error.message}`)),
     command: call,
-    transcribe: (pcm, signal, language) => transcribe({ key: own.elevenlabs_key, pcm, language, signal }),
-    speak: (text, signal) => voices.speak({ installation: start.installation, key: own.elevenlabs_key, voice: own.voice, text, signal }),
-    greet: (text, signal) => voices.speak({ installation: start.installation, key: own.elevenlabs_key, voice: own.voice, text, signal, kind: "greeting" }),
+    transcribe: (pcm, signal, language) => hear.transcribe({ pcm, language, signal }),
+    speak: (text, signal) => voices.speak({ installation, engine: voice, voice: own.voice, text, signal }),
+    greet: (text, signal) => voices.speak({ installation, engine: voice, voice: own.voice, text, signal, kind: "greeting" }),
     async *think({ system, messages }, signal) {
-      yield* phoneTurn({ client, model, options: speechOptions(model), system, messages, signal });
+      yield* phoneTurn({ ...talk, system, messages, signal });
     },
-    write: (prompt) => writeNote(client, model, prompt),
+    write: (prompt) => writeNote(talk, prompt),
   });
   if (waiting) log(`media ready ${Date.now() - waiting.at} ms after ringing`);
   handOn();
@@ -419,11 +428,12 @@ const settingsRoutes = settingsHandler({
     notices.forget(installation, "missed");
     if (!ready(own)) return;
     const text = greeting({ ownerName, custom: own.greeting, language: own.language });
-    voices.prepare({ installation, key: own.elevenlabs_key, voice: own.voice, text, kind: "greeting" }).then(
+    const voice = ai.speak(installation, own);
+    voices.prepare({ installation, engine: voice, voice: own.voice, text, kind: "greeting" }).then(
       () => log(`greeting audio ready for installation ${installation}`),
       (error) => {
         log(`greeting audio for installation ${installation}: ${error.message}`);
-        return notices.tell(installation, "key", serviceText(own.language, { service: "ElevenLabs", status: error.status }));
+        return notices.tell(installation, "key", serviceText(own.language, { service: voice.service, status: error.status }));
       },
     );
   },

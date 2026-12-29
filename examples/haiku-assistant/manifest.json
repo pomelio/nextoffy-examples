@@ -9,7 +9,7 @@
     {
       "id": "draft-replies",
       "name": "Draft chat replies",
-      "description": "Ask for a reply in a chat and it prepares one with Claude Haiku; you send, edit or discard it.",
+      "description": "Ask for a reply in a chat and it prepares one; you send, edit or discard it.",
       "commands": ["suggestions.create", "assist.card"]
     },
     {
@@ -36,7 +36,7 @@
     }
   ],
   "privacy_url": null,
-  "data_retention": "When you ask about a chat or for a reply, your question and the recent conversation are sent to Anthropic's API (Claude Haiku); it reads no messages until you ask. When you ask about your work, the calendar entries, tasks, workspaces and meetings needed for the answer are sent to Anthropic. A reminder you ask for, and to change one the list of those it made, are sent to Anthropic too; once you confirm, it is saved in your NextOffy calendar until you delete it, and an unconfirmed one is kept encrypted for up to a day. It understands typed questions only and sends nothing to a speech service. In meetings, audio is handled in memory, and pictures of what the stage or camera shows go to Anthropic only when you ask about them. Answers are shown in private cards. Photos and clips you ask for go to your NextOffy bot history. Pending webhook events are encrypted until processed or expire after 30 minutes, then only delivery IDs remain for up to seven days; the bot keeps operational logs for up to 30 days, and your own Anthropic key and model from its settings page, plus any voice key or setting an earlier version kept, encrypted, until you remove them.",
+  "data_retention": "When you ask about a chat or for a reply, your question and the recent conversation are sent to the AI provider you chose on its settings page (NextOffy's AI service, which runs its models at Vultr in the United States, OpenAI or Anthropic); it reads no messages until you ask. When you ask about your work, the calendar entries, tasks, workspaces and meetings needed for the answer are sent there. A reminder you ask for, and to change one the list of those it made, are sent there too; once you confirm, it is saved in your NextOffy calendar until you delete it, and an unconfirmed one is kept encrypted for up to a day. It understands typed questions only and sends nothing to a speech service. In meetings, audio is handled in memory, and pictures of what the stage or camera shows go to OpenAI or Anthropic only when you ask about them. Answers are shown in private cards. Photos and clips you ask for go to your NextOffy bot history. Pending webhook events are encrypted until processed or expire after 30 minutes, then only delivery IDs remain for up to seven days; the bot keeps operational logs for up to 30 days, and your own keys and models from its settings page, plus any voice key or setting an earlier version kept, encrypted, until you remove them.",
   "media_url": "ws://127.0.0.1:53710/media",
   "icon_url": "https://haikuassistant.52.65.4.240.sslip.io/icon.png",
   "copilot": [

@@ -14,7 +14,9 @@
     "picture": "Picture",
     "sources": "Sources:",
     "posterPlan": "No AI poster: ElevenLabs refused it. It needs the Pro plan or above, credit, and a key that may use images. You can turn posters off in Provider settings.",
-    "posterFailed": "The AI poster could not be made this time. The other cards are ready."
+    "posterFailed": "The AI poster could not be made this time. The other cards are ready.",
+    "topUp": "NextOffy stopped: your balance is used up, or your key has reached its limit. Top up or raise the limit on my.nextoffy.com → AI.",
+    "model": "NextOffy does not offer the chosen model to your key. Choose another in Provider settings, or allow it for the key."
   },
   "zh": {
     "name": "My Secretary",
@@ -31,7 +33,9 @@
     "picture": "图片",
     "sources": "来源：",
     "posterPlan": "没有做 AI 海报：ElevenLabs 拒绝了。它需要 Pro 或以上套餐、足够的额度，以及有图像权限的 key。可以在「服务商设置」里关闭海报。",
-    "posterFailed": "这次 AI 海报没有做成，其他卡片已经好了。"
+    "posterFailed": "这次 AI 海报没有做成，其他卡片已经好了。",
+    "topUp": "NextOffy 停止了服务：余额用完了，或 key 到了额度上限。请在 my.nextoffy.com → AI 充值或调高额度。",
+    "model": "你的 key 不能使用 NextOffy 的这个模型。请在「服务商设置」里换一个，或让 key 可以使用它。"
   },
   "ja": {
     "name": "My Secretary",
@@ -48,7 +52,9 @@
     "picture": "画像",
     "sources": "出典：",
     "posterPlan": "AI ポスターは作成できませんでした。ElevenLabs の Pro 以上のプラン、残高、画像を使えるキーが必要です。プロバイダー設定でポスターをオフにできます。",
-    "posterFailed": "今回は AI ポスターを作成できませんでした。ほかのカードは用意できています。"
+    "posterFailed": "今回は AI ポスターを作成できませんでした。ほかのカードは用意できています。",
+    "topUp": "NextOffy が停止しました。残高がなくなったか、キーが上限に達しました。my.nextoffy.com → AI でチャージするか、上限を上げてください。",
+    "model": "このキーでは、選択した NextOffy のモデルを使用できません。プロバイダー設定で別のモデルを選ぶか、キーに許可してください。"
   },
   "ko": {
     "name": "My Secretary",
@@ -65,7 +71,9 @@
     "picture": "사진",
     "sources": "출처:",
     "posterPlan": "AI 포스터를 만들지 못했습니다. ElevenLabs Pro 이상 요금제, 크레딧, 이미지 권한이 있는 키가 필요합니다. 제공업체 설정에서 포스터를 끌 수 있습니다.",
-    "posterFailed": "이번에는 AI 포스터를 만들지 못했습니다. 다른 카드는 준비되었습니다."
+    "posterFailed": "이번에는 AI 포스터를 만들지 못했습니다. 다른 카드는 준비되었습니다.",
+    "topUp": "NextOffy 사용이 중지되었습니다. 잔액이 없거나 키가 한도에 도달했습니다. my.nextoffy.com → AI에서 충전하거나 한도를 올려 주세요.",
+    "model": "이 키로는 선택한 NextOffy 모델을 사용할 수 없습니다. 제공업체 설정에서 다른 모델을 선택하거나 키에 허용해 주세요."
   },
   "es": {
     "name": "My Secretary",
@@ -82,7 +90,9 @@
     "picture": "Imagen",
     "sources": "Fuentes:",
     "posterPlan": "Sin póster de IA: ElevenLabs lo rechazó. Necesita el plan Pro o superior, saldo y una clave con permiso para imágenes. Puedes desactivar los pósteres en Ajustes del proveedor.",
-    "posterFailed": "Esta vez no se pudo crear el póster de IA. Las demás tarjetas están listas."
+    "posterFailed": "Esta vez no se pudo crear el póster de IA. Las demás tarjetas están listas.",
+    "topUp": "NextOffy se ha detenido: no te queda saldo o tu clave ha llegado a su límite. Recarga o sube el límite en my.nextoffy.com → AI.",
+    "model": "Tu clave no puede usar el modelo elegido de NextOffy. Elige otro en Ajustes del proveedor o permítelo en la clave."
   },
   "fr": {
     "name": "My Secretary",
@@ -99,7 +109,9 @@
     "picture": "Image",
     "sources": "Sources :",
     "posterPlan": "Pas d’affiche IA : ElevenLabs l’a refusée. Il faut l’offre Pro ou supérieure, du crédit et une clé autorisée pour les images. Vous pouvez désactiver les affiches dans Réglages du fournisseur.",
-    "posterFailed": "L’affiche IA n’a pas pu être créée cette fois. Les autres cartes sont prêtes."
+    "posterFailed": "L’affiche IA n’a pas pu être créée cette fois. Les autres cartes sont prêtes.",
+    "topUp": "NextOffy s’est arrêté : votre solde est épuisé ou votre clé a atteint sa limite. Rechargez ou relevez la limite sur my.nextoffy.com → AI.",
+    "model": "Votre clé ne donne pas accès au modèle NextOffy choisi. Choisissez-en un autre dans les réglages du fournisseur ou autorisez-le pour la clé."
   },
   "de": {
     "name": "My Secretary",
@@ -116,7 +128,9 @@
     "picture": "Bild",
     "sources": "Quellen:",
     "posterPlan": "Kein KI-Poster: ElevenLabs hat es abgelehnt. Nötig sind der Pro-Tarif oder höher, Guthaben und ein Schlüssel mit Bildrechten. Poster lassen sich in den Anbietereinstellungen ausschalten.",
-    "posterFailed": "Das KI-Poster konnte diesmal nicht erstellt werden. Die anderen Karten sind fertig."
+    "posterFailed": "Das KI-Poster konnte diesmal nicht erstellt werden. Die anderen Karten sind fertig.",
+    "topUp": "NextOffy hat angehalten: Dein Guthaben ist aufgebraucht, oder dein Schlüssel hat sein Limit erreicht. Lade auf my.nextoffy.com → AI auf oder erhöhe das Limit.",
+    "model": "Dein Schlüssel darf das gewählte Modell von NextOffy nicht nutzen. Wähle in den Anbietereinstellungen ein anderes oder erlaube es für den Schlüssel."
   },
   "it": {
     "name": "My Secretary",
@@ -133,6 +147,8 @@
     "picture": "Immagine",
     "sources": "Fonti:",
     "posterPlan": "Nessun poster IA: ElevenLabs lo ha rifiutato. Servono il piano Pro o superiore, credito e una chiave abilitata alle immagini. Puoi disattivare i poster in Impostazioni del fornitore.",
-    "posterFailed": "Questa volta non è stato possibile creare il poster IA. Le altre schede sono pronte."
+    "posterFailed": "Questa volta non è stato possibile creare il poster IA. Le altre schede sono pronte.",
+    "topUp": "NextOffy si è fermato: il saldo è esaurito o la chiave ha raggiunto il limite. Ricarica o aumenta il limite su my.nextoffy.com → AI.",
+    "model": "La tua chiave non può usare il modello scelto di NextOffy. Scegline un altro nelle Impostazioni del fornitore o consentilo per la chiave."
   }
 }

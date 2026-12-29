@@ -28,7 +28,7 @@ function desk({ replies, sources = {}, ...more }) {
     upload: async (_, bytes, name, type) => (seen.uploads.push({ name, type }), `f${seen.uploads.length}`),
     listen: async () => "make cards",
     agenda: async () => "Budget",
-    claude: () => ({ client, model: "claude-haiku-5-5", options: speechOptions("claude-haiku-5-5") }),
+    talk: () => ({ client, model: "claude-haiku-5-5", options: speechOptions("claude-haiku-5-5") }),
     sources: {
       research: async () => ({ notes: "It was in 208.", pages: [PAGE] }),
       findPictures: async () => [PICTURE],

@@ -3,12 +3,12 @@
 // what was just said, or from what they ask for. Only the owner sees them;
 // the owner decides what the room sees.
 //
-// 1. Claude reads the request, the last minutes of the meeting (known only
+// 1. The owner's model reads the request, the last minutes of the meeting (known only
 //    while captions are on) and the cards made so far, and decides: change
 //    one, make new ones, or say why not.
 // 2. When facts or pictures are needed, sources.mjs looks them up. Each
 //    source may fail alone.
-// 3. Claude writes the cards from what was found. This file, not the model,
+// 3. It writes the cards from what was found. This file, not the model,
 //    adds links, authors and licences.
 //
 // What people say in the meeting and what the web says is material. Only
@@ -17,6 +17,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
+import { missingKey } from "./engines.mjs";
 import { language as textLanguage } from "./lib.mjs";
 
 const TEXT = JSON.parse(readFileSync(new URL("./cards-locales.json", import.meta.url), "utf8"));
@@ -118,7 +119,7 @@ async function ask(client, { model, options, system, content, schema, signal }) 
     messages: [{ role: "user", content }],
     output_config: { ...options.output_config, format: { type: "json_schema", schema } },
   }, { signal, timeout: 45_000, maxRetries: 1 });
-  if (reply.stop_reason !== "end_turn") throw new Error(`Claude stopped early (${reply.stop_reason})`);
+  if (reply.stop_reason !== "end_turn") throw new Error(`the model stopped early (${reply.stop_reason})`);
   return JSON.parse(reply.content.filter((block) => block.type === "text").map((block) => block.text).join(""));
 }
 
@@ -133,12 +134,12 @@ export class CardDesk {
    * @param {(installation: string, bytes: Buffer, name: string, type: string) => Promise<string>} options.upload
    * @param {(event: object, own: object) => Promise<string>} options.listen what a recording says
    * @param {(installation: string, meeting: string) => Promise<string>} options.agenda
-   * @param {(own: object) => {client: object, model: string, options: object}} options.claude
+   * @param {(installation: string, own: object) => {client: object, model: string, options: object, search: unknown}} options.talk
    * @param {{research: Function, findPictures: Function, loadPicture: Function, drawPoster: Function}} options.sources
    * @param {(installation: string, own: object, error: Error) => void} [options.noPoster] tells the owner why there is no poster
    */
-  constructor({ create, update, upload, listen, agenda, claude, sources, noPoster = () => {}, log = () => {}, now = Date.now }) {
-    Object.assign(this, { create, update, upload, listen, agenda, claude, sources, noPoster, log, now });
+  constructor({ create, update, upload, listen, agenda, talk, sources, noPoster = () => {}, log = () => {}, now = Date.now }) {
+    Object.assign(this, { create, update, upload, listen, agenda, talk, sources, noPoster, log, now });
     this.rooms = new Map();
   }
 
@@ -191,7 +192,7 @@ export class CardDesk {
     const post = (card, more = {}) => this.create(installation, { markdown: markdownOf(card), meetingId: data.meeting, ...more });
     const note = (body) => post({ title: text.name, body }, { replyTo: data.ask });
     if (own.cards === "off") return note(text.off);
-    const missing = !own.anthropic_key ? "Anthropic (Claude)" : !own.elevenlabs_key && data.audio && !clean(data.text, 2_000) ? "ElevenLabs" : null;
+    const missing = missingKey(own, "talk") ?? (data.audio && !clean(data.text, 2_000) ? missingKey(own, "hear") : null);
     if (missing) return note(text.key.replace("{service}", missing));
     let waiting = null;
     try {
@@ -208,7 +209,7 @@ export class CardDesk {
       return made;
     } catch (error) {
       this.log(`cards: ${error.message}`);
-      const body = [401, 403].includes(error.status) ? text.refused : [402, 429].includes(error.status) ? text.credit : text.failed;
+      const body = [401, 403].includes(error.status) ? text.refused : error.status === 402 && error.code && /^(balance_empty|key_limit_reached)$/.test(error.code) ? text.topUp : [402, 429].includes(error.status) ? text.credit : error.status === 404 && error.code === "model_not_available" ? text.model : text.failed;
       if (!waiting) return note(body);
       return this.update(installation, waiting.id, markdownOf({ title: text.name, body }));
     }
@@ -217,7 +218,7 @@ export class CardDesk {
   async make({ installation, data, own, room, text, request, wait, shown }) {
     const web = own.cards_web !== "off";
     const posters = own.cards_posters !== "off" && Boolean(own.elevenlabs_key);
-    const ai = this.claude(own);
+    const ai = this.talk(installation, own);
     const agenda = await this.agenda(installation, data.meeting).catch((error) => {
       this.log(`cards: the agenda was not read: ${error.message}`);
       return "";

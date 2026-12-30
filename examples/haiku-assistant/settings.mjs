@@ -18,7 +18,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { TALK, offeredOf, talkProvider } from "../bot-ai/chat.mjs";
-import { AI_STYLE, jobPart, keysFrom, mask, modelPart } from "../bot-ai/page.mjs";
+import { AI_STYLE, jobPart, keysFrom, mask, modelPart, pricesPart } from "../bot-ai/page.mjs";
+import { priceReader } from "../bot-ai/prices.mjs";
 import { FIELDS } from "./settings-store.mjs";
 
 export const PATH = "/settings";
@@ -146,7 +147,7 @@ button.link{background:none;color:#d70015;padding:4px;margin:0}.note{background:
 ${AI_STYLE}`;
 
 /** The settings page (or a message page when `message` alone is given). */
-export function renderPage({ lang = "en", session, csrf, values = {}, notice, message }) {
+export function renderPage({ lang = "en", session, csrf, values = {}, listed, notice, message }) {
   const t = TEXT[lang];
   const head = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(t.title)}</title><style>${STYLE}</style></head><body><h1>${escape(t.title)}</h1>`;
   if (message) return `${head}<p>${escape(message)}</p></body></html>`;
@@ -156,7 +157,7 @@ export function renderPage({ lang = "en", session, csrf, values = {}, notice, me
     : "";
   return `${head}<p>${escape(t.intro(session.name))}</p>${notice ? `<p class="note">${escape(notice)}</p>` : ""}
 <form method="post" action="${PATH}"><input type="hidden" name="csrf" value="${escape(csrf)}">
-${jobPart(t, { job: "talk", list: TALK, current: talkProvider(values), values, part: (provider) => modelPart(t, TALK[provider], values) })}
+${jobPart(t, { job: "talk", list: TALK, current: talkProvider(values), values, part: (provider) => modelPart(t, TALK[provider], values, { lang, listed }), prices: pricesPart(TALK, (provider) => TALK[provider].models, { lang, listed }) })}
 ${legacyField("stt_key", t.stt, t.sttHint)}
 ${legacyField("tts_key", t.tts, t.ttsHint)}
 <button name="save" value="1" type="submit">${escape(t.save)}</button></form></body></html>`;
@@ -189,7 +190,7 @@ async function readForm(request) {
 }
 
 /** The settings routes; returns false for a request that is not one. */
-export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = globalThis.fetch, now = () => Date.now(), log = () => {} }) {
+export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = globalThis.fetch, now = () => Date.now(), log = () => {}, prices = priceReader() }) {
   const key = sessionKey(secret);
   return async (request, response) => {
     const url = new URL(request.url ?? "/", "http://bot.local");
@@ -235,7 +236,7 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
         }
         const values = await store.update(session.installation, changesFrom(form));
         log(`settings: saved for installation ${session.installation}`);
-        send(200, renderPage({ lang, session, csrf: csrfToken(key, session), values, notice: TEXT[lang].saved }));
+        send(200, renderPage({ lang, session, csrf: csrfToken(key, session), listed: await prices(), values, notice: TEXT[lang].saved }));
         return true;
       }
       if (request.method !== "GET") {
@@ -243,7 +244,7 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
         return true;
       }
       const values = await store.get(session.installation);
-      send(200, renderPage({ lang, session, csrf: csrfToken(key, session), values }));
+      send(200, renderPage({ lang, session, csrf: csrfToken(key, session), listed: await prices(), values }));
     } catch (error) {
       log(`settings: ${error.message}`);
       send(500, renderPage({ lang, message: TEXT[lang].error }));

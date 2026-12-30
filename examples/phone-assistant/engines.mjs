@@ -38,7 +38,7 @@ export const SPEAK = {
     },
   },
   openai: { field: "openai_voice", groups: { "gpt-realtime-2.1-mini": ["marin", "cedar", "alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse"] } },
-  elevenlabs: { field: "voice" },
+  elevenlabs: { field: "voice", groups: { eleven_flash_v2_5: [] } },
 };
 for (const one of [SPEAK.nextoffy, SPEAK.openai]) one.models = Object.entries(one.groups).flatMap(([model, voices]) => voices.map((voice) => `${model}/${voice}`));
 

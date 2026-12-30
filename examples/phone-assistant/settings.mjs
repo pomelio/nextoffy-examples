@@ -18,7 +18,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { PROVIDERS, TALK, offeredOf, pick } from "../bot-ai/chat.mjs";
-import { AI_STYLE, jobPart, keyField, keysFrom, modelPart, nameOf, optionOf, selectField } from "../bot-ai/page.mjs";
+import { AI_STYLE, jobPart, keyField, keysFrom, modelPart, nameOf, optionOf, pricesPart, selectField } from "../bot-ai/page.mjs";
+import { priceReader, priced, stillListed } from "../bot-ai/prices.mjs";
 import { HEAR, SPEAK, chosen } from "./engines.mjs";
 import { FIELDS } from "./settings-store.mjs";
 import { greeting as defaultGreeting, language } from "./lib.mjs";
@@ -277,7 +278,8 @@ function voiceField(t, current, lang) {
 
 /** Talk, hear and speak: a provider for each, then its models. The page has
  * no scripts: CSS shows the part of the provider that is ticked. */
-function jobs(t, values, lang) {
+function jobs(t, values, lang, listed) {
+  const cost = { lang, listed };
   const now = chosen(values);
   const voices = (provider) => {
     if (provider === "elevenlabs") return voiceField(t, values.voice, lang);
@@ -285,18 +287,18 @@ function jobs(t, values, lang) {
     const current = pick(SPEAK[provider], values);
     const hint = t[`${provider}VoiceHint`];
     if (provider === "openai") return selectField(field, t.voice, SPEAK.openai.models.map((id) => optionOf(id, nameOf(id.split("/")[1]), current)).join(""), hint);
-    return selectField(field, t.voice, Object.entries(groups).map(([model, people]) => `<optgroup label="${escape(nameOf(model))}">${people
+    return selectField(field, t.voice, stillListed(Object.keys(groups), current.split("/")[0], listed).map((model) => `<optgroup label="${escape(priced(nameOf(model), model, lang, listed))}">${groups[model]
       .map((voice) => optionOf(`${model}/${voice}`, `${nameOf(voice)} — ${modelVoices[`${model}/${voice}`][lang]}`, current)).join("")}</optgroup>`).join(""), hint);
   };
   return [
-    jobPart(t, { job: "talk", list: TALK, current: now.talk, values, part: (provider) => modelPart(t, TALK[provider], values) }),
-    jobPart(t, { job: "hear", list: HEAR, current: now.hear, values, above: ["talk"] }),
-    jobPart(t, { job: "speak", list: SPEAK, current: now.speak, values, above: ["talk", "hear"], part: voices }),
+    jobPart(t, { job: "talk", list: TALK, current: now.talk, values, part: (provider) => modelPart(t, TALK[provider], values, cost), prices: pricesPart(TALK, (provider) => TALK[provider].models, cost) }),
+    jobPart(t, { job: "hear", list: HEAR, current: now.hear, values, above: ["talk"], prices: pricesPart(HEAR, (provider) => [HEAR[provider].model], cost) }),
+    jobPart(t, { job: "speak", list: SPEAK, current: now.speak, values, above: ["talk", "hear"], part: voices, prices: pricesPart(SPEAK, (provider) => Object.keys(SPEAK[provider].groups), cost) }),
   ].join("\n");
 }
 
 /** The settings page (or a message page when `message` alone is given). */
-export function renderPage({ lang = "en", session, csrf, values = {}, notice, warning, message }) {
+export function renderPage({ lang = "en", session, csrf, values = {}, listed, notice, warning, message }) {
   const t = TEXT[lang];
   const head = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(t.title)}</title><style>${STYLE}</style></head><body><h1>${escape(t.title)}</h1>`;
   if (message) return `${head}<p>${escape(message)}</p></body></html>`;
@@ -304,7 +306,7 @@ export function renderPage({ lang = "en", session, csrf, values = {}, notice, wa
 <textarea id="${field}" name="${field}" rows="${rows}" maxlength="${max}" placeholder="${escape(placeholder).replace(/\n/g, "&#10;")}">${escape(values[field] ?? "")}</textarea>`;
   return `${head}<p>${escape(t.intro(session.name))}</p><p>${escape(t.how)}</p>${notice ? `<p class="note">${escape(notice)}</p>` : ""}${warning ? `<p class="note warning">${escape(warning)}</p>` : ""}
 <form method="post" action="${PATH}"><input type="hidden" name="csrf" value="${escape(csrf)}">
-${jobs(t, values, lang)}
+${jobs(t, values, lang, listed)}
 ${text("greeting", t.greeting, t.greetingHint, MAX_GREETING, { placeholder: greetingTemplate(lang, session.name) })}
 ${text("instructions", t.instructions, t.instructionsHint, MAX_INSTRUCTIONS, { rows: 7, placeholder: TEMPLATE[lang] ?? t.templateText })}
 <input type="hidden" name="meetings_shown" value="1"><label class="check"><input type="checkbox" name="meetings" value="on"${values.meetings === "off" ? "" : " checked"}>${escape(t.meetings)}</label><small>${escape(t.meetingsHint)}</small>
@@ -356,7 +358,7 @@ async function readForm(request) {
 }
 
 /** The settings routes; returns false for a request that is not one. */
-export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = globalThis.fetch, now = () => Date.now(), log = () => {}, saved }) {
+export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = globalThis.fetch, now = () => Date.now(), log = () => {}, saved, prices = priceReader() }) {
   const key = sessionKey(secret);
   return async (request, response) => {
     const url = new URL(request.url ?? "/", "http://bot.local");
@@ -407,13 +409,13 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
           const typed = Object.fromEntries(Object.entries(changesFrom(form)).filter(([field]) => !FIELDS[field].secret));
           const values = { ...(await store.get(session.installation)), ...typed, instructions: TEMPLATE[lang] ?? extraLocales[lang]?.templateText ?? TEMPLATE.en };
           if (!values.greeting) values.greeting = greetingTemplate(lang, session.name);
-          send(200, renderPage({ lang, session, csrf: csrfToken(key, session), values, notice: TEXT[lang].templated }));
+          send(200, renderPage({ lang, session, csrf: csrfToken(key, session), listed: await prices(), values, notice: TEXT[lang].templated }));
           return true;
         }
         const values = await store.update(session.installation, { ...changesFrom(form), language: lang });
         log(`settings: saved for installation ${session.installation}`);
         saved?.(session.installation, values, session.name);
-        send(200, renderPage({ lang, session, csrf: csrfToken(key, session), values, ...(missingKeys(values).length ? { warning: savedText(lang, missingKeys(values)) } : { notice: TEXT[lang].saved }) }));
+        send(200, renderPage({ lang, session, csrf: csrfToken(key, session), listed: await prices(), values, ...(missingKeys(values).length ? { warning: savedText(lang, missingKeys(values)) } : { notice: TEXT[lang].saved }) }));
         return true;
       }
       if (request.method !== "GET") {
@@ -421,7 +423,7 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
         return true;
       }
       const values = await store.get(session.installation);
-      send(200, renderPage({ lang, session, csrf: csrfToken(key, session), values }));
+      send(200, renderPage({ lang, session, csrf: csrfToken(key, session), listed: await prices(), values }));
     } catch (error) {
       log(`settings: ${error.message}`);
       send(500, renderPage({ lang, message: TEXT[lang].error }));

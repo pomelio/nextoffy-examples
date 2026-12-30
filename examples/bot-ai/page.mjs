@@ -20,7 +20,7 @@ export const AI_LINK = `<a href="${escape(AI_PAGE.href)}" target="_blank" rel="n
 
 /** Models' names as their makers write them; others are shown as they are. */
 const NAMES = {
-  "glm-5.4": "GLM 5.4", "glm-5.3-flash": "GLM 5.3 Flash", "deepseek-v4.1-flash": "DeepSeek V4.1 Flash",
+  "glm-5.3-flash": "GLM 5.3 Flash", "deepseek-v4.1-flash": "DeepSeek V4.1 Flash",
   "gpt-6.1-terra": "GPT-6.1 Terra", "gpt-6-luna": "GPT-6 Luna", "gpt-6.2-sol": "GPT-6.2 Sol",
   "claude-haiku-5-5": "Claude Haiku 5.5", "claude-sonnet-5-5": "Claude Sonnet 5.5", "claude-opus-5-5": "Claude Opus 5.5",
   "qwen3-asr": "Qwen3-ASR", "nemotron-3.5-asr": "Nemotron 3.5 ASR", "gpt-transcribe": "GPT Transcribe", scribe_v2: "Scribe v2",

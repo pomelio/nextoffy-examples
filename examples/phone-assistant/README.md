@@ -22,7 +22,7 @@ Each owner brings their own keys, so they pay for what their calls use and the b
 
 | Provider | LLM | Speech to text | Text to speech | Paid |
 |---|---|---|---|---|
-| NextOffy (one key for all three) | GLM 5.4, DeepSeek V4.1 Flash, GLM 5.3 Flash | Qwen3-ASR | Ming 3.0 TTS, Qwen3-TTS, MOSS-TTS 1.5 | from the balance on my.nextoffy.com |
+| NextOffy (one key for all three) | GLM 5.3 Flash, DeepSeek V4.1 Flash | Qwen3-ASR | Ming 3.0 TTS, Qwen3-TTS, MOSS-TTS 1.5 | from the balance on my.nextoffy.com |
 | OpenAI | GPT-6.1 Terra, GPT-6 Luna, GPT-6.2 Sol | GPT Transcribe | GPT Realtime 2.1 mini, reading the text aloud | to OpenAI |
 | Anthropic | Claude Haiku, Sonnet, Opus 5.5 | – | – | to Anthropic |
 | ElevenLabs | – | Scribe v2 | Flash v2.5 | to ElevenLabs |

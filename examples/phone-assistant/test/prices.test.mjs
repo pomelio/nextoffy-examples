@@ -39,7 +39,7 @@ test("prices are read once in five minutes, and the last ones outlive a failure"
 test("the page shows prices, and only the NextOffy models on offer", async () => {
   const listed = await priceReader({ url: "http://my", fetch: async () => ({ ok: true, json: async () => ({ data }) }) })();
   const html = page("en", listed);
-  assert.match(html, /<option value="glm-5\.4" selected>GLM 5\.4 — \$0\.90 \/ \$3\.60<\/option>/);
+  assert.match(html, /<option value="glm-5\.3-flash" selected>GLM 5\.3 Flash — \$0\.12 \/ \$0\.42<\/option>/);
   assert.match(html, /Claude Haiku 5\.5 — \$0\.10 \/ \$0\.50/);
   assert.match(html, /<optgroup label="Ming 3\.0 TTS — \$0\.864 \/ hour">/);
   assert.match(html, /Qwen3-ASR<\/b><\/td><td>NextOffy<\/td><td>\$0\.108 \/ hour/);
@@ -48,14 +48,17 @@ test("the page shows prices, and only the NextOffy models on offer", async () =>
   assert.doesNotMatch(html, /moss-tts|deepseek/);
   assert.equal(html.match(/<details class="prices">/g).length, 3);
   // The cheapest comes first.
-  assert.ok(html.indexOf("<b>GLM 5.3 Flash") < html.indexOf("<b>GLM 5.4"));
+  assert.ok(html.indexOf("<b>GLM 5.3 Flash") < html.indexOf("<b>GPT-6.1 Terra"));
+  // Dropped by the bots: gone even while it is on offer, and who had it gets the first.
+  assert.doesNotMatch(html, /glm-5\.4/);
+  assert.match(page("en", listed, { nextoffy_model: "glm-5.4" }), /value="glm-5\.3-flash" selected/);
   // One they chose before stays until they choose another.
   assert.match(page("en", listed, { nextoffy_model: "deepseek-v4.1-flash" }), /value="deepseek-v4\.1-flash" selected/);
 });
 
 test("without NextOffy's prices the page still works", () => {
   const html = page("en", null);
-  assert.match(html, /<option value="glm-5\.4" selected>GLM 5\.4<\/option>/);
+  assert.match(html, /<option value="glm-5\.3-flash" selected>GLM 5\.3 Flash<\/option>/);
   assert.match(html, /deepseek-v4\.1-flash/);
 });
 

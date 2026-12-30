@@ -82,7 +82,7 @@ test("NextOffy: a phone turn carries the key and the pass, and a hang-up is hear
   assert.equal(path, "/ai/v1/chat/completions");
   assert.equal(headers.authorization, "Bearer noa_test");
   assert.equal(headers["x-nextoffy-pass"], "pass-1");
-  assert.equal(body.model, "glm-5.4");
+  assert.equal(body.model, "glm-5.3-flash");
   assert.deepEqual(body.messages, [{ role: "system", content: "S" }, { role: "user", content: "Hi" }]);
   assert.equal(body.tools[0].function.name, "end_call");
 });

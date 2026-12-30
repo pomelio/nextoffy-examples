@@ -79,7 +79,7 @@ await Promise.all([
     ears.stop();
     return [lines.length >= 2 && lines.every((line) => /^en: /.test(line)) && /invoice/i.test(lines.join()), `${partials} partials, ${JSON.stringify(lines)}`];
   }),
-  ...["glm-5.4", "glm-5.3-flash", "deepseek-v4.1-flash"].flatMap((model) => {
+  ...["glm-5.3-flash", "deepseek-v4.1-flash"].flatMap((model) => {
     const talk = ai.talk("i", own({ nextoffy_model: model }));
     const turn = async (messages) => {
       let text = "";

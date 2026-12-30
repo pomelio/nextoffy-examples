@@ -270,8 +270,10 @@ export const PROVIDERS = {
 
 /** Chat models by provider; the first is the default. Ones that hang up too
  * early or answer too slowly on a call are not here (tried December 2026). */
+// The first is the default. A caller waits for every answer, so only models that
+// start at once each time: GLM 5.4 was dropped on 2026-12-30 (up to 15 s in a call).
 export const TALK = {
-  nextoffy: { field: "nextoffy_model", models: ["glm-5.4", "deepseek-v4.1-flash", "glm-5.3-flash"] },
+  nextoffy: { field: "nextoffy_model", models: ["glm-5.3-flash", "deepseek-v4.1-flash"] },
   openai: { field: "openai_model", models: ["gpt-6.1-terra", "gpt-6-luna", "gpt-6.2-sol"] },
   anthropic: { field: "model", models: ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"] },
 };

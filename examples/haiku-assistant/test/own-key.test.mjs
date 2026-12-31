@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
+import { refused } from "../../bot-ai/chat.mjs";
 import { MissingKey, errorCard, errorKind, languageOf } from "../errors.mjs";
 import { SettingsStore } from "../settings-store.mjs";
 
@@ -18,6 +19,9 @@ test("errors: the kind and the language of the card", () => {
   assert.equal(errorKind({ status: 401, message: "invalid x-api-key" }), "rejected");
   assert.equal(errorKind({ status: 400, message: "Your credit balance is too low" }), "credit");
   assert.equal(errorKind({ status: 400, message: "bad request" }), "failed");
+  assert.equal(errorKind(refused("NextOffy", 402, "balance_empty")), "balance");
+  assert.equal(errorKind(refused("NextOffy", 402, "key_limit_reached")), "limit");
+  assert.equal(errorKind(refused("OpenAI", 429, "insufficient_quota")), "credit");
   assert.equal(errorKind({ status: 429, message: "" }), "busy");
   assert.equal(errorKind(new Error("x")), "failed");
   assert.deepEqual(["我是谁", "你會做什麼？", "明日の予定は？", "내일 일정은?", "¿Qué tengo hoy?", "Quelles réunions ai-je demain ?", "Erinnere mich in 10 Minuten", "Ricordami la riunione di domani", "Who was in my meeting today?", ""].map(languageOf), ["zh", "zh", "ja", "ko", "es", "fr", "de", "it", "en", "en"]);
@@ -25,6 +29,9 @@ test("errors: the kind and the language of the card", () => {
     for (const error of [new MissingKey(), { status: 401 }, { status: 402 }, { status: 429 }, {}]) {
       assert.match(errorCard(error, language), /^# [^\n]+\n\n[^{}]+$/);
     }
+    const [empty, limit] = ["balance_empty", "key_limit_reached"].map((code) => errorCard(refused("NextOffy", 402, code), language));
+    assert.match(empty, /^# [^\n]+\n\n[^{}]+\]\(https:\/\/my\.nextoffy\.com\/ai\/balance\)[^{}]+$/, language);
+    assert.match(limit, /^# [^\n]+\n\n[^{}]+\]\(https:\/\/my\.nextoffy\.com\/ai\)[^{}]+$/, language);
   }
 });
 

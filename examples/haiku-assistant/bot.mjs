@@ -83,7 +83,7 @@ async function modelFor(installation) {
   // Their reasoning counts as part of the answer.
   const maxTokens = 4000;
   if (provider === "nextoffy") {
-    const service = api({ service: name, url: process.env.NEXTOFFY_AI_URL.replace(/\/$/, ""), key: own[field], pass: (fresh) => aiPass(installation, fresh) });
+    const service = api({ service: name, url: process.env.NEXTOFFY_AI_URL.replace(/\/$/, ""), pass: (fresh) => aiPass(installation, fresh) });
     return { client: completionsClient(service, { effort: "low" }), model, maxTokens, images: false };
   }
   if (provider === "openai") return { client: responsesClient(api({ service: name, url: OPENAI, key: own[field] }), { effort: "low" }), model, maxTokens };

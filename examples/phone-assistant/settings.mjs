@@ -366,7 +366,7 @@ async function readForm(request) {
 export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = globalThis.fetch, now = () => Date.now(), log = () => {}, saved, prices = priceReader(), balance = async () => null }) {
   const key = sessionKey(secret);
   /** Whether NextOffy AI works for them; with a key of theirs it is not asked. */
-  const stateFor = (session, values) => (values.nextoffy_key ? null : balance(session.installation));
+  const stateFor = (session) => balance(session.installation);
   return async (request, response) => {
     const url = new URL(request.url ?? "/", "http://bot.local");
     if (url.pathname !== PATH) return false;
@@ -416,13 +416,13 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
           const typed = Object.fromEntries(Object.entries(changesFrom(form)).filter(([field]) => !FIELDS[field].secret));
           const values = { ...(await store.get(session.installation)), ...typed, instructions: TEMPLATE[lang] ?? extraLocales[lang]?.templateText ?? TEMPLATE.en };
           if (!values.greeting) values.greeting = greetingTemplate(lang, session.name);
-          send(200, renderPage({ lang, session, csrf: csrfToken(key, session), listed: await prices(), values, state: await stateFor(session, values), notice: TEXT[lang].templated }));
+          send(200, renderPage({ lang, session, csrf: csrfToken(key, session), listed: await prices(), values, state: await stateFor(session), notice: TEXT[lang].templated }));
           return true;
         }
         const values = await store.update(session.installation, { ...changesFrom(form), language: lang });
         log(`settings: saved for installation ${session.installation}`);
         saved?.(session.installation, values, session.name);
-        const state = await stateFor(session, values);
+        const state = await stateFor(session);
         const { saved: done } = TEXT[lang];
         const note = missingKeys(values).length ? { warning: savedText(lang, missingKeys(values)) }
           : balanceUsed(values) && state && state !== "ready" ? { warning: `${done} ${stateText(lang, state, BOT).title}` } : form.get("remove") ? { notice: done } : { done: nextoffyUrl };
@@ -434,7 +434,7 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
         return true;
       }
       const values = await store.get(session.installation);
-      const [state, listed] = await Promise.all([stateFor(session, values), prices()]);
+      const [state, listed] = await Promise.all([stateFor(session), prices()]);
       const own = url.searchParams.has("own");
       const first = !own && firstTime(values, state);
       // They came for a key of their own: OpenAI's serves every job.

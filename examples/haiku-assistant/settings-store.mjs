@@ -13,7 +13,6 @@ import { join } from "node:path";
 /** The fields a person may set, and which of them are secret. */
 export const FIELDS = {
   talk_provider: { secret: false },
-  nextoffy_key: { secret: true },
   nextoffy_model: { secret: false },
   openai_key: { secret: true },
   openai_model: { secret: false },

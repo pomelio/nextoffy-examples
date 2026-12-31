@@ -16,7 +16,7 @@ export function mask(value) {
   return `••••${text.length > 8 ? text.slice(-4) : ""}`;
 }
 
-/** Where owners make a NextOffy key. */
+/** Where owners see their NextOffy balance, prices and limits. */
 const AI_PAGE = new URL("/ai", process.env.MY_SITE_URL || "https://my.nextoffy.com");
 export const AI_LINK = `<a href="${escape(AI_PAGE.href)}" target="_blank" rel="noopener">${escape(AI_PAGE.host)} → AI</a>`;
 
@@ -84,15 +84,15 @@ export function donePart({ lang, bot, saved, nextoffyUrl }) {
  * One kind of model (talk, hear, speak): the providers, then for the ticked
  * one its key and what else there is to choose (`part`), and last the prices. A provider has one
  * key for everything, so where a job `above` uses it already, the page says
- * so instead of asking again. NextOffy asks for no key (`ai`: `{lang, bot, state}`),
- * and shows one only to owners who had saved it.
+ * so instead of asking again. NextOffy has none: there it says whether it is set
+ * up (`ai`: `{lang, bot, state}`).
  */
 export function jobPart(t, { job, list, current, values, above = [], part = () => "", prices = "", ai = {} }) {
   const offered = offeredOf(list);
   const key = (provider) => {
     const { name, field } = PROVIDERS[provider];
-    if (provider === "nextoffy" && !values[field]) return `<div class="key-${job}-${provider}">${nextoffyPart(ai)}</div>`;
-    const own = `<div class="key-${job}-${provider}">${keyField(t, { name: `${job}_${field}`, field, label: `${name.replace(" (Claude)", "")} ${t.key}`, hint: provider === "nextoffy" ? pageText(ai.lang, ai.bot).saved : t[`${provider}Hint`], saved: values[field] })}</div>`;
+    if (provider === "nextoffy") return `<div class="key-${job}-${provider}">${nextoffyPart(ai)}</div>`;
+    const own = `<div class="key-${job}-${provider}">${keyField(t, { name: `${job}_${field}`, field, label: `${name.replace(" (Claude)", "")} ${t.key}`, hint: t[`${provider}Hint`], saved: values[field] })}</div>`;
     return above.length ? `${own}<p class="same-${job}-${provider}">${escape(t.sameKey.replace("{provider}", name))}</p>` : own;
   };
   return `<fieldset><legend>${escape(t[job])}</legend><small>${escape(t[`${job}Hint`])}</small>
@@ -105,6 +105,7 @@ ${offered.map((provider) => `<div class="of-${provider}">${job === "talk" ? part
 export function keysFrom(form, jobs) {
   const keys = {};
   for (const [provider, { field }] of Object.entries(PROVIDERS)) {
+    if (!field) continue;
     const names = [...jobs.filter((job) => form.get(`${job}_provider`) === provider).map((job) => `${job}_${field}`), field];
     const value = names.map((name) => (form.get(name) ?? "").trim()).find(Boolean);
     if (value) keys[field] = value.slice(0, 500);

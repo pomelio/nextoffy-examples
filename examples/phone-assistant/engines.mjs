@@ -60,10 +60,10 @@ export function missingKeys(own) {
 }
 
 /** Some of the work is paid with the owner's NextOffy balance, without a key. */
-export const balanceUsed = (own) => !own.nextoffy_key && Object.values(chosen(own)).includes("nextoffy");
+export const balanceUsed = (own) => Object.values(chosen(own)).includes("nextoffy");
 
-/** Captions are translated by the provider's quickest model. A NextOffy key
- * may be limited to some models, so there it is the one the owner chose. */
+/** Captions are translated by the provider's quickest model; with NextOffy,
+ * by the one the owner chose. */
 const QUICK = { anthropic: "claude-haiku-5-5", openai: "gpt-6-luna" };
 
 const SECOND = SAMPLE_RATE * 2;
@@ -201,8 +201,8 @@ export async function* openaiSpeak(service, model, voice, { text, signal }, conn
 export function engines({ anthropic, pass, nextoffyUrl = process.env.NEXTOFFY_AI_URL, openaiUrl = OPENAI, fetch = globalThis.fetch }) {
   const offered = offersNextoffy();
   const service = (provider, installation, own) => api({
-    service: PROVIDERS[provider].name, key: own[PROVIDERS[provider].field], fetch,
-    ...(provider === "nextoffy" ? { url: nextoffyUrl.replace(/\/$/, ""), pass: (fresh) => pass(installation, fresh) } : { url: openaiUrl }),
+    service: PROVIDERS[provider].name, fetch,
+    ...(provider === "nextoffy" ? { url: nextoffyUrl.replace(/\/$/, ""), pass: (fresh) => pass(installation, fresh) } : { url: openaiUrl, key: own[PROVIDERS[provider].field] }),
   });
 
   return {

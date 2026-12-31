@@ -28,7 +28,7 @@ Explicit requests such as “Take a picture” or “Record a 3 second video” 
 | `stage.mjs` | decoding a fresh H.264 keyframe into the screenshot used for a question and its card |
 | `clip.mjs` | recording clips from the media channel: frames since the last keyframe, the room's sound, the MP4 (ffmpeg) |
 | `still.mjs` | one JPEG frame of a clip (ffmpeg on the PATH) |
-| `errors.mjs` | the cards that tell the owner what went wrong: no key, a refused key, no credit (NextOffy: an empty balance or a key at its limit, each with a link), too many requests |
+| `errors.mjs` | the cards that tell the owner what went wrong: no key, a refused key, no credit (NextOffy: an empty balance or a limit that is reached, each with a link), too many requests |
 | `settings.mjs` | the provider settings page: redeems NextOffy's one-time code, a signed session cookie, CSRF, security headers, the form |
 | `settings-store.mjs` | each installation's own keys and model, sealed with AES-256-GCM (installation and field as additional data) |
 | `manifest.json` | the bot's manifest, with its bot ball entries (`copilot`) and icon |

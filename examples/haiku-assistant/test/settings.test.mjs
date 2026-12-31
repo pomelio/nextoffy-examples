@@ -210,9 +210,9 @@ test("the owner picks a provider and a model; errors name that provider", async 
   process.env.NEXTOFFY_AI_URL = "http://127.0.0.1:1/ai/v1";
   try {
     for (const lang of ["en", "zh", "ja", "ko", "es", "fr", "de", "it"]) {
-      const html = page({ nextoffy_key: "noa_secret_1234" }, lang);
+      const html = page({}, lang);
       assert.match(html, /name="talk_provider" value="nextoffy" checked/);
-      assert.doesNotMatch(html, /undefined|\{link\}|noa_secret/, lang);
+      assert.doesNotMatch(html, /undefined|\{link\}/, lang);
       const card = errorCard(Object.assign(new Error("x"), { status: 402, service: "NextOffy" }), lang);
       assert.match(card, /my\.nextoffy\.com/);
       assert.doesNotMatch(card + errorCard(new MissingKey("OpenAI"), lang), /Anthropic|\{|undefined/);
@@ -255,9 +255,6 @@ test("the first time one button is enough; a key for NextOffy is not asked for",
     const own = await open({}, "not_connected", { path: "/settings?own=1" });
     assert.match(own, /name="talk_provider" value="openai" checked/);
     assert.match(await open({ anthropic_key: "a" }, "not_connected"), /name="talk_provider" value="anthropic" checked/);
-    // A key saved earlier goes on working and can be removed.
-    const saved = await open({ nextoffy_key: "noa_secret_1234" }, null);
-    assert.ok(saved.includes('name="remove" value="nextoffy_key"') && !saved.includes('class="ai-state"'));
   } finally {
     delete process.env.NEXTOFFY_AI_URL;
   }

@@ -49,7 +49,7 @@ after(() => {
   server.close();
 });
 
-const NEXTOFFY = { talk_provider: "nextoffy", hear_provider: "nextoffy", speak_provider: "nextoffy", nextoffy_key: "noa_test" };
+const NEXTOFFY = { talk_provider: "nextoffy", hear_provider: "nextoffy", speak_provider: "nextoffy" };
 const OPENAI = { talk_provider: "openai", hear_provider: "openai", speak_provider: "openai", openai_key: "sk-test" };
 const passes = [];
 const make = () => engines({ anthropic: (key) => ({ key }), pass: async (installation, fresh) => (passes.push([installation, fresh]), fresh ? "pass-2" : "pass-1"), openaiUrl: `${url}/v1` });
@@ -69,7 +69,7 @@ test("without a choice, the keys an owner had stay in use, and new owners start 
   assert.deepEqual(missingKeys(OPENAI), []);
 });
 
-test("NextOffy: a phone turn carries the key and the pass, and a hang-up is heard", async () => {
+test("NextOffy: a phone turn carries the pass and no key, and a hang-up is heard", async () => {
   asked.length = 0;
   answer = () => ({ events: [
     { choices: [{ delta: { content: "Bye " } }] }, { choices: [{ delta: { content: "now." } }] },
@@ -80,25 +80,24 @@ test("NextOffy: a phone turn carries the key and the pass, and a hang-up is hear
   assert.equal((await turn(make().talk("i1", NEXTOFFY))).join(""), "Bye now. [[END]]");
   const [{ path, headers, body }] = asked;
   assert.equal(path, "/ai/v1/chat/completions");
-  assert.equal(headers.authorization, "Bearer noa_test");
+  assert.equal("authorization" in headers, false);
   assert.equal(headers["x-nextoffy-pass"], "pass-1");
   assert.equal(body.model, "glm-5.3-flash");
   assert.deepEqual(body.messages, [{ role: "system", content: "S" }, { role: "user", content: "Hi" }]);
   assert.equal(body.tools[0].function.name, "end_call");
 });
 
-test("NextOffy: without a key the pass is enough, for talking, hearing and speaking", async () => {
+test("NextOffy: the pass is enough, for talking, hearing and speaking", async () => {
   asked.length = 0;
-  const { nextoffy_key: _, ...own } = NEXTOFFY;
-  assert.deepEqual(missingKeys(own), []);
+  assert.deepEqual(missingKeys(NEXTOFFY), []);
   answer = () => ({ status: 403, body: { error: { code: "not_connected", message: "no" } } });
-  const talk = make().talk("i1", own);
+  const talk = make().talk("i1", NEXTOFFY);
   const error = await talk.client.messages.create({ model: talk.model, max_tokens: 5, messages: [{ role: "user", content: "x" }] }).catch((thrown) => thrown);
   assert.deepEqual([error.status, error.code], [403, "not_connected"]);
   assert.equal(asked.length, 1);
   assert.equal("authorization" in asked[0].headers, false);
   assert.equal(asked[0].headers["x-nextoffy-pass"], "pass-1");
-  for (const service of ["NextOffy", "OpenAI"]) assert.match(serviceText("en", { service, status: 401 }), /refused your API key/);
+  assert.match(serviceText("en", { service: "OpenAI", status: 401 }), /refused your API key/);
 });
 
 test("NextOffy: an expired pass is renewed once; an empty balance is a 402 that says where to top up", async () => {
@@ -113,7 +112,6 @@ test("NextOffy: an expired pass is renewed once; an empty balance is a 402 that 
   answer = () => ({ status: 402, body: { error: { code: "balance_empty", message: "empty" } } });
   const error = await ask().catch((thrown) => thrown);
   assert.equal(error.status, 402);
-  assert.ok(!error.message.includes("noa_test"));
   assert.equal(asked.length, 3);
   for (const language of ["en", "zh", "ja", "ko", "es", "fr", "de", "it"]) {
     assert.match(serviceText(language, { service: "NextOffy", status: 402 }), /my\.nextoffy\.com/);

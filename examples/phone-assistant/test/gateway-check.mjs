@@ -1,5 +1,5 @@
 // The bot's engines against NextOffy's real models. It costs a few cents and
-// needs a key and a pass, so it is not part of `npm test`; nextoffy-my's test
+// needs a pass, so it is not part of `npm test`; nextoffy-my's test
 // `a_bot_uses_the_real_models` runs it (ffmpeg must be installed).
 
 import { spawnSync } from "node:child_process";
@@ -10,12 +10,12 @@ import { FRAME_BYTES, SAMPLE_RATE, callPrompt, wav } from "../lib.mjs";
 import { phoneTurn } from "../phone-agent.mjs";
 import { research } from "../sources.mjs";
 
-const { NEXTOFFY_KEY, NEXTOFFY_PASS } = process.env;
+const { NEXTOFFY_PASS } = process.env;
 const ai = engines({ pass: async () => NEXTOFFY_PASS });
-const own = (more) => ({ talk_provider: "nextoffy", hear_provider: "nextoffy", speak_provider: "nextoffy", nextoffy_key: NEXTOFFY_KEY, language: "en", ...more });
+const own = (more) => ({ talk_provider: "nextoffy", hear_provider: "nextoffy", speak_provider: "nextoffy", language: "en", ...more });
 const signal = AbortSignal.timeout(100_000);
 let bad = 0;
-// A key may have eight calls open; a live transcription is one of them.
+// A bot may have eight calls open; a live transcription is one of them.
 let free = 5;
 const waiting = [];
 async function check(name, work) {

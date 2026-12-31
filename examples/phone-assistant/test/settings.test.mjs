@@ -191,21 +191,21 @@ test("a provider for talking, hearing and speaking, each with its models", () =>
   process.env.NEXTOFFY_AI_URL = "http://127.0.0.1:1/ai/v1";
   try {
     for (const lang of ["en", "zh", "ja", "ko", "es", "fr", "de", "it"]) {
-      const html = page({ nextoffy_key: "noa_secret_1234" }, lang);
-      assert.doesNotMatch(html, /undefined|\{link\}|noa_secret/, lang);
+      const html = page({}, lang);
+      assert.doesNotMatch(html, /undefined|\{link\}/, lang);
       for (const job of ["talk", "hear", "speak"]) assert.match(html, new RegExp(`name="${job}_provider" value="nextoffy" checked`));
       assert.match(html, /href="https:\/\/my\.nextoffy\.com\/ai"/);
     }
     assert.match(page({ anthropic_key: "a" }), /name="talk_provider" value="anthropic" checked/);
     assert.deepEqual(changesFrom(new URLSearchParams({
       talk_provider: "openai", hear_provider: "anthropic", speak_provider: "nextoffy",
-      openai_model: "gpt-6-luna", nextoffy_model: "made-up", nextoffy_voice: "qwen3-tts/ryan", openai_voice: "ryan", nextoffy_key: " noa_1 ",
-    })), { talk_provider: "openai", speak_provider: "nextoffy", openai_model: "gpt-6-luna", nextoffy_voice: "qwen3-tts/ryan", nextoffy_key: "noa_1" });
+      openai_model: "gpt-6-luna", nextoffy_model: "made-up", nextoffy_voice: "qwen3-tts/ryan", openai_voice: "ryan",
+    })), { talk_provider: "openai", speak_provider: "nextoffy", openai_model: "gpt-6-luna", nextoffy_voice: "qwen3-tts/ryan" });
     // A provider has one key, typed where the page asks for it first.
     assert.deepEqual(changesFrom(new URLSearchParams({
       talk_provider: "openai", hear_provider: "nextoffy", speak_provider: "nextoffy",
-      talk_openai_key: "sk-2", talk_nextoffy_key: "left over", hear_nextoffy_key: "noa_2", speak_nextoffy_key: "", speak_elevenlabs_key: "left over",
-    })), { talk_provider: "openai", hear_provider: "nextoffy", speak_provider: "nextoffy", openai_key: "sk-2", nextoffy_key: "noa_2" });
+      talk_openai_key: "sk-2", speak_elevenlabs_key: "left over",
+    })), { talk_provider: "openai", hear_provider: "nextoffy", speak_provider: "nextoffy", openai_key: "sk-2" });
   } finally {
     delete process.env.NEXTOFFY_AI_URL;
   }
@@ -242,9 +242,6 @@ test("the first time one button is enough; a key for NextOffy is not asked for",
     const own = await open({}, "not_connected", { path: "/settings?own=1" });
     assert.match(own, /name="talk_provider" value="openai" checked/);
     assert.match(await open({ anthropic_key: "a" }, "not_connected"), /name="talk_provider" value="anthropic" checked/);
-    // A key saved earlier goes on working and can be removed.
-    const saved = await open({ nextoffy_key: "noa_secret_1234" }, null);
-    assert.ok(saved.includes('name="remove" value="nextoffy_key"') && !saved.includes('class="ai-state"'));
   } finally {
     delete process.env.NEXTOFFY_AI_URL;
   }

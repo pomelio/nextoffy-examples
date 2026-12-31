@@ -17,7 +17,6 @@ export const FIELDS = {
   talk_provider: { secret: false },
   hear_provider: { secret: false },
   speak_provider: { secret: false },
-  nextoffy_key: { secret: true },
   nextoffy_model: { secret: false },
   nextoffy_voice: { secret: false },
   openai_key: { secret: true },

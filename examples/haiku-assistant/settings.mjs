@@ -204,7 +204,7 @@ async function readForm(request) {
 export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = globalThis.fetch, now = () => Date.now(), log = () => {}, prices = priceReader(), balance = async () => null }) {
   const key = sessionKey(secret);
   /** Whether NextOffy AI works for them; with a key of theirs it is not asked. */
-  const stateFor = (session, values) => (values.nextoffy_key ? null : balance(session.installation));
+  const stateFor = (session) => balance(session.installation);
   return async (request, response) => {
     const url = new URL(request.url ?? "/", "http://bot.local");
     if (url.pathname !== PATH) return false;
@@ -248,7 +248,7 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
           return true;
         }
         const values = await store.update(session.installation, changesFrom(form));
-        const state = await stateFor(session, values);
+        const state = await stateFor(session);
         log(`settings: saved for installation ${session.installation}`);
         send(200, renderPage({ lang, session, csrf: csrfToken(key, session), listed: await prices(), values, state, ...savedNote(lang, state, talkProvider(values) === "nextoffy", !form.get("remove") && nextoffyUrl) }));
         return true;
@@ -258,7 +258,7 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
         return true;
       }
       const values = await store.get(session.installation);
-      const [state, listed] = await Promise.all([stateFor(session, values), prices()]);
+      const [state, listed] = await Promise.all([stateFor(session), prices()]);
       const own = url.searchParams.has("own");
       const first = !own && firstTime(values, state);
       // They came for a key of their own: OpenAI's serves every job.

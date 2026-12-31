@@ -62,6 +62,7 @@ const TEXT = {
       use: "Use NextOffy AI (recommended)", own: "I have my own OpenAI or Anthropic key", after: "You can change the model and other settings here afterwards.",
       ready: "NextOffy AI is set up. No API key is needed.", manage: "Limit and usage", unknown: "Paid from your NextOffy balance. You don't need an API key.",
       saved: "NextOffy AI needs no API key any more. Remove this one to use the one-click setup instead.",
+      welcome: "NextOffy AI is set up, and {bot} can work. Last step: choose its models below, then press Save. The ones chosen now are a good start.", back: "Back to NextOffy",
     },
   },
   zh: {
@@ -74,6 +75,7 @@ const TEXT = {
       use: "用 NextOffy AI（推荐）", own: "我有自己的 OpenAI 或 Anthropic 密钥", after: "开通后可以回到这里更换模型和其他设置。",
       ready: "NextOffy AI 已开通，不需要 API 密钥。", manage: "上限和用量", unknown: "从你的 NextOffy 余额付费，不需要 API 密钥。",
       saved: "NextOffy AI 已经不需要 API 密钥了。删除这个密钥，就可以改用一键开通。",
+      welcome: "NextOffy AI 已开通，{bot} 可以工作了。最后一步：在下面选择模型，然后点保存。现在选好的就很合适。", back: "回到 NextOffy",
     },
   },
   ja: {
@@ -86,6 +88,7 @@ const TEXT = {
       use: "NextOffy AI を使う（おすすめ）", own: "自分の OpenAI または Anthropic のキーがあります", after: "モデルなどの設定は、あとでここで変更できます。",
       ready: "NextOffy AI は設定済みです。API キーは必要ありません。", manage: "上限と利用状況", unknown: "NextOffy の残高から支払います。API キーは必要ありません。",
       saved: "NextOffy AI に API キーは不要になりました。このキーを削除すると、ワンクリック設定を使えます。",
+      welcome: "NextOffy AI の設定が終わり、{bot} を使えます。最後に、下でモデルを選んで保存してください。今選ばれているもので十分始められます。", back: "NextOffy に戻る",
     },
   },
   ko: {
@@ -98,6 +101,7 @@ const TEXT = {
       use: "NextOffy AI 사용(추천)", own: "내 OpenAI 또는 Anthropic 키가 있습니다", after: "모델과 다른 설정은 나중에 여기에서 바꿀 수 있습니다.",
       ready: "NextOffy AI가 설정되었습니다. API 키가 필요하지 않습니다.", manage: "한도 및 사용량", unknown: "NextOffy 잔액에서 지불합니다. API 키가 필요하지 않습니다.",
       saved: "이제 NextOffy AI에는 API 키가 필요하지 않습니다. 이 키를 삭제하면 원클릭 설정을 사용할 수 있습니다.",
+      welcome: "NextOffy AI가 설정되어 {bot}을(를) 사용할 수 있습니다. 마지막 단계: 아래에서 모델을 고르고 저장하세요. 지금 선택된 모델로 시작해도 좋습니다.", back: "NextOffy로 돌아가기",
     },
   },
   es: {
@@ -110,6 +114,7 @@ const TEXT = {
       use: "Usar NextOffy AI (recomendado)", own: "Tengo mi propia clave de OpenAI o Anthropic", after: "Después podrás cambiar aquí el modelo y otros ajustes.",
       ready: "NextOffy AI está configurado. No hace falta clave API.", manage: "Límite y uso", unknown: "Se paga con tu saldo de NextOffy. No necesitas una clave API.",
       saved: "NextOffy AI ya no necesita clave API. Elimina esta para usar la configuración con un clic.",
+      welcome: "NextOffy AI está configurado y {bot} ya puede trabajar. Último paso: elige sus modelos abajo y guarda. Los que están elegidos ahora son un buen comienzo.", back: "Volver a NextOffy",
     },
   },
   fr: {
@@ -122,6 +127,7 @@ const TEXT = {
       use: "Utiliser NextOffy AI (recommandé)", own: "J’ai ma propre clé OpenAI ou Anthropic", after: "Vous pourrez ensuite changer ici le modèle et les autres réglages.",
       ready: "NextOffy AI est configuré. Aucune clé API n’est nécessaire.", manage: "Plafond et utilisation", unknown: "Payé avec votre solde NextOffy. Aucune clé API n’est nécessaire.",
       saved: "NextOffy AI n’a plus besoin de clé API. Supprimez celle-ci pour utiliser la configuration en un clic.",
+      welcome: "NextOffy AI est configuré et {bot} peut travailler. Dernière étape : choisissez ses modèles ci-dessous, puis enregistrez. Ceux qui sont choisis conviennent bien pour commencer.", back: "Revenir à NextOffy",
     },
   },
   de: {
@@ -134,6 +140,7 @@ const TEXT = {
       use: "NextOffy AI nutzen (empfohlen)", own: "Ich habe einen eigenen OpenAI- oder Anthropic-Schlüssel", after: "Modell und andere Einstellungen kannst du danach hier ändern.",
       ready: "NextOffy AI ist eingerichtet. Kein API-Schlüssel nötig.", manage: "Limit und Nutzung", unknown: "Bezahlt mit deinem NextOffy-Guthaben. Du brauchst keinen API-Schlüssel.",
       saved: "NextOffy AI braucht keinen API-Schlüssel mehr. Entferne diesen, um die Einrichtung mit einem Klick zu nutzen.",
+      welcome: "NextOffy AI ist eingerichtet und {bot} kann arbeiten. Letzter Schritt: Wähle unten die Modelle und speichere. Die jetzt gewählten sind ein guter Anfang.", back: "Zurück zu NextOffy",
     },
   },
   it: {
@@ -146,6 +153,7 @@ const TEXT = {
       use: "Usa NextOffy AI (consigliato)", own: "Ho una mia chiave OpenAI o Anthropic", after: "Dopo potrai cambiare qui il modello e le altre impostazioni.",
       ready: "NextOffy AI è configurato. Non serve una chiave API.", manage: "Limite e utilizzo", unknown: "Pagato con il tuo saldo NextOffy. Non serve una chiave API.",
       saved: "NextOffy AI non richiede più una chiave API. Rimuovi questa per usare la configurazione con un clic.",
+      welcome: "NextOffy AI è configurato e {bot} può lavorare. Ultimo passo: scegli i modelli qui sotto e salva. Quelli scelti ora vanno bene per iniziare.", back: "Torna a NextOffy",
     },
   },
 };
@@ -172,3 +180,6 @@ export function pageText(language, bot) {
 
 /** An owner who opens the settings for the first time: one button is enough. */
 export const firstTime = (values, state) => offersNextoffy() && state === "not_connected" && !Object.entries(values).some(([name, value]) => value && name.endsWith("_key"));
+
+/** Set up, but nothing chosen yet: they come from setting it up, or never looked. */
+export const newcomer = (values, state) => state === "ready" && !Object.values(values).some(Boolean);

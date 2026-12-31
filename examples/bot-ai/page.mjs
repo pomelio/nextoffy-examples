@@ -3,6 +3,7 @@
 // that is ticked.
 
 import { PROVIDERS, TALK, offeredOf, pick } from "./chat.mjs";
+import { FIRST } from "./first.mjs";
 import { connectLink, pageText, stateText } from "./setup.mjs";
 import { comparison, priced, stillListed, tokensHint } from "./prices.mjs";
 
@@ -68,6 +69,15 @@ export function firstPage({ lang, bot, ownPath }) {
   const t = pageText(lang, bot);
   return `<p>${escape(t.lead)}</p><p><a class="button" href="${escape(connectLink())}">${escape(t.use)}</a></p><small>${escape(t.after)}</small>
 <p><a href="${escape(ownPath)}">${escape(t.own)}</a></p>`;
+}
+
+/** Above the form right after setting up: what is left to do. */
+export const welcomePart = ({ lang, bot }) => `<p class="note">✓ ${escape(pageText(lang, bot).welcome)}</p>`;
+
+/** Saved and working: what to say to it first, and the way back. */
+export function donePart({ lang, bot, saved, nextoffyUrl }) {
+  const [lead, ...say] = FIRST[bot][lang];
+  return `<div class="note"><b>✓ ${escape(saved)}</b><br>${escape(lead)}<ul>${say.map((one) => `<li>“${escape(one)}”</li>`).join("")}</ul><a class="button" href="${escape(nextoffyUrl)}">${escape(pageText(lang, bot).back)}</a></div>`;
 }
 
 /**

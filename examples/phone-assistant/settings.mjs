@@ -18,9 +18,9 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { PROVIDERS, TALK, offeredOf, pick } from "../bot-ai/chat.mjs";
-import { AI_STYLE, firstPage, jobPart, keyField, keysFrom, modelPart, nameOf, optionOf, pricesPart, selectField } from "../bot-ai/page.mjs";
+import { AI_STYLE, donePart, firstPage, jobPart, keyField, keysFrom, modelPart, nameOf, optionOf, pricesPart, selectField, welcomePart } from "../bot-ai/page.mjs";
 import { priceReader, priced, stillListed } from "../bot-ai/prices.mjs";
-import { firstTime, stateText } from "../bot-ai/setup.mjs";
+import { firstTime, newcomer, stateText } from "../bot-ai/setup.mjs";
 import { HEAR, SPEAK, balanceUsed, chosen, missingKeys } from "./engines.mjs";
 import { FIELDS } from "./settings-store.mjs";
 import { greeting as defaultGreeting, language } from "./lib.mjs";
@@ -301,15 +301,15 @@ function jobs(t, values, lang, listed, state) {
   ].join("\n");
 }
 
-/** The settings page (or a message page when `message` alone is given). */
-export function renderPage({ lang = "en", session, csrf, values = {}, listed, state, first, notice, warning, message }) {
+/** The settings page (or a message page when `message` alone is given). `done`: saved, and where NextOffy is. */
+export function renderPage({ lang = "en", session, csrf, values = {}, listed, state, first, welcome, done, notice, warning, message }) {
   const t = TEXT[lang];
   const head = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(t.title)}</title><style>${STYLE}</style></head><body><h1>${escape(t.title)}</h1>`;
   if (message) return `${head}<p>${escape(message)}</p></body></html>`;
   if (first) return `${head}${firstPage({ lang, bot: BOT, ownPath: OWN_PATH })}</body></html>`;
   const text = (field, label, hint, max, { rows = 3, placeholder = "" } = {}) => `<label for="${field}">${escape(label)}</label><small>${escape(hint)}</small>
 <textarea id="${field}" name="${field}" rows="${rows}" maxlength="${max}" placeholder="${escape(placeholder).replace(/\n/g, "&#10;")}">${escape(values[field] ?? "")}</textarea>`;
-  return `${head}<p>${escape(t.intro(session.name))}</p><p>${escape(t.how)}</p>${notice ? `<p class="note">${escape(notice)}</p>` : ""}${warning ? `<p class="note warning">${escape(warning)}</p>` : ""}
+  return `${head}<p>${escape(t.intro(session.name))}</p><p>${escape(t.how)}</p>${welcome ? welcomePart({ lang, bot: BOT }) : ""}${done ? donePart({ lang, bot: BOT, saved: t.saved, nextoffyUrl: done }) : ""}${notice ? `<p class="note">${escape(notice)}</p>` : ""}${warning ? `<p class="note warning">${escape(warning)}</p>` : ""}
 <form method="post" action="${PATH}"><input type="hidden" name="csrf" value="${escape(csrf)}">
 ${jobs(t, values, lang, listed, state)}
 ${text("greeting", t.greeting, t.greetingHint, MAX_GREETING, { placeholder: greetingTemplate(lang, session.name) })}
@@ -425,7 +425,7 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
         const state = await stateFor(session, values);
         const { saved: done } = TEXT[lang];
         const note = missingKeys(values).length ? { warning: savedText(lang, missingKeys(values)) }
-          : balanceUsed(values) && state && state !== "ready" ? { warning: `${done} ${stateText(lang, state, BOT).title}` } : { notice: done };
+          : balanceUsed(values) && state && state !== "ready" ? { warning: `${done} ${stateText(lang, state, BOT).title}` } : form.get("remove") ? { notice: done } : { done: nextoffyUrl };
         send(200, renderPage({ lang, session, csrf: csrfToken(key, session), listed: await prices(), values, state, ...note }));
         return true;
       }
@@ -439,7 +439,7 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
       const first = !own && firstTime(values, state);
       // They came for a key of their own: OpenAI's serves every job.
       const shown = own && firstTime(values, state) ? { ...OWN_START, ...values } : values;
-      send(200, renderPage({ lang, session, csrf: csrfToken(key, session), listed, values: shown, state, first }));
+      send(200, renderPage({ lang, session, csrf: csrfToken(key, session), listed, values: shown, state, first, welcome: !own && newcomer(values, state) }));
     } catch (error) {
       log(`settings: ${error.message}`);
       send(500, renderPage({ lang, message: TEXT[lang].error }));

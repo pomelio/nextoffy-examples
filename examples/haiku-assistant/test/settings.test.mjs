@@ -247,7 +247,10 @@ test("the first time one button is enough; a key for NextOffy is not asked for",
         assert.ok(page.includes("<form") && !page.includes("nextoffy_key"), `${language} ${state}`);
         assert.equal(page.includes('class="ai-ready"'), state === "ready");
         assert.equal(page.includes('class="ai-state"'), Boolean(state) && state !== "ready");
+        // Straight from setting it up: choose the models and save.
+        assert.equal(page.includes('<p class="note">✓'), state === "ready", `${language} ${state}`);
       }
+      assert.ok(!(await open({ talk_provider: "nextoffy" }, "ready", { language })).includes('class="note"'), language);
     }
     const own = await open({}, "not_connected", { path: "/settings?own=1" });
     assert.match(own, /name="talk_provider" value="openai" checked/);
@@ -255,6 +258,33 @@ test("the first time one button is enough; a key for NextOffy is not asked for",
     // A key saved earlier goes on working and can be removed.
     const saved = await open({ nextoffy_key: "noa_secret_1234" }, null);
     assert.ok(saved.includes('name="remove" value="nextoffy_key"') && !saved.includes('class="ai-state"'));
+  } finally {
+    delete process.env.NEXTOFFY_AI_URL;
+  }
+});
+
+test("a save that works says what to do first and leads back to NextOffy", async () => {
+  process.env.NEXTOFFY_AI_URL = "http://127.0.0.1:1/ai/v1";
+  try {
+    const key = sessionKey("secret");
+    const save = async (language, state, form) => {
+      const value = signSession(key, { installation: INSTALLATION, user: "u1", name: "Jay", language }, 1000);
+      const store = { get: async () => ({}), update: async (_, changes) => changes };
+      const handle = settingsHandler({ store, appId: APP, secret: "secret", nextoffyUrl: "https://n", now: () => 1000_000, prices: async () => null, balance: async () => state });
+      const body = new URLSearchParams({ csrf: csrfToken(key, readSession(key, value, 1000)), ...form }).toString();
+      const request = Object.assign((async function* () { yield Buffer.from(body); })(), { url: "/settings", method: "POST", headers: { cookie: `haiku_settings=${value}` } });
+      const response = { writeHead(status) { this.status = status; }, end(text) { this.body = text; } };
+      await handle(request, response);
+      assert.equal(response.status, 200);
+      return response.body;
+    };
+    const all = { talk_provider: "nextoffy", hear_provider: "nextoffy", speak_provider: "nextoffy", save: "1" };
+    for (const language of ["en", "zh", "ja", "ko", "es", "fr", "de", "it"]) {
+      const done = await save(language, "ready", all);
+      assert.match(done, /<div class="note"><b>✓ [^<]+<\/b>.+<li>.+<a class="button" href="https:\/\/n">[^<]+<\/a>/, language);
+      assert.ok(!(await save(language, "balance_empty", all)).includes('href="https://n"'), language);
+    }
+    assert.ok(!(await save("en", "ready", { remove: "openai_key" })).includes('href="https://n"'));
   } finally {
     delete process.env.NEXTOFFY_AI_URL;
   }

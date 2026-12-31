@@ -18,9 +18,9 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { TALK, offeredOf, talkProvider } from "../bot-ai/chat.mjs";
-import { AI_STYLE, firstPage, jobPart, keysFrom, mask, modelPart, pricesPart } from "../bot-ai/page.mjs";
+import { AI_STYLE, donePart, firstPage, jobPart, keysFrom, mask, modelPart, pricesPart, welcomePart } from "../bot-ai/page.mjs";
 import { priceReader } from "../bot-ai/prices.mjs";
-import { firstTime, stateText } from "../bot-ai/setup.mjs";
+import { firstTime, newcomer, stateText } from "../bot-ai/setup.mjs";
 import { FIELDS } from "./settings-store.mjs";
 
 export const PATH = "/settings";
@@ -150,8 +150,8 @@ button{font:inherit;padding:10px 16px;border-radius:10px;border:0;background:#5b
 button.link{background:none;color:#d70015;padding:4px;margin:0}.note{background:#eef6ee;padding:10px;border-radius:10px}.warning{background:#fff4e5}
 ${AI_STYLE}`;
 
-/** The settings page (or a message page when `message` alone is given). */
-export function renderPage({ lang = "en", session, csrf, values = {}, listed, state, first, notice, warning, message }) {
+/** The settings page (or a message page when `message` alone is given). `done`: saved, and where NextOffy is. */
+export function renderPage({ lang = "en", session, csrf, values = {}, listed, state, first, welcome, done, notice, warning, message }) {
   const t = TEXT[lang];
   const head = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(t.title)}</title><style>${STYLE}</style></head><body><h1>${escape(t.title)}</h1>`;
   if (message) return `${head}<p>${escape(message)}</p></body></html>`;
@@ -160,7 +160,7 @@ export function renderPage({ lang = "en", session, csrf, values = {}, listed, st
   const legacyField = (field, label, hint) => values[field]
     ? `<label>${escape(label)}</label><small>${escape(hint)}</small><span class="current">${escape(mask(values[field]))}</span> <button class="link" name="remove" value="${field}" type="submit">${escape(t.remove)}</button>`
     : "";
-  return `${head}<p>${escape(t.intro(session.name))}</p>${notice ? `<p class="note">${escape(notice)}</p>` : ""}${warning ? `<p class="note warning">${escape(warning)}</p>` : ""}
+  return `${head}<p>${escape(t.intro(session.name))}</p>${welcome ? welcomePart({ lang, bot: BOT }) : ""}${done ? donePart({ lang, bot: BOT, saved: t.saved, nextoffyUrl: done }) : ""}${notice ? `<p class="note">${escape(notice)}</p>` : ""}${warning ? `<p class="note warning">${escape(warning)}</p>` : ""}
 <form method="post" action="${PATH}"><input type="hidden" name="csrf" value="${escape(csrf)}">
 ${jobPart(t, { ai: { lang, bot: BOT, state }, job: "talk", list: TALK, current: talkProvider(values), values, part: (provider) => modelPart(t, TALK[provider], values, { lang, listed }), prices: pricesPart(TALK, (provider) => TALK[provider].models, { lang, listed }) })}
 ${legacyField("stt_key", t.stt, t.sttHint)}
@@ -168,10 +168,10 @@ ${legacyField("tts_key", t.tts, t.ttsHint)}
 <button name="save" value="1" type="submit">${escape(t.save)}</button></form></body></html>`;
 }
 
-/** "Saved", and what is still to do before NextOffy AI works. */
-function savedNote(lang, state, used) {
+/** "Saved", and what is still to do before NextOffy AI works, or the way `back`. */
+function savedNote(lang, state, used, back) {
   const { saved } = TEXT[lang];
-  return used && state && state !== "ready" ? { warning: `${saved} ${stateText(lang, state, BOT).title}` } : { notice: saved };
+  return used && state && state !== "ready" ? { warning: `${saved} ${stateText(lang, state, BOT).title}` } : back ? { done: back } : { notice: saved };
 }
 
 /** What a submitted form changes: new keys, the model, or a removal. */
@@ -250,7 +250,7 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
         const values = await store.update(session.installation, changesFrom(form));
         const state = await stateFor(session, values);
         log(`settings: saved for installation ${session.installation}`);
-        send(200, renderPage({ lang, session, csrf: csrfToken(key, session), listed: await prices(), values, state, ...savedNote(lang, state, talkProvider(values) === "nextoffy") }));
+        send(200, renderPage({ lang, session, csrf: csrfToken(key, session), listed: await prices(), values, state, ...savedNote(lang, state, talkProvider(values) === "nextoffy", !form.get("remove") && nextoffyUrl) }));
         return true;
       }
       if (request.method !== "GET") {
@@ -263,7 +263,7 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
       const first = !own && firstTime(values, state);
       // They came for a key of their own: OpenAI's serves every job.
       const shown = own && firstTime(values, state) ? { ...OWN_START, ...values } : values;
-      send(200, renderPage({ lang, session, csrf: csrfToken(key, session), listed, values: shown, state, first }));
+      send(200, renderPage({ lang, session, csrf: csrfToken(key, session), listed, values: shown, state, first, welcome: !own && newcomer(values, state) }));
     } catch (error) {
       log(`settings: ${error.message}`);
       send(500, renderPage({ lang, message: TEXT[lang].error }));

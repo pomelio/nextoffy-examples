@@ -5,14 +5,14 @@
 //   hear   speech to text: a sentence, a recording, or a live stream
 //   speak  text to speech in the call's format, PCM16 LE, 24 kHz, mono
 //
-// NextOffy's models are paid with the balance on my.nextoffy.com, and one key
-// serves all three. With the other providers the bot talks directly, and the
+// NextOffy's models are paid with the balance on my.nextoffy.com, without a
+// key (bot-ai/setup.mjs). With the other providers the bot talks directly, and the
 // owner pays them.
 
 import WebSocket from "ws";
 
 import {
-  OPENAI, PROVIDERS, TALK, api, completionsClient, offersNextoffy, openaiEffort, pick, providerFor, refused, responsesClient, sse, talkProvider,
+  OPENAI, PROVIDERS, TALK, api, completionsClient, hasAccess, offersNextoffy, openaiEffort, pick, providerFor, refused, responsesClient, sse, talkProvider,
 } from "../bot-ai/chat.mjs";
 import { SAMPLE_RATE, guessLanguage, languageCode, speechOptions, wav } from "./lib.mjs";
 import { CommitTranscriber, LiveTranscriber } from "./realtime.mjs";
@@ -50,14 +50,17 @@ export const chosen = (own, offered) => ({ talk: talkProvider(own, offered), hea
 
 /** The provider's name when the owner has not saved its key. */
 export function missingKey(own, job) {
-  const { name, field } = PROVIDERS[chosen(own)[job]];
-  return own[field] ? null : name;
+  const provider = chosen(own)[job];
+  return hasAccess(own, provider) ? null : PROVIDERS[provider].name;
 }
 
 /** Every provider whose key is missing, once. */
 export function missingKeys(own) {
   return [...new Set(["talk", "hear", "speak"].map((job) => missingKey(own, job)).filter(Boolean))];
 }
+
+/** Some of the work is paid with the owner's NextOffy balance, without a key. */
+export const balanceUsed = (own) => !own.nextoffy_key && Object.values(chosen(own)).includes("nextoffy");
 
 /** Captions are translated by the provider's quickest model. A NextOffy key
  * may be limited to some models, so there it is the one the owner chose. */

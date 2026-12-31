@@ -22,17 +22,17 @@ Each owner brings their own keys, so they pay for what their calls use and the b
 
 | Provider | LLM | Speech to text | Text to speech | Paid |
 |---|---|---|---|---|
-| NextOffy (one key for all three) | GLM 5.3 Flash, DeepSeek V4.1 Flash | Qwen3-ASR | Ming 3.0 TTS, Qwen3-TTS, MOSS-TTS 1.5 | from the balance on my.nextoffy.com |
+| NextOffy (no key: set up once on my.nextoffy.com) | GLM 5.3 Flash, DeepSeek V4.1 Flash | Qwen3-ASR | Ming 3.0 TTS, Qwen3-TTS, MOSS-TTS 1.5 | from the balance on my.nextoffy.com |
 | OpenAI | GPT-6.1 Terra, GPT-6 Luna, GPT-6.2 Sol | GPT Transcribe | GPT Realtime 2.1 mini, reading the text aloud | to OpenAI |
 | Anthropic | Claude Haiku, Sonnet, Opus 5.5 | – | – | to Anthropic |
 | ElevenLabs | – | Scribe v2 | Flash v2.5 | to ElevenLabs |
 
-`engines.mjs` turns the choice into the three jobs. The rest of the bot is written against the Anthropic SDK's `messages.create` and `messages.stream`; `../bot-ai/chat.mjs` gives the other providers the same two calls. NextOffy's models work in NextOffy's own bots only: each call carries the owner's key and a ten-minute pass the bot gets with `createAiPass`. Below, “Claude” and “ElevenLabs” stand for whichever provider the owner chose.
+`engines.mjs` turns the choice into the three jobs. The rest of the bot is written against the Anthropic SDK's `messages.create` and `messages.stream`; `../bot-ai/chat.mjs` gives the other providers the same two calls. NextOffy's models work in NextOffy's own bots only: each call carries a ten-minute pass the bot gets with `createAiPass`, and the owner has allowed the bot to use their balance on my.nextoffy.com (`../bot-ai/setup.mjs`; a key saved before that goes on working). Below, “Claude” and “ElevenLabs” stand for whichever provider the owner chose.
 
 ## How a call goes
 
 ```
-caller ──► NextOffy ──call.ringing──► bot (keys saved?) ──calls.answer──► NextOffy
+caller ──► NextOffy ──call.ringing──► bot (set up?)     ──calls.answer──► NextOffy
                                                                               │
           caller's voice  ◄── stream 1, 20 ms PCM ── wss://…/media (nextoffy.media.2)
           bot's voice     ──► stream 4, 20 ms PCM ──►         │
@@ -40,7 +40,7 @@ caller ──► NextOffy ──call.ringing──► bot (keys saved?) ──ca
  voice detector → ElevenLabs speech to text → Claude (streamed) → ElevenLabs text to speech
 ```
 
-1. **Ringing.** While the bot is in the bot ball, NextOffy sends `call.ringing` `{call, conversation, caller {id, name}, answer_deadline, video}` and waits **5 seconds** before ringing the owner's devices. If a key for a provider the owner chose is missing, their devices ring as usual and the bot tells them on a card which key is missing (`problems.mjs`). It says so too when they put it in the bot ball without the keys, when `calls.answer` is refused, and when a provider fails in a call. An empty NextOffy balance says where to top up.
+1. **Ringing.** While the bot is in the bot ball, NextOffy sends `call.ringing` `{call, conversation, caller {id, name}, answer_deadline, video}` and waits **5 seconds** before ringing the owner's devices. If NextOffy AI is not set up (or paused, empty, at its limit), or a key for another provider the owner chose is missing, their devices ring as usual and the bot tells them on a card what is missing, with a link (`problems.mjs`). It says so too when they put it in the bot ball without the keys, when `calls.answer` is refused, and when a provider fails in a call. An empty NextOffy balance says where to top up.
 2. **Answering.** `calls.answer {call}` with a fresh `requestId`. NextOffy joins the bot to the call as a participant and opens a WebSocket to `media_url` with subprotocol `nextoffy.media.2`, signed like webhooks (over `installation.session`). If the owner joins the call from one of their devices, they take over and the bot's media ends.
 3. **The start frame** names the call (`meeting`), the `installation`, the `owner`, the bot's `participant` id, and its `streams`:
    - `{id: 1, kind: "audio", direction: "from_meeting", source: "mix_minus"}`: everyone but the bot. A caller on speaker may still send its voice back; `echo.mjs` tells it from theirs;
@@ -125,7 +125,7 @@ npm start
 ```
 
 1. Register the bot on [developer.nextoffy.com](https://developer.nextoffy.com) with `manifest.json`. Point its URLs at where this server is reachable (HTTPS and WSS in production).
-2. Install it in NextOffy, choose it in the bot ball, and open **Provider settings** to choose the providers and save their keys. You can also pick a voice from the list, write a greeting, and give instructions. **Start from the template** puts a starting point in the instructions box: what callers may be told about you, what counts as urgent, what to tell urgent callers, important people, and what never to say.
+2. Install it in NextOffy, choose it in the bot ball, and open **Provider settings** to set up NextOffy AI, or choose other providers and save their keys. You can also pick a voice from the list, write a greeting, and give instructions. **Start from the template** puts a starting point in the instructions box: what callers may be told about you, what counts as urgent, what to tell urgent callers, important people, and what never to say.
 3. It is active as soon as it is in the bot ball. Active bots must be available to your account.
 4. Have someone call you. The bot answers within 5 seconds, and your devices don't ring.
 

@@ -4,8 +4,9 @@
 // speak OpenAI's Responses API, or NextOffy's `/ai/v1/chat/completions`.
 //
 // NextOffy's models are paid with the balance on my.nextoffy.com. A call
-// carries the owner's key and the bot's ten-minute pass (`createAiPass`):
-// the key alone works nowhere else.
+// carries the bot's ten-minute pass (`createAiPass`), which says who the owner
+// is; they allowed the bot there with a click (setup.mjs). Owners who saved a
+// key of theirs go on with it: it goes along, and works nowhere else.
 //
 // No packages: the Anthropic SDK stays with the bots that use it.
 
@@ -22,6 +23,7 @@ export async function refusal(service, response) {
 /** NextOffy's own codes, and OpenAI's for an empty account, as HTTP answers. */
 const CODES = {
   invalid_key: 401, invalid_api_key: 401, not_the_owners_key: 403, no_access: 403, bot_not_allowed: 403,
+  not_connected: 403, bot_paused: 403,
   balance_empty: 402, key_limit_reached: 402, insufficient_quota: 402, model_not_available: 404,
   too_many_requests: 429, service_budget_reached: 503,
   // The bot's own fault: the owner's key is fine.
@@ -60,12 +62,12 @@ export const within = (signal, timeout) => {
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * A provider's HTTP API with the owner's key.
+ * A provider's HTTP API with the owner's key; NextOffy's needs none.
  * @param {object} options
  * @param {(fresh: boolean) => Promise<string>} [options.pass] the bot's pass, for NextOffy only
  */
 export function api({ service, url, key, pass, fetch = globalThis.fetch }) {
-  const headers = async (fresh = false) => ({ authorization: `Bearer ${key}`, ...(pass ? { "x-nextoffy-pass": await pass(fresh) } : {}) });
+  const headers = async (fresh = false) => ({ ...(key || !pass ? { authorization: `Bearer ${key}` } : {}), ...(pass ? { "x-nextoffy-pass": await pass(fresh) } : {}) });
   /** `body`: an object for JSON, or a form. Tries again `retries` times when the provider is busy. */
   async function post(path, body, { signal, retries = 0 } = {}) {
     const json = !(body instanceof FormData);
@@ -296,6 +298,9 @@ export function providerFor(own, field, among, usual, offered = offersNextoffy()
   if (among.includes(chosen) && (chosen !== "nextoffy" || offered)) return chosen;
   return own[PROVIDERS[usual].field] || !offered ? usual : "nextoffy";
 }
+
+/** The provider can work for this owner: NextOffy without a key, too. */
+export const hasAccess = (own, provider) => provider === "nextoffy" || Boolean(own[PROVIDERS[provider].field]);
 
 export const talkProvider = (own, offered) => providerFor(own, "talk_provider", Object.keys(TALK), "anthropic", offered);
 

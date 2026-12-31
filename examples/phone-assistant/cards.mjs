@@ -17,6 +17,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
+import { stateMarkdown, stateOf } from "../bot-ai/setup.mjs";
 import { missingKey } from "./engines.mjs";
 import { language as textLanguage } from "./lib.mjs";
 
@@ -209,7 +210,8 @@ export class CardDesk {
       return made;
     } catch (error) {
       this.log(`cards: ${error.message}`);
-      const body = [401, 403].includes(error.status) ? text.refused : error.status === 402 && error.code && /^(balance_empty|key_limit_reached)$/.test(error.code) ? text.topUp : [402, 429].includes(error.status) ? text.credit : error.status === 404 && error.code === "model_not_available" ? text.model : text.failed;
+      const state = stateOf(error);
+      const body = state ? stateMarkdown(textLanguage(own.language), state, text.name) : [401, 403].includes(error.status) ? text.refused : [402, 429].includes(error.status) ? text.credit : error.status === 404 && error.code === "model_not_available" ? text.model : text.failed;
       if (!waiting) return note(body);
       return this.update(installation, waiting.id, markdownOf({ title: text.name, body }));
     }

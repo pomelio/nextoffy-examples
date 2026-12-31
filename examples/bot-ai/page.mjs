@@ -3,6 +3,7 @@
 // that is ticked.
 
 import { PROVIDERS, TALK, offeredOf, pick } from "./chat.mjs";
+import { connectLink, pageText, stateText } from "./setup.mjs";
 import { comparison, priced, stillListed, tokensHint } from "./prices.mjs";
 
 const escape = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -52,17 +53,36 @@ export function keyField(t, { name, field, label, hint, saved }) {
 ${saved ? `<span class="current">${escape(mask(saved))}</span><button class="link" name="remove" value="${field}" type="submit">${escape(t.remove)}</button>` : ""}</div>`;
 }
 
+/** NextOffy AI without a key: whether it is set up, and the way there. */
+function nextoffyPart({ lang, bot, state }) {
+  const t = pageText(lang, bot);
+  const link = (to, label) => `<a href="${escape(to)}">${escape(label)}</a>`;
+  if (state === "ready") return `<p class="ai-ready">✓ ${escape(t.ready)} ${link(AI_PAGE.href, t.manage)}</p>`;
+  if (!state) return `<p>${escape(t.unknown)} ${link(connectLink(), stateText(lang, "not_connected", bot).label)}</p>`;
+  const { title, body, label, link: to } = stateText(lang, state, bot);
+  return `<div class="ai-state"><b>${escape(title)}</b><br>${escape(body)}<br><a class="button" href="${escape(to)}">${escape(label)}</a></div>`;
+}
+
+/** The whole page the first time: one button, and a way to the form for own keys (`ownPath`). */
+export function firstPage({ lang, bot, ownPath }) {
+  const t = pageText(lang, bot);
+  return `<p>${escape(t.lead)}</p><p><a class="button" href="${escape(connectLink())}">${escape(t.use)}</a></p><small>${escape(t.after)}</small>
+<p><a href="${escape(ownPath)}">${escape(t.own)}</a></p>`;
+}
+
 /**
  * One kind of model (talk, hear, speak): the providers, then for the ticked
  * one its key and what else there is to choose (`part`), and last the prices. A provider has one
  * key for everything, so where a job `above` uses it already, the page says
- * so instead of asking again.
+ * so instead of asking again. NextOffy asks for no key (`ai`: `{lang, bot, state}`),
+ * and shows one only to owners who had saved it.
  */
-export function jobPart(t, { job, list, current, values, above = [], part = () => "", prices = "" }) {
+export function jobPart(t, { job, list, current, values, above = [], part = () => "", prices = "", ai = {} }) {
   const offered = offeredOf(list);
   const key = (provider) => {
     const { name, field } = PROVIDERS[provider];
-    const own = `<div class="key-${job}-${provider}">${keyField(t, { name: `${job}_${field}`, field, label: `${name.replace(" (Claude)", "")} ${t.key}`, hint: t[`${provider}Hint`], saved: values[field] })}</div>`;
+    if (provider === "nextoffy" && !values[field]) return `<div class="key-${job}-${provider}">${nextoffyPart(ai)}</div>`;
+    const own = `<div class="key-${job}-${provider}">${keyField(t, { name: `${job}_${field}`, field, label: `${name.replace(" (Claude)", "")} ${t.key}`, hint: provider === "nextoffy" ? pageText(ai.lang, ai.bot).saved : t[`${provider}Hint`], saved: values[field] })}</div>`;
     return above.length ? `${own}<p class="same-${job}-${provider}">${escape(t.sameKey.replace("{provider}", name))}</p>` : own;
   };
   return `<fieldset><legend>${escape(t[job])}</legend><small>${escape(t[`${job}Hint`])}</small>
@@ -88,6 +108,7 @@ const twice = Object.keys(PROVIDERS).flatMap((provider) => [["hear", ["talk"]], 
 /** Without `:has()` everything shows. `.no-elevenlabs`: only while no job uses ElevenLabs. */
 export const AI_STYLE = `fieldset{border:1px solid #d2d2d7;border-radius:14px;padding:4px 14px 16px;margin:20px 0 0;min-width:0}legend{font-weight:700;font-size:18px;padding:0 6px}
 .picks{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.picks label{display:flex;gap:6px;align-items:center;margin:0;font-weight:400;border:1px solid #c7c7cc;border-radius:10px;padding:8px 12px}
+.button{display:inline-block;padding:12px 18px;border-radius:10px;background:#5b5bd6;color:#fff;text-decoration:none;font-weight:600;margin-top:8px}.ai-state{background:#fff4e5;padding:12px;border-radius:10px;margin-top:14px}.ai-ready{color:#1a7f37}
 .picks input{width:auto;margin:0}.picks label:has(:checked){border-color:#5b5bd6;background:#f0f0ff}a{color:#5b5bd6}[class^="same-"]{color:#6e6e73;margin:14px 0 0}
 .prices{margin-top:14px;font-size:14px}.prices summary{cursor:pointer;color:#5b5bd6}.prices table{border-collapse:collapse;width:100%;margin:6px 0}.prices td{padding:6px 6px 6px 0;vertical-align:top;border-top:1px solid #e5e5ea}.prices td:last-child{text-align:right;white-space:nowrap;padding-right:0}
 @supports selector(:has(*)){[class^="of-"],[class^="same-"]{display:none}

@@ -19,8 +19,8 @@ test("errors: the kind and the language of the card", () => {
   assert.equal(errorKind({ status: 401, message: "invalid x-api-key" }), "rejected");
   assert.equal(errorKind({ status: 400, message: "Your credit balance is too low" }), "credit");
   assert.equal(errorKind({ status: 400, message: "bad request" }), "failed");
-  assert.equal(errorKind(refused("NextOffy", 402, "balance_empty")), "balance");
-  assert.equal(errorKind(refused("NextOffy", 402, "key_limit_reached")), "limit");
+  assert.equal(errorKind(refused("NextOffy", 402, "balance_empty")), "balance_empty");
+  assert.equal(errorKind(refused("NextOffy", 402, "key_limit_reached")), "limit_reached");
   assert.equal(errorKind(refused("OpenAI", 429, "insufficient_quota")), "credit");
   assert.equal(errorKind({ status: 429, message: "" }), "busy");
   assert.equal(errorKind(new Error("x")), "failed");
@@ -29,9 +29,10 @@ test("errors: the kind and the language of the card", () => {
     for (const error of [new MissingKey(), { status: 401 }, { status: 402 }, { status: 429 }, {}]) {
       assert.match(errorCard(error, language), /^# [^\n]+\n\n[^{}]+$/);
     }
+    for (const code of ["not_connected", "bot_paused"]) assert.match(errorCard(refused("NextOffy", 403, code), language), /^# [^\n]*Haiku Assistant[^\n]*\n\n[^{}]+\]\(https:\/\/my\.nextoffy\.com\/ai\)\*\*$/, language);
     const [empty, limit] = ["balance_empty", "key_limit_reached"].map((code) => errorCard(refused("NextOffy", 402, code), language));
-    assert.match(empty, /^# [^\n]+\n\n[^{}]+\]\(https:\/\/my\.nextoffy\.com\/ai\/balance\)[^{}]+$/, language);
-    assert.match(limit, /^# [^\n]+\n\n[^{}]+\]\(https:\/\/my\.nextoffy\.com\/ai\)[^{}]+$/, language);
+    assert.match(empty, /^# [^\n]+\n\n[^{}]+\]\(https:\/\/my\.nextoffy\.com\/ai\/balance\)\*\*$/, language);
+    assert.match(limit, /^# [^\n]+\n\n[^{}]+\]\(https:\/\/my\.nextoffy\.com\/ai\)\*\*$/, language);
   }
 });
 

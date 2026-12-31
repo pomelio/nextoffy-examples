@@ -41,12 +41,13 @@ import { CallLog } from "./call-log.mjs";
 import { PhoneCall } from "./call.mjs";
 import { Captions, translate } from "./captions.mjs";
 import { CardDesk, posterText } from "./cards.mjs";
-import { engines, missingKey } from "./engines.mjs";
+import { balanceReader } from "../bot-ai/setup.mjs";
+import { balanceUsed, engines, missingKey } from "./engines.mjs";
 import { greeting, verifySignature } from "./lib.mjs";
 import { MeetingEars, MeetingSeat } from "./meeting.mjs";
 import { MeetingPlan } from "./meeting-plan.mjs";
 import { meetingTurn, phoneTurn } from "./phone-agent.mjs";
-import { Notices, meetingProblem, missedText, missingKeys, missingText, refusedText, serviceText } from "./problems.mjs";
+import { Notices, haltText, meetingProblem, missedText, missingKeys, refusedText, serviceText } from "./problems.mjs";
 import { settingsHandler } from "./settings.mjs";
 import { SettingsStore, settingsKey } from "./settings-store.mjs";
 import * as sources from "./sources.mjs";
@@ -97,7 +98,14 @@ async function ownSettings(installation) {
   }
 }
 
-const ready = (own) => missingKeys(own).length === 0;
+/** What keeps the bot from working for an owner: `{missing}` keys, or the `{state}` of their NextOffy balance; else null. */
+async function halted(installation, own) {
+  const missing = missingKeys(own);
+  if (missing.length) return { missing };
+  const state = balanceUsed(own) ? await balance(installation) : null;
+  return state && state !== "ready" ? { state } : null;
+}
+const why = ({ missing, state }) => (missing ? `no ${missing.join(" or ")} key is saved` : `NextOffy AI is ${state}`);
 
 /** Claude clients for owners' keys, by key. */
 const claudes = new Map();
@@ -113,6 +121,8 @@ const { command, query, aiPass } = botClient({
   privateKey: privateKeyPath ? readFileSync(privateKeyPath) : undefined,
   origin: NEXTOFFY_URL,
 });
+/** Whether an owner's NextOffy balance can be used. */
+const balance = balanceReader({ pass: aiPass, log });
 /** Who talks, hears and speaks for each owner. */
 const ai = engines({ anthropic: claude, pass: aiPass });
 
@@ -164,8 +174,9 @@ const seats = new Set();
 async function sitIn({ installation, meeting }) {
   const own = await ownSettings(installation);
   if (own.meetings === "off") return;
-  if (!ready(own)) {
-    await notices.tell(installation, "missing", missingText(own.language, missingKeys(own)));
+  const halt = await halted(installation, own);
+  if (halt) {
+    await notices.tell(installation, "missing", haltText(own.language, halt));
     return;
   }
   const key = MeetingPlan.key(installation, meeting);
@@ -184,20 +195,22 @@ async function sitIn({ installation, meeting }) {
 
 const plan = new MeetingPlan({ dir: process.env.SETTINGS_DIR ?? "./data", go: sitIn, log });
 
-/** Working for its owner without the keys: say which are missing. */
+/** Working for its owner without the keys or a balance: say what to do. */
 async function checkKeys({ installation, data }) {
   if (data?.state !== "active" || !data.active_mode?.length) return notices.forget(installation, "missing");
   const own = await ownSettings(installation);
-  if (!ready(own)) await notices.tell(installation, "missing", missingText(own.language, missingKeys(own)));
+  const halt = await halted(installation, own);
+  if (halt) await notices.tell(installation, "missing", haltText(own.language, halt));
 }
 
 async function onEvent(event) {
   const data = event.data ?? {};
   if (event.type === "call.ringing") {
     const own = await ownSettings(event.installation);
-    if (!ready(own)) {
-      log(`a call rings, but no ${missingKeys(own).join(" or ")} key is saved: letting it ring`);
-      await notices.tell(event.installation, "missed", missedText(own.language, missingKeys(own), data.caller?.name));
+    const halt = await halted(event.installation, own);
+    if (halt) {
+      log(`a call rings, but ${why(halt)}: letting it ring`);
+      await notices.tell(event.installation, "missed", missedText(own.language, halt, data.caller?.name));
       return;
     }
     if (data.video) log("a video call: answering with voice only");
@@ -290,7 +303,7 @@ function listen(ws, start, own) {
       tag,
       failed: (service, error, job) => {
         tag(`${service}: ${error.message}`);
-        void tell(job === "hear" ? "captions" : "translation", { service, status: error.status });
+        void tell(job === "hear" ? "captions" : "translation", { service, status: error.status, code: error.code });
       },
     }),
     prepare() {
@@ -308,7 +321,7 @@ function takeSeat(ws, start, own) {
   const { installation, meeting } = start;
   const talk = ai.talk(installation, own);
   const voice = ai.speak(installation, own);
-  const tell = (service, error) => notices.tell(installation, "meeting", meetingProblem(own.language ?? start.owner?.language, "meeting", { service, status: /credit balance/i.test(error.message) ? 402 : error.status }));
+  const tell = (service, error) => notices.tell(installation, "meeting", meetingProblem(own.language ?? start.owner?.language, "meeting", { service, status: /credit balance/i.test(error.message) ? 402 : error.status, code: error.code }));
   const make = captionsFor({ installation, own, me: start.participant, always: true, tag });
   new MeetingSeat({
     ws,
@@ -325,7 +338,7 @@ function takeSeat(ws, start, own) {
     captions(send, heard, fault) {
       const captions = make(send, heard);
       // Without a translation it goes on; without its ears it doesn't.
-      captions.failed = (service, error, job) => (job === "hear" ? fault(service, error) : notices.tell(installation, "translation", meetingProblem(own.language, "translation", { service, status: error.status })));
+      captions.failed = (service, error, job) => (job === "hear" ? fault(service, error) : notices.tell(installation, "translation", meetingProblem(own.language, "translation", { service, status: error.status, code: error.code })));
       return captions;
     },
     speak: (text, signal) => voices.speak({ installation, engine: voice, voice: own.voice, text, signal }),
@@ -365,6 +378,7 @@ async function onMedia(ws) {
     return;
   }
   const own = await ownSettings(start.installation);
+  const halt = ws.protocol === BESIDE ? null : await halted(start.installation, own);
   ws.off("message", keep);
   const handOn = () => early.splice(0).forEach(([data, isBinary]) => ws.emit("message", data, isBinary));
   if (ws.protocol === BESIDE) {
@@ -372,12 +386,12 @@ async function onMedia(ws) {
     return handOn();
   }
   const seat = seats.has(MeetingPlan.key(start.installation, start.meeting));
-  if (seat && ready(own)) {
+  if (seat && !halt) {
     takeSeat(ws, start, own);
     return handOn();
   }
-  if (!ready(own)) {
-    log("media socket opened, but the keys are gone: hanging up");
+  if (halt) {
+    log(`media socket opened, but ${why(halt)}: hanging up`);
     await (seat ? call("meetings.leave", { installation: start.installation, meeting: start.meeting }) : call("calls.leave", { installation: start.installation, call: start.meeting })).catch(() => {});
     ws.close(1000);
     return;
@@ -422,18 +436,19 @@ const settingsRoutes = settingsHandler({
   secret: SECRET,
   nextoffyUrl: NEXTOFFY_URL,
   log,
+  balance: (installation) => balance(installation, { fresh: true }),
   // Make the greeting's audio now, so the next call plays it at once.
-  saved(installation, own, ownerName) {
+  async saved(installation, own, ownerName) {
     notices.forget(installation, "missing");
     notices.forget(installation, "missed");
-    if (!ready(own)) return;
+    if (await halted(installation, own)) return;
     const text = greeting({ ownerName, custom: own.greeting, language: own.language });
     const voice = ai.speak(installation, own);
     voices.prepare({ installation, engine: voice, voice: own.voice, text, kind: "greeting" }).then(
       () => log(`greeting audio ready for installation ${installation}`),
       (error) => {
         log(`greeting audio for installation ${installation}: ${error.message}`);
-        return notices.tell(installation, "key", serviceText(own.language, { service: voice.service, status: error.status }));
+        return notices.tell(installation, "key", serviceText(own.language, { service: voice.service, status: error.status, code: error.code }));
       },
     );
   },

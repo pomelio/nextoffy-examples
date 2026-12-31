@@ -18,11 +18,16 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { TALK, offeredOf, talkProvider } from "../bot-ai/chat.mjs";
-import { AI_STYLE, jobPart, keysFrom, mask, modelPart, pricesPart } from "../bot-ai/page.mjs";
+import { AI_STYLE, firstPage, jobPart, keysFrom, mask, modelPart, pricesPart } from "../bot-ai/page.mjs";
 import { priceReader } from "../bot-ai/prices.mjs";
+import { firstTime, stateText } from "../bot-ai/setup.mjs";
 import { FIELDS } from "./settings-store.mjs";
 
 export const PATH = "/settings";
+/** The whole form, for owners with keys of their own. */
+const OWN_PATH = `${PATH}?own=1`;
+const BOT = "Haiku Assistant";
+const OWN_START = { talk_provider: "openai" };
 const COOKIE = "haiku_settings";
 const SESSION_SECONDS = 30 * 60;
 const MAX_FORM_BYTES = 16 * 1024;
@@ -105,7 +110,6 @@ const TEXT = {
     provider: "Provider",
     model: "Model",
     key: "API key",
-    nextoffyHint: "Create it on {link}. It is paid from your balance there and works only in NextOffy's own bots.",
     openaiHint: "Create it at platform.openai.com. You pay OpenAI directly.",
     anthropicHint: "Create it at platform.claude.com. You pay Anthropic directly.",
     talk: "LLM",
@@ -143,24 +147,31 @@ h1{font-size:22px}label{display:block;font-weight:600;margin-top:18px}small{disp
 input,select{width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid #c7c7cc;border-radius:10px;margin-top:6px}
 .row{display:flex;gap:8px;align-items:center}.row input{flex:1}.current{color:#6e6e73;font-size:14px}
 button{font:inherit;padding:10px 16px;border-radius:10px;border:0;background:#5b5bd6;color:#fff;margin-top:20px}
-button.link{background:none;color:#d70015;padding:4px;margin:0}.note{background:#eef6ee;padding:10px;border-radius:10px}
+button.link{background:none;color:#d70015;padding:4px;margin:0}.note{background:#eef6ee;padding:10px;border-radius:10px}.warning{background:#fff4e5}
 ${AI_STYLE}`;
 
 /** The settings page (or a message page when `message` alone is given). */
-export function renderPage({ lang = "en", session, csrf, values = {}, listed, notice, message }) {
+export function renderPage({ lang = "en", session, csrf, values = {}, listed, state, first, notice, warning, message }) {
   const t = TEXT[lang];
   const head = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(t.title)}</title><style>${STYLE}</style></head><body><h1>${escape(t.title)}</h1>`;
   if (message) return `${head}<p>${escape(message)}</p></body></html>`;
+  if (first) return `${head}${firstPage({ lang, bot: BOT, ownPath: OWN_PATH })}</body></html>`;
   // Keys Haiku no longer uses: shown only so they can be removed.
   const legacyField = (field, label, hint) => values[field]
     ? `<label>${escape(label)}</label><small>${escape(hint)}</small><span class="current">${escape(mask(values[field]))}</span> <button class="link" name="remove" value="${field}" type="submit">${escape(t.remove)}</button>`
     : "";
-  return `${head}<p>${escape(t.intro(session.name))}</p>${notice ? `<p class="note">${escape(notice)}</p>` : ""}
+  return `${head}<p>${escape(t.intro(session.name))}</p>${notice ? `<p class="note">${escape(notice)}</p>` : ""}${warning ? `<p class="note warning">${escape(warning)}</p>` : ""}
 <form method="post" action="${PATH}"><input type="hidden" name="csrf" value="${escape(csrf)}">
-${jobPart(t, { job: "talk", list: TALK, current: talkProvider(values), values, part: (provider) => modelPart(t, TALK[provider], values, { lang, listed }), prices: pricesPart(TALK, (provider) => TALK[provider].models, { lang, listed }) })}
+${jobPart(t, { ai: { lang, bot: BOT, state }, job: "talk", list: TALK, current: talkProvider(values), values, part: (provider) => modelPart(t, TALK[provider], values, { lang, listed }), prices: pricesPart(TALK, (provider) => TALK[provider].models, { lang, listed }) })}
 ${legacyField("stt_key", t.stt, t.sttHint)}
 ${legacyField("tts_key", t.tts, t.ttsHint)}
 <button name="save" value="1" type="submit">${escape(t.save)}</button></form></body></html>`;
+}
+
+/** "Saved", and what is still to do before NextOffy AI works. */
+function savedNote(lang, state, used) {
+  const { saved } = TEXT[lang];
+  return used && state && state !== "ready" ? { warning: `${saved} ${stateText(lang, state, BOT).title}` } : { notice: saved };
 }
 
 /** What a submitted form changes: new keys, the model, or a removal. */
@@ -190,8 +201,10 @@ async function readForm(request) {
 }
 
 /** The settings routes; returns false for a request that is not one. */
-export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = globalThis.fetch, now = () => Date.now(), log = () => {}, prices = priceReader() }) {
+export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = globalThis.fetch, now = () => Date.now(), log = () => {}, prices = priceReader(), balance = async () => null }) {
   const key = sessionKey(secret);
+  /** Whether NextOffy AI works for them; with a key of theirs it is not asked. */
+  const stateFor = (session, values) => (values.nextoffy_key ? null : balance(session.installation));
   return async (request, response) => {
     const url = new URL(request.url ?? "/", "http://bot.local");
     if (url.pathname !== PATH) return false;
@@ -235,8 +248,9 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
           return true;
         }
         const values = await store.update(session.installation, changesFrom(form));
+        const state = await stateFor(session, values);
         log(`settings: saved for installation ${session.installation}`);
-        send(200, renderPage({ lang, session, csrf: csrfToken(key, session), listed: await prices(), values, notice: TEXT[lang].saved }));
+        send(200, renderPage({ lang, session, csrf: csrfToken(key, session), listed: await prices(), values, state, ...savedNote(lang, state, talkProvider(values) === "nextoffy") }));
         return true;
       }
       if (request.method !== "GET") {
@@ -244,7 +258,12 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
         return true;
       }
       const values = await store.get(session.installation);
-      send(200, renderPage({ lang, session, csrf: csrfToken(key, session), listed: await prices(), values }));
+      const [state, listed] = await Promise.all([stateFor(session, values), prices()]);
+      const own = url.searchParams.has("own");
+      const first = !own && firstTime(values, state);
+      // They came for a key of their own: OpenAI's serves every job.
+      const shown = own && firstTime(values, state) ? { ...OWN_START, ...values } : values;
+      send(200, renderPage({ lang, session, csrf: csrfToken(key, session), listed, values: shown, state, first }));
     } catch (error) {
       log(`settings: ${error.message}`);
       send(500, renderPage({ lang, message: TEXT[lang].error }));

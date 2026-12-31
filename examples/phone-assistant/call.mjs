@@ -287,7 +287,7 @@ export class PhoneCall {
   fault(service, error, what) {
     this.log(`${what}: ${error.message}`);
     // Anthropic says "out of credit" with a 400.
-    this.problem ??= { service, status: /credit balance/i.test(error.message) ? 402 : error.status };
+    this.problem ??= { service, status: /credit balance/i.test(error.message) ? 402 : error.status, code: error.code };
   }
 
   /** One turn: understand the caller, think, and speak the reply. */

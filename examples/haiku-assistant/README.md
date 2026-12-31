@@ -1,7 +1,7 @@
 # Haiku Assistant: a NextOffy bot with Claude Haiku
 
 A small Node.js **passive** bot (`"mode": "passive"`): it answers what its owner asks from the bot ball, in chats and meetings, with **Claude Haiku 5.5**
-(`claude-haiku-5-5`). It receives text questions, so each owner's own key is all it needs, for **Anthropic**, **OpenAI** or **NextOffy** (a key from my.nextoffy.com, paid from the balance there; `../bot-ai/chat.mjs` gives all three the same calls, and `NEXTOFFY_AI_URL` is where NextOffy's models are); the bot has none itself, and tells an owner without a key on a card. Available on-device dictation on iPhone, iPad and Mac can turn speech into text.
+(`claude-haiku-5-5`). It receives text questions, so each owner's **NextOffy** balance (set up once on my.nextoffy.com, without a key; `../bot-ai/setup.mjs`) or their own **Anthropic** or **OpenAI** key is all it needs (`../bot-ai/chat.mjs` gives all three the same calls, and `NEXTOFFY_AI_URL` is where NextOffy's models are); the bot has none itself, and tells an owner who has set up nothing on a card, with a link. Available on-device dictation on iPhone, iPad and Mac can turn speech into text.
 
 NextOffy delivers signed events to the bot's Webhook. The bot runs commands through GraphQL. It receives no chat
 messages of its own accord. Asked in a chat, Claude can read the conversation and answer on a card; asked for a reply,

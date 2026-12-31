@@ -38,7 +38,8 @@ import { setTimeout as pause } from "node:timers/promises";
 import Anthropic from "@anthropic-ai/sdk";
 import { WebSocketServer } from "ws";
 
-import { OPENAI, PROVIDERS, TALK, api, completionsClient, pick, responsesClient, talkProvider } from "../bot-ai/chat.mjs";
+import { OPENAI, PROVIDERS, TALK, api, completionsClient, hasAccess, pick, responsesClient, talkProvider } from "../bot-ai/chat.mjs";
+import { balanceReader } from "../bot-ai/setup.mjs";
 import { verifySignature } from "./lib.mjs";
 import { MissingKey, errorCard, errorKind, languageOf } from "./errors.mjs";
 import { StageRecorder, clipToMp4, parseAudioFrame } from "./clip.mjs";
@@ -71,13 +72,13 @@ async function settingsOf(installation) {
   return installation ? settings.get(installation) : {};
 }
 
-/** The client and model an installation's owner chose, with their own key;
- * throws `MissingKey` when they saved none. */
+/** The client and model an installation's owner chose, with their own key
+ * or NextOffy's balance; throws `MissingKey` when they saved none. */
 async function modelFor(installation) {
   const own = await settingsOf(installation);
   const provider = talkProvider(own);
   const { name, field } = PROVIDERS[provider];
-  if (!own[field]) throw new MissingKey(name);
+  if (!hasAccess(own, provider)) throw new MissingKey(name);
   const model = pick(TALK[provider], own);
   // Their reasoning counts as part of the answer.
   const maxTokens = 4000;
@@ -365,6 +366,7 @@ const settingsRoutes = settingsHandler({
       secret: SECRET,
       nextoffyUrl: process.env.NEXTOFFY_URL ?? "http://localhost:53173",
       log,
+      balance: (installation) => balance(installation, { fresh: true }),
     });
 
 const appId = process.env.BOT_APP_ID;
@@ -373,6 +375,9 @@ const privateKey = privateKeyPath ? readFileSync(privateKeyPath) : undefined;
 const { command: call, query, aiPass } = botClient({
   appId, secret: SECRET, privateKey, origin: process.env.NEXTOFFY_URL ?? "http://localhost:53173",
 });
+
+/** Whether an owner's NextOffy balance can be used. */
+const balance = balanceReader({ pass: aiPass, log });
 
 const handleEvent = eventHandler(call, query);
 const inbox = process.env.BOT_WEBHOOK_DB

@@ -87,6 +87,20 @@ test("NextOffy: a phone turn carries the key and the pass, and a hang-up is hear
   assert.equal(body.tools[0].function.name, "end_call");
 });
 
+test("NextOffy: without a key the pass is enough, for talking, hearing and speaking", async () => {
+  asked.length = 0;
+  const { nextoffy_key: _, ...own } = NEXTOFFY;
+  assert.deepEqual(missingKeys(own), []);
+  answer = () => ({ status: 403, body: { error: { code: "not_connected", message: "no" } } });
+  const talk = make().talk("i1", own);
+  const error = await talk.client.messages.create({ model: talk.model, max_tokens: 5, messages: [{ role: "user", content: "x" }] }).catch((thrown) => thrown);
+  assert.deepEqual([error.status, error.code], [403, "not_connected"]);
+  assert.equal(asked.length, 1);
+  assert.equal("authorization" in asked[0].headers, false);
+  assert.equal(asked[0].headers["x-nextoffy-pass"], "pass-1");
+  for (const service of ["NextOffy", "OpenAI"]) assert.match(serviceText("en", { service, status: 401 }), /refused your API key/);
+});
+
 test("NextOffy: an expired pass is renewed once; an empty balance is a 402 that says where to top up", async () => {
   asked.length = 0;
   answer = ({ headers }) => (headers["x-nextoffy-pass"] === "pass-2"

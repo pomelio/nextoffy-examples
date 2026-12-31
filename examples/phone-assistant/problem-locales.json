@@ -18,7 +18,7 @@
     "whyMissing": "Your {keys} API key is not saved. Add it in Provider settings.",
     "topUp": "⚠️ {service} stopped{status}: your balance is used up, or your key has reached its limit. Top up or raise the limit on my.nextoffy.com → AI. Until then, callers may hear nothing.",
     "whyTopUp": "{service} stopped{status}: your balance is used up, or your key has reached its limit. Top up or raise the limit on my.nextoffy.com → AI.",
-    "model": "⚠️ {service} does not offer the chosen model to your key{status}. Choose another in Provider settings, or allow it for the key."
+    "model": "⚠️ {service} does not offer the chosen model{status}, or your key may not use it. Choose another in Provider settings."
   },
   "zh": {
     "and": " 和 ",
@@ -39,7 +39,7 @@
     "whyMissing": "没有保存 {keys} 的 API key。请在「服务商设置」里填写。",
     "topUp": "⚠️ {service} 停止了服务{status}：余额用完了，或 key 到了额度上限。请在 my.nextoffy.com → AI 充值或调高额度。在这之前，来电者可能什么都听不到。",
     "whyTopUp": "{service} 停止了服务{status}：余额用完了，或 key 到了额度上限。请在 my.nextoffy.com → AI 充值或调高额度。",
-    "model": "⚠️ 你的 key 不能使用 {service} 的这个模型{status}。请在「服务商设置」里换一个，或让 key 可以使用它。"
+    "model": "⚠️ {service} 目前不提供所选的模型{status}，或你的密钥无权使用它。请在服务商设置里换一个。"
   },
   "ja": {
     "and": " と ",
@@ -60,7 +60,7 @@
     "whyMissing": "{keys} の API キーが保存されていません。プロバイダー設定で追加してください。",
     "topUp": "⚠️ {service} が停止しました{status}。残高がなくなったか、キーが上限に達しました。my.nextoffy.com → AI でチャージするか、上限を上げてください。それまで、相手には何も聞こえない可能性があります。",
     "whyTopUp": "{service} が停止しました{status}。残高がなくなったか、キーが上限に達しました。my.nextoffy.com → AI でチャージするか、上限を上げてください。",
-    "model": "⚠️ このキーでは、選択した {service} のモデルを使用できません{status}。プロバイダー設定で別のモデルを選ぶか、キーに許可してください。"
+    "model": "⚠️ 選択したモデルを {service} が提供していないか{status}、キーで使えない可能性があります。プロバイダー設定で別のモデルを選んでください。"
   },
   "ko": {
     "and": ", ",
@@ -81,7 +81,7 @@
     "whyMissing": "{keys} API 키가 저장되어 있지 않습니다. 제공업체 설정에서 추가하세요.",
     "topUp": "⚠️ {service} 사용이 중지되었습니다{status}. 잔액이 없거나 키가 한도에 도달했습니다. my.nextoffy.com → AI에서 충전하거나 한도를 올려 주세요. 그때까지 상대방에게 아무 소리도 들리지 않을 수 있습니다.",
     "whyTopUp": "{service} 사용이 중지되었습니다{status}. 잔액이 없거나 키가 한도에 도달했습니다. my.nextoffy.com → AI에서 충전하거나 한도를 올려 주세요.",
-    "model": "⚠️ 이 키로는 선택한 {service} 모델을 사용할 수 없습니다{status}. 제공업체 설정에서 다른 모델을 선택하거나 키에 허용해 주세요."
+    "model": "⚠️ {service}에서 선택한 모델을 제공하지 않거나{status}, 키에 사용 권한이 없을 수 있습니다. 제공업체 설정에서 다른 모델을 선택하세요."
   },
   "es": {
     "and": " y ",
@@ -102,7 +102,7 @@
     "whyMissing": "Falta guardar tu clave API de {keys}. Añádela en Ajustes del proveedor.",
     "topUp": "⚠️ {service} se ha detenido{status}: no te queda saldo o tu clave ha llegado a su límite. Recarga o sube el límite en my.nextoffy.com → AI. Hasta entonces, puede que quien llame no oiga nada.",
     "whyTopUp": "{service} se ha detenido{status}: no te queda saldo o tu clave ha llegado a su límite. Recarga o sube el límite en my.nextoffy.com → AI.",
-    "model": "⚠️ Tu clave no puede usar el modelo elegido de {service}{status}. Elige otro en Ajustes del proveedor o permítelo en la clave."
+    "model": "⚠️ {service} no ofrece el modelo elegido{status}, o tu clave no puede usarlo. Elige otro en los ajustes del proveedor."
   },
   "fr": {
     "and": " et ",
@@ -123,7 +123,7 @@
     "whyMissing": "Votre clé API {keys} n’est pas enregistrée. Ajoutez-la dans les réglages du fournisseur.",
     "topUp": "⚠️ {service} s’est arrêté{status} : votre solde est épuisé ou votre clé a atteint sa limite. Rechargez ou relevez la limite sur my.nextoffy.com → AI. D’ici là, vos correspondants risquent de ne rien entendre.",
     "whyTopUp": "{service} s’est arrêté{status} : votre solde est épuisé ou votre clé a atteint sa limite. Rechargez ou relevez la limite sur my.nextoffy.com → AI.",
-    "model": "⚠️ Votre clé ne donne pas accès au modèle {service} choisi{status}. Choisissez-en un autre dans les réglages du fournisseur ou autorisez-le pour la clé."
+    "model": "⚠️ {service} ne propose pas le modèle choisi{status}, ou votre clé n’y a pas accès. Choisissez-en un autre dans les réglages du fournisseur."
   },
   "de": {
     "and": " und ",
@@ -144,7 +144,7 @@
     "whyMissing": "Dein API-Schlüssel für {keys} ist nicht gespeichert. Füge ihn in den Anbietereinstellungen hinzu.",
     "topUp": "⚠️ {service} hat angehalten{status}: Dein Guthaben ist aufgebraucht, oder dein Schlüssel hat sein Limit erreicht. Lade auf my.nextoffy.com → AI auf oder erhöhe das Limit. Bis dahin hören Anrufende vielleicht nichts.",
     "whyTopUp": "{service} hat angehalten{status}: Dein Guthaben ist aufgebraucht, oder dein Schlüssel hat sein Limit erreicht. Lade auf my.nextoffy.com → AI auf oder erhöhe das Limit.",
-    "model": "⚠️ Dein Schlüssel darf das gewählte Modell von {service} nicht nutzen{status}. Wähle in den Anbietereinstellungen ein anderes oder erlaube es für den Schlüssel."
+    "model": "⚠️ {service} bietet das gewählte Modell nicht an{status}, oder dein Schlüssel darf es nicht nutzen. Wähle ein anderes in den Anbietereinstellungen."
   },
   "it": {
     "and": " e ",
@@ -165,6 +165,6 @@
     "whyMissing": "La tua chiave API {keys} non è salvata. Aggiungila nelle Impostazioni del fornitore.",
     "topUp": "⚠️ {service} si è fermato{status}: il saldo è esaurito o la chiave ha raggiunto il limite. Ricarica o aumenta il limite su my.nextoffy.com → AI. Fino ad allora, chi chiama potrebbe non sentire nulla.",
     "whyTopUp": "{service} si è fermato{status}: il saldo è esaurito o la chiave ha raggiunto il limite. Ricarica o aumenta il limite su my.nextoffy.com → AI.",
-    "model": "⚠️ La tua chiave non può usare il modello scelto di {service}{status}. Scegline un altro nelle Impostazioni del fornitore o consentilo per la chiave."
+    "model": "⚠️ {service} non offre il modello scelto{status}, o la tua chiave non può usarlo. Scegline un altro nelle impostazioni del fornitore."
   }
 }

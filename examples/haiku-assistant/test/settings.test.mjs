@@ -223,3 +223,39 @@ test("the owner picks a provider and a model; errors name that provider", async 
     delete process.env.NEXTOFFY_AI_URL;
   }
 });
+
+test("the first time one button is enough; a key for NextOffy is not asked for", async () => {
+  process.env.NEXTOFFY_AI_URL = "http://127.0.0.1:1/ai/v1";
+  try {
+    const key = sessionKey("secret");
+    const open = async (values, state, { path = "/settings", language = "en" } = {}) => {
+      const cookie = signSession(key, { installation: INSTALLATION, user: "u1", name: "Jay", language }, 1000);
+      const store = { get: async () => values, update: async (_, changes) => changes };
+      const handle = settingsHandler({ store, appId: APP, secret: "secret", nextoffyUrl: "https://n", now: () => 1000_000, prices: async () => null, balance: async () => state });
+      const page = exchange("GET", path, { headers: { cookie: `haiku_settings=${cookie}` } });
+      await handle(page.request, page.response);
+      assert.equal(page.response.status, 200);
+      assert.doesNotMatch(page.response.body, /undefined|\{\w+\}(?![;}])(?=<)|<script/);
+      return page.response.body;
+    };
+    for (const language of ["en", "zh", "ja", "ko", "es", "fr", "de", "it"]) {
+      const first = await open({}, "not_connected", { language });
+      assert.match(first, /class="button" href="https:\/\/my\.nextoffy\.com\/ai(\/connect\/[^"]+)?"/);
+      assert.ok(first.includes('href="/settings?own=1"') && !first.includes("<form"), language);
+      for (const state of ["ready", "paused", "balance_empty", "limit_reached", null]) {
+        const page = await open({}, state, { language });
+        assert.ok(page.includes("<form") && !page.includes("nextoffy_key"), `${language} ${state}`);
+        assert.equal(page.includes('class="ai-ready"'), state === "ready");
+        assert.equal(page.includes('class="ai-state"'), Boolean(state) && state !== "ready");
+      }
+    }
+    const own = await open({}, "not_connected", { path: "/settings?own=1" });
+    assert.match(own, /name="talk_provider" value="openai" checked/);
+    assert.match(await open({ anthropic_key: "a" }, "not_connected"), /name="talk_provider" value="anthropic" checked/);
+    // A key saved earlier goes on working and can be removed.
+    const saved = await open({ nextoffy_key: "noa_secret_1234" }, null);
+    assert.ok(saved.includes('name="remove" value="nextoffy_key"') && !saved.includes('class="ai-state"'));
+  } finally {
+    delete process.env.NEXTOFFY_AI_URL;
+  }
+});

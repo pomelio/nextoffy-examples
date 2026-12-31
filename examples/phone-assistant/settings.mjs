@@ -18,15 +18,20 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { PROVIDERS, TALK, offeredOf, pick } from "../bot-ai/chat.mjs";
-import { AI_STYLE, jobPart, keyField, keysFrom, modelPart, nameOf, optionOf, pricesPart, selectField } from "../bot-ai/page.mjs";
+import { AI_STYLE, firstPage, jobPart, keyField, keysFrom, modelPart, nameOf, optionOf, pricesPart, selectField } from "../bot-ai/page.mjs";
 import { priceReader, priced, stillListed } from "../bot-ai/prices.mjs";
-import { HEAR, SPEAK, chosen } from "./engines.mjs";
+import { firstTime, stateText } from "../bot-ai/setup.mjs";
+import { HEAR, SPEAK, balanceUsed, chosen, missingKeys } from "./engines.mjs";
 import { FIELDS } from "./settings-store.mjs";
 import { greeting as defaultGreeting, language } from "./lib.mjs";
-import { missingKeys, savedText } from "./problems.mjs";
+import { savedText } from "./problems.mjs";
 import { VOICES, voiceById } from "./voices.mjs";
 
 export const PATH = "/settings";
+/** The whole form, for owners with keys of their own. */
+const OWN_PATH = `${PATH}?own=1`;
+const BOT = "My Secretary";
+const OWN_START = { talk_provider: "openai", hear_provider: "openai", speak_provider: "openai" };
 const COOKIE = "phone_settings";
 const SESSION_SECONDS = 30 * 60;
 const MAX_FORM_BYTES = 16 * 1024;
@@ -110,7 +115,7 @@ const TEXT = {
   en: {
     title: "My Secretary settings",
     intro: (name) => `Signed in from NextOffy as ${name}. These settings are kept by My Secretary's provider, encrypted, for this installation only. NextOffy never sees them.`,
-    how: "Once the keys it needs are saved, your secretary answers your calls and sits in on meetings you haven't joined, for as long as it is in your bot ball. When you are in a meeting it can show live captions there. Without the keys your phone rings as usual.",
+    how: "Once NextOffy AI is set up or your own keys are saved, your secretary answers your calls and sits in on meetings you haven't joined, for as long as it is in your bot ball. When you are in a meeting it can show live captions there. Until then your phone rings as usual.",
     anthropicHint: "Create it at platform.claude.com. You pay Anthropic directly.",
     model: "Model",
     elevenlabsHint: "Create it at elevenlabs.io. You pay ElevenLabs directly.",
@@ -122,7 +127,6 @@ const TEXT = {
     speakHint: "The voice callers hear. Each one speaks the caller's language.",
     provider: "Provider",
     openaiVoiceHint: "OpenAI does not describe its voices; it recommends Marin and Cedar. Its model reads the text itself and may change a word now and then.",
-    nextoffyHint: "Create it on {link}. It is paid from your balance there and works only in NextOffy's own bots.",
     openaiHint: "Create it at platform.openai.com. You pay OpenAI directly.",
     key: "API key",
     sameKey: "Uses the {provider} key above.",
@@ -163,7 +167,7 @@ const TEXT = {
   zh: {
     title: "My Secretary 设置",
     intro: (name) => `已从 NextOffy 以 ${name} 的身份进入。这些设置由 My Secretary 的服务商加密保存，只用于这个安装。NextOffy 看不到。`,
-    how: "需要的 key 都保存后，只要秘书在 bot 球里，就会替你接电话，并在你没到时替你参加会议。你在会议里时，它可以显示实时字幕。没有 key 时，电话照常打给你。",
+    how: "开通 NextOffy AI 或保存自己的 key 后，只要秘书在 bot 球里，就会替你接电话，并在你没到时替你参加会议。你在会议里时，它可以显示实时字幕。在那之前，电话照常打给你。",
     anthropicHint: "在 platform.claude.com 创建，费用直接付给 Anthropic。",
     model: "模型",
     elevenlabsHint: "在 elevenlabs.io 创建，费用直接付给 ElevenLabs。",
@@ -175,7 +179,6 @@ const TEXT = {
     speakHint: "来电者听到的声音。每个声音都会用来电者的语言说话。",
     provider: "服务商",
     openaiVoiceHint: "OpenAI 没有说明各声音的特色，推荐 Marin 和 Cedar。它的模型是自己把文字读出来，偶尔会改动个别字词。",
-    nextoffyHint: "在 {link} 创建。费用从你在那里的余额扣除，只能在 NextOffy 自己的 bot 里使用。",
     openaiHint: "在 platform.openai.com 创建，费用直接付给 OpenAI。",
     key: "API key",
     sameKey: "使用上面的 {provider} key。",
@@ -278,7 +281,8 @@ function voiceField(t, current, lang) {
 
 /** Talk, hear and speak: a provider for each, then its models. The page has
  * no scripts: CSS shows the part of the provider that is ticked. */
-function jobs(t, values, lang, listed) {
+function jobs(t, values, lang, listed, state) {
+  const ai = { lang, bot: BOT, state };
   const cost = { lang, listed };
   const now = chosen(values);
   const voices = (provider) => {
@@ -291,22 +295,23 @@ function jobs(t, values, lang, listed) {
       .map((voice) => optionOf(`${model}/${voice}`, `${nameOf(voice)} — ${modelVoices[`${model}/${voice}`][lang]}`, current)).join("")}</optgroup>`).join(""), hint);
   };
   return [
-    jobPart(t, { job: "talk", list: TALK, current: now.talk, values, part: (provider) => modelPart(t, TALK[provider], values, cost), prices: pricesPart(TALK, (provider) => TALK[provider].models, cost) }),
-    jobPart(t, { job: "hear", list: HEAR, current: now.hear, values, above: ["talk"], prices: pricesPart(HEAR, (provider) => [HEAR[provider].model], cost) }),
-    jobPart(t, { job: "speak", list: SPEAK, current: now.speak, values, above: ["talk", "hear"], part: voices, prices: pricesPart(SPEAK, (provider) => Object.keys(SPEAK[provider].groups), cost) }),
+    jobPart(t, { ai, job: "talk", list: TALK, current: now.talk, values, part: (provider) => modelPart(t, TALK[provider], values, cost), prices: pricesPart(TALK, (provider) => TALK[provider].models, cost) }),
+    jobPart(t, { ai, job: "hear", list: HEAR, current: now.hear, values, above: ["talk"], prices: pricesPart(HEAR, (provider) => [HEAR[provider].model], cost) }),
+    jobPart(t, { ai, job: "speak", list: SPEAK, current: now.speak, values, above: ["talk", "hear"], part: voices, prices: pricesPart(SPEAK, (provider) => Object.keys(SPEAK[provider].groups), cost) }),
   ].join("\n");
 }
 
 /** The settings page (or a message page when `message` alone is given). */
-export function renderPage({ lang = "en", session, csrf, values = {}, listed, notice, warning, message }) {
+export function renderPage({ lang = "en", session, csrf, values = {}, listed, state, first, notice, warning, message }) {
   const t = TEXT[lang];
   const head = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(t.title)}</title><style>${STYLE}</style></head><body><h1>${escape(t.title)}</h1>`;
   if (message) return `${head}<p>${escape(message)}</p></body></html>`;
+  if (first) return `${head}${firstPage({ lang, bot: BOT, ownPath: OWN_PATH })}</body></html>`;
   const text = (field, label, hint, max, { rows = 3, placeholder = "" } = {}) => `<label for="${field}">${escape(label)}</label><small>${escape(hint)}</small>
 <textarea id="${field}" name="${field}" rows="${rows}" maxlength="${max}" placeholder="${escape(placeholder).replace(/\n/g, "&#10;")}">${escape(values[field] ?? "")}</textarea>`;
   return `${head}<p>${escape(t.intro(session.name))}</p><p>${escape(t.how)}</p>${notice ? `<p class="note">${escape(notice)}</p>` : ""}${warning ? `<p class="note warning">${escape(warning)}</p>` : ""}
 <form method="post" action="${PATH}"><input type="hidden" name="csrf" value="${escape(csrf)}">
-${jobs(t, values, lang, listed)}
+${jobs(t, values, lang, listed, state)}
 ${text("greeting", t.greeting, t.greetingHint, MAX_GREETING, { placeholder: greetingTemplate(lang, session.name) })}
 ${text("instructions", t.instructions, t.instructionsHint, MAX_INSTRUCTIONS, { rows: 7, placeholder: TEMPLATE[lang] ?? t.templateText })}
 <input type="hidden" name="meetings_shown" value="1"><label class="check"><input type="checkbox" name="meetings" value="on"${values.meetings === "off" ? "" : " checked"}>${escape(t.meetings)}</label><small>${escape(t.meetingsHint)}</small>
@@ -358,8 +363,10 @@ async function readForm(request) {
 }
 
 /** The settings routes; returns false for a request that is not one. */
-export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = globalThis.fetch, now = () => Date.now(), log = () => {}, saved, prices = priceReader() }) {
+export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = globalThis.fetch, now = () => Date.now(), log = () => {}, saved, prices = priceReader(), balance = async () => null }) {
   const key = sessionKey(secret);
+  /** Whether NextOffy AI works for them; with a key of theirs it is not asked. */
+  const stateFor = (session, values) => (values.nextoffy_key ? null : balance(session.installation));
   return async (request, response) => {
     const url = new URL(request.url ?? "/", "http://bot.local");
     if (url.pathname !== PATH) return false;
@@ -409,13 +416,17 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
           const typed = Object.fromEntries(Object.entries(changesFrom(form)).filter(([field]) => !FIELDS[field].secret));
           const values = { ...(await store.get(session.installation)), ...typed, instructions: TEMPLATE[lang] ?? extraLocales[lang]?.templateText ?? TEMPLATE.en };
           if (!values.greeting) values.greeting = greetingTemplate(lang, session.name);
-          send(200, renderPage({ lang, session, csrf: csrfToken(key, session), listed: await prices(), values, notice: TEXT[lang].templated }));
+          send(200, renderPage({ lang, session, csrf: csrfToken(key, session), listed: await prices(), values, state: await stateFor(session, values), notice: TEXT[lang].templated }));
           return true;
         }
         const values = await store.update(session.installation, { ...changesFrom(form), language: lang });
         log(`settings: saved for installation ${session.installation}`);
         saved?.(session.installation, values, session.name);
-        send(200, renderPage({ lang, session, csrf: csrfToken(key, session), listed: await prices(), values, ...(missingKeys(values).length ? { warning: savedText(lang, missingKeys(values)) } : { notice: TEXT[lang].saved }) }));
+        const state = await stateFor(session, values);
+        const { saved: done } = TEXT[lang];
+        const note = missingKeys(values).length ? { warning: savedText(lang, missingKeys(values)) }
+          : balanceUsed(values) && state && state !== "ready" ? { warning: `${done} ${stateText(lang, state, BOT).title}` } : { notice: done };
+        send(200, renderPage({ lang, session, csrf: csrfToken(key, session), listed: await prices(), values, state, ...note }));
         return true;
       }
       if (request.method !== "GET") {
@@ -423,7 +434,12 @@ export function settingsHandler({ store, appId, secret, nextoffyUrl, fetch = glo
         return true;
       }
       const values = await store.get(session.installation);
-      send(200, renderPage({ lang, session, csrf: csrfToken(key, session), listed: await prices(), values }));
+      const [state, listed] = await Promise.all([stateFor(session, values), prices()]);
+      const own = url.searchParams.has("own");
+      const first = !own && firstTime(values, state);
+      // They came for a key of their own: OpenAI's serves every job.
+      const shown = own && firstTime(values, state) ? { ...OWN_START, ...values } : values;
+      send(200, renderPage({ lang, session, csrf: csrfToken(key, session), listed, values: shown, state, first }));
     } catch (error) {
       log(`settings: ${error.message}`);
       send(500, renderPage({ lang, message: TEXT[lang].error }));

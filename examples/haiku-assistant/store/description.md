@@ -31,7 +31,7 @@ Open the bot ball and ask "What's on tomorrow?" or "Which tasks are due this wee
 
 - **Text questions.** Type your question, or use available on-device dictation on iPhone, iPad or Mac. Haiku receives the resulting text, takes no private calls and needs no speech key.
 - **Your own key** is required: choose NextOffy (a key from my.nextoffy.com, paid from your balance there), OpenAI or Anthropic (Claude), and a model, on its settings page, which this bot's developer, Jay, runs (haikuassistant.52.65.4.240.sslip.io). **Your key leaves NextOffy:** it is stored there encrypted until you remove it, and used only to call that provider for your questions. NextOffy's models can't see pictures; choose OpenAI or Claude for questions about what a meeting shows. Without one, the bot tells you so instead of answering.
-- **Price.** Try it free for 7 days, then subscribe monthly at the price shown on this page. AI usage is not included: the provider you chose charges you for it.
+- **Price.** A monthly subscription at the price shown on this page, paid from the first day. Cancel at any time. AI usage is not included: the provider you chose charges you for it.
 
 ## Your data
 

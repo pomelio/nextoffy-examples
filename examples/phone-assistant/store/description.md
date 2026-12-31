@@ -33,7 +33,7 @@ When you can't pick up, My Secretary answers for you. It is an AI assistant: it 
 
 - **You choose the AI.** Pick who talks, hears and speaks: NextOffy, OpenAI, Anthropic (Claude, talking only) or ElevenLabs (hearing and speaking). With NextOffy, one key from my.nextoffy.com does all three and is paid from your balance there.
 - **Your own keys.** You enter them on a settings page that opens from NextOffy but belongs to this bot's developer, Jay (phoneassistant.52.65.4.240.sslip.io). **Your keys leave NextOffy:** they are sent to Jay's server and kept there encrypted until you remove them. Calls, meetings and captions are billed to those providers' accounts.
-- **Price.** Try it free for 7 days, then subscribe monthly at the price shown on this page. AI and voice usage is not included: the providers you chose charge you for it. AI posters always need an ElevenLabs key: their Pro plan or above.
+- **Price.** A monthly subscription at the price shown on this page, paid from the first day. Cancel at any time. AI and voice usage is not included: the providers you chose charge you for it. AI posters always need an ElevenLabs key: their Pro plan or above.
 
 ## Your data
 

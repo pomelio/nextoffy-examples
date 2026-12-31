@@ -25,10 +25,10 @@
 <li><b>Your name and time zone.</b> If you allow it to read your profile: with each question the bot reads the name and time zone of your NextOffy profile, and sends your name and local time to the AI provider you chose, so that "at 8" is 8 where you are. It does not keep them and does not get your e-mail address.</li>
 <li><b>Reminders.</b> When you ask to be reminded of something, your request is sent to the AI provider you chose; to change or cancel a reminder, so is the list of the coming reminders the bot made for you. It shows you what it will save and saves it in your NextOffy calendar only when you confirm. It can change only the reminders it made, never your other entries. The words of a reminder can appear on your lock screen when it is due.</li>
 <li><b>Questions.</b> Haiku receives text questions and takes no private calls. On supported Apple devices, speech can be transcribed on the device and sent as text. Haiku sends nothing to a speech service. Meeting audio is not used to answer questions: it is handled in memory, never transcribed or sent to an AI provider, and used only as the sound of clips you ask for.</li>
-<li><b>Pictures.</b> The bot never sends a video stream anywhere. Only when you ask about what the meeting, your camera or your screen shows does it take a still picture and send it to the AI provider you chose with your question.</li>
-<li><b>Photos and clips you ask for.</b> When you ask it to take a photo or record a short clip (up to 30 seconds, with the meeting's sound) of what a meeting shows, it uploads them to your NextOffy bot history (only you can see them there, until you delete them) and sends the photo, or one frame of the clip, to the AI provider you chose to describe it.</li>
+<li><b>Pictures.</b> The bot never sends a video stream anywhere. Only when you ask about what the meeting, your camera or your screen shows does it take a still picture, and it sends it with your question only to OpenAI or Anthropic, if you chose one of them. With NextOffy as your provider no picture is sent to any AI: it is only attached to your card.</li>
+<li><b>Photos and clips you ask for.</b> When you ask it to take a photo or record a short clip (up to 30 seconds, with the meeting's sound) of what a meeting shows, it uploads them to your NextOffy bot history (only you can see them there, until you delete them) and, if you chose OpenAI or Anthropic, sends the photo, or one frame of the clip, there to describe it. With NextOffy as your provider they are not sent to any AI.</li>
 </ul>
-<p><b>The AI provider</b> is the one you choose on the settings page, and it works under your own key. With <b>OpenAI</b> or <b>Anthropic</b> the bot sends the data to them directly, and they process it under their commercial API terms. With <b>NextOffy</b> (a key from my.nextoffy.com) it goes to NextOffy's AI service, which passes it to Vultr, where the models run in the United States, and keeps how much was used and what it cost, never the words. NextOffy's models receive no pictures.</p>
+<p><b>The AI provider</b> is the one you choose on the settings page, and it works under your own key. With <b>OpenAI</b> or <b>Anthropic</b> the bot sends the data to them directly, and they process it under their commercial API terms. With <b>NextOffy</b> (a key from my.nextoffy.com) it goes to NextOffy's AI service, which passes it to Vultr, where the models run in the United States, and keeps how much was used and what it cost, never the words. NextOffy's AI service and Vultr never receive pictures, photos or clips.</p>
 
 <h2>What it keeps</h2>
 <ul>
@@ -45,6 +45,6 @@
 
 <h2>Contact</h2>
 <p>Questions about your data go to the developer, Jay: <a href="mailto:nextoffy@gmail.com">nextoffy@gmail.com</a>.</p>
-<p>Last updated 29 December 2026.</p>
+<p>Last updated 31 December 2026.</p>
 </body>
 </html>

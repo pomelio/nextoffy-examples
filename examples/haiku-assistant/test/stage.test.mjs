@@ -84,6 +84,8 @@ test("signed stage question uploads the same fresh screenshot shown to the model
         accessToken: body.variables.installation, expiresAt: "2100-01-01T00:00:00Z",
       } } });
     }
+    // An older NextOffy, which has no profile: the bot still answers.
+    if (body.query.includes("botInstallation")) return json({ errors: [{ message: "Unknown field \"profile\"" }] });
     const { command, parameters } = body.variables;
     const installation = req.headers.authorization.slice("Bearer ".length);
     commands.push({ command, parameters, installation });

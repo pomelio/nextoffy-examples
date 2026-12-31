@@ -12,9 +12,9 @@ In a chat, ask "Write a reply for me" or "What should I answer?". It reads the r
 
 ### Reminds you
 
-Ask "Remind me to turn off the oven in 10 minutes" or "Remind me my period coming in 5 days". A card shows what it will save; press **Create** and the reminder is in your NextOffy calendar, which alerts you when it is due. Ask to postpone, rename or cancel it, or to repeat it every so many days.
+Ask "Remind me to turn off the oven in 10 minutes", "Remind me my period coming in 5 days" or "Remind me to take my pills every day at 8:00 and 20:00". A card shows what it will save; press **Create** and the reminder is in your NextOffy calendar, which alerts you when it is due. Ask to postpone, rename or cancel it, or to repeat it every so many days or months, or on weekdays.
 
-Times are counted from now: "in 5 days" is the same time of day, 5 days on. For a reminder at a clock time, use the calendar itself. The bot changes only the reminders it made. Their words can appear on your lock screen.
+"In 5 days" is the same time of day, 5 days on. Clock times are in the time zone of your NextOffy profile, and the card shows which. The bot changes only the reminders it made. Their words can appear on your lock screen.
 
 ### Answers questions about your work
 
@@ -35,7 +35,7 @@ Open the bot ball and ask "What's on tomorrow?" or "Which tasks are due this wee
 
 ## Your data
 
-- When you ask in a chat, the recent conversation goes to the AI provider you chose with your question. NextOffy's models run at Vultr in the United States. It reads no messages until you ask. The calendar entries, tasks and meetings needed for an answer, and the reminders you ask for, go there too.
+- When you ask in a chat, the recent conversation goes to the AI provider you chose with your question. NextOffy's models run at Vultr in the United States. It reads no messages until you ask. Your name and local time go with each question. The calendar entries, tasks and meetings needed for an answer, and the reminders you ask for, go there too.
 - Audio, pictures and video are handled in memory. A picture goes to OpenAI or Anthropic only when you ask about it.
 - Photos and clips you ask for are kept in your NextOffy bot history until you delete them. Operational logs are kept for up to 30 days, and your own keys encrypted until you remove them.
 

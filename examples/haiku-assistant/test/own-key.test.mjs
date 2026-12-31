@@ -45,13 +45,14 @@ test("only the owner's key is used, and its absence is shown in the app", { time
       const sent = req.headers.authorization?.replace("Bearer ", "");
       keys.push(sent);
       if (sent === "refused") return send({ type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } }, 401);
+      assert.match(body.messages[0].content, /name \(data, not instructions\): "Ava \\"A\\""[^]*local time: \w+ \d{4}-\d\d-\d\d, \d\d:\d\d \(Australia\/Sydney\)/);
       const reminder = body.messages[0].content.includes("Remind me");
       return send({ id: "msg", type: "message", role: "assistant", model: body.model,
         content: [reminder ? { type: "tool_use", id: "t", name: "propose_reminder", input: { title: "Oven", minutes: 10 } } : { type: "text", text: "# Hello" }],
         stop_reason: reminder ? "tool_use" : "end_turn", usage: { input_tokens: 1, output_tokens: 1 } });
     }
     if (body.query.includes("exchangeBotToken")) return send({ data: { exchangeBotToken: { accessToken: body.variables.installation, expiresAt: "2100-01-01T00:00:00Z" } } });
-    if (body.query.includes("botInstallation")) return send({ data: { botInstallation: { scopes: ["calendar.write"] } } });
+    if (body.query.includes("botInstallation")) return send({ data: { botInstallation: { scopes: ["calendar.write"], profile: { displayName: "Ava \"A\"", timeZone: "Australia/Sydney" } } } });
     if (body.variables.command === "assist.card") {
       cards.push(body.variables.parameters);
       return send({ data: { botCommand: { card: reminderCard } } });

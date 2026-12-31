@@ -29,6 +29,7 @@
 import { createHash } from "node:crypto";
 import { botClient } from "../bot-graphql/client.mjs";
 import { webhookHandler } from "../bot-graphql/webhook.mjs";
+import { inZone, nowThere, validZone } from "./clock.mjs";
 import { DayLog } from "./day-log.mjs";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -243,17 +244,27 @@ function eventHandler(call, query) {
     };
     const read = (command, parameters = {}) => call(command, { ...parameters, installation });
     const language = languageOf(text);
+    // Counted from when they asked, not from when the bot got to it.
+    const asked = Date.parse(event.at) || Date.now();
+    // Read each time: they travel, and change it in their profile.
+    const profile = await query(installation, "{ botInstallation { profile { displayName timeZone } } }")
+      .then((data) => data.botInstallation.profile)
+      .catch((error) => {
+        log(`the owner's profile was not read: ${error.message}`);
+        return { refused: error.message === "scope_missing" };
+      });
+    const zone = validZone(profile?.timeZone);
     const reminders = reminderTools({
       command: read,
+      zone,
       allowed: async () => (await query(installation, "{ botInstallation { scopes } }")).botInstallation.scopes.includes("calendar.write"),
-      // Counted from when they asked, not from when the bot got to it.
-      asked: Date.parse(event.at) || Date.now(),
+      asked,
     });
     let answer;
     try {
       const talk = await modelFor(installation);
       answer = await runAgent({
-        ...talk, question: text, context,
+        ...talk, question: text, context, owner: { name: profile?.displayName, now: zone ? nowThere(asked, zone) : profile?.refused ? "no permission to know it" : null },
         handlers: {
           async view_stage() {
             const room = await currentRoom();
@@ -282,7 +293,7 @@ function eventHandler(call, query) {
             if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(until)) {
               throw new Error("Calendar dates must use YYYY-MM-DD.");
             }
-            return { data: await read("calendar.list", { from, until, ...(typeof search === "string" ? { search } : {}) }) };
+            return { data: inZone(await read("calendar.list", { from, until, ...(typeof search === "string" ? { search } : {}) }), zone) };
           },
           async list_tasks({ workspace }) {
             if (typeof workspace !== "string" || !workspace) throw new Error("A workspace ID is required.");

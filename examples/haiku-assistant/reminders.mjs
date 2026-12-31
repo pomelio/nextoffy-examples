@@ -1,9 +1,10 @@
 // Reminders the owner asks for, kept in their NextOffy calendar.
 //
-// Everything is counted from now ("in 30 seconds", "in 5 days"): the bot does
-// not know the owner's time zone, so it takes no clock times. It writes UTC;
-// NextOffy shows each reminder in the time of the owner's device and alerts
-// them, also when this bot is not running.
+// A time is counted from now ("in 30 seconds", "in 5 days") and written in
+// UTC, or a clock time ("every day at 8") and written in the owner's time
+// zone, so it stays at 8 when the clocks change. Clock times need the zone
+// (clock.mjs). NextOffy shows each reminder in the time of the owner's device
+// and alerts them, also when this bot is not running.
 //
 // Nothing is saved until the owner presses the button on the card. What the
 // card proposes waits on disk, sealed, for a day (`Proposals`).
@@ -11,6 +12,7 @@
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { instant, localTime } from "./clock.mjs";
 import { open, seal } from "./settings-store.mjs";
 
 const SECOND = 1000;
@@ -23,6 +25,7 @@ const MAX_SECONDS = 365 * 86_400;
 const SHORT = 300;
 /** Changes on one card. */
 const MAX_PROPOSED = 5;
+const CLOCK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const TEXT = {
@@ -33,7 +36,7 @@ const TEXT = {
     yes: { create: "Create", change: "Change", cancel: "Cancel the reminder", mixed: "Confirm" }, no: "No thanks",
     done: { create: "Reminder created", change: "Reminder changed", cancel: "Reminder canceled", mixed: "Done" },
     line: { create: "", change: "Change: ", cancel: "Cancel: " },
-    later: "{n} later", every: "then every {n}", stays: "time unchanged",
+    later: "{n} later", every: "then every {n}", on: "every {n}", stays: "time unchanged",
     skipped: ["Nothing was changed", "You chose not to save it."],
     past: "The time has already passed, so it was not saved.",
     gone: "It is no longer in your calendar.",
@@ -49,7 +52,7 @@ const TEXT = {
     yes: { create: "创建", change: "修改", cancel: "取消提醒", mixed: "确认" }, no: "不用了",
     done: { create: "提醒已创建", change: "提醒已修改", cancel: "提醒已取消", mixed: "已完成" },
     line: { create: "", change: "修改：", cancel: "取消：" },
-    later: "比原定时间晚 {n}", every: "之后每{n}一次", stays: "时间不变",
+    later: "比原定时间晚 {n}", every: "之后每{n}一次", on: "每{n}", stays: "时间不变",
     skipped: ["没有改动", "你选择了不保存。"],
     past: "时间已经过了，所以没有保存。",
     gone: "它已经不在你的日历里了。",
@@ -65,7 +68,7 @@ const TEXT = {
     yes: { create: "作成", change: "変更", cancel: "リマインダーを取り消す", mixed: "確認" }, no: "やめる",
     done: { create: "リマインダーを作成しました", change: "リマインダーを変更しました", cancel: "リマインダーを取り消しました", mixed: "完了しました" },
     line: { create: "", change: "変更：", cancel: "取り消し：" },
-    later: "予定より {n}遅く", every: "その後 {n}ごと", stays: "時刻はそのまま",
+    later: "予定より {n}遅く", every: "その後 {n}ごと", on: "毎週{n}", stays: "時刻はそのまま",
     skipped: ["変更はありません", "保存しないことを選びました。"],
     past: "時刻を過ぎているため、保存しませんでした。",
     gone: "カレンダーにはもうありません。",
@@ -81,7 +84,7 @@ const TEXT = {
     yes: { create: "만들기", change: "변경", cancel: "미리 알림 취소", mixed: "확인" }, no: "괜찮아요",
     done: { create: "미리 알림을 만들었습니다", change: "미리 알림을 변경했습니다", cancel: "미리 알림을 취소했습니다", mixed: "완료했습니다" },
     line: { create: "", change: "변경: ", cancel: "취소: " },
-    later: "예정보다 {n} 늦게", every: "이후 {n}마다", stays: "시간은 그대로",
+    later: "예정보다 {n} 늦게", every: "이후 {n}마다", on: "매주 {n}", stays: "시간은 그대로",
     skipped: ["변경 사항이 없습니다", "저장하지 않기로 했습니다."],
     past: "이미 지난 시각이라 저장하지 않았습니다.",
     gone: "더 이상 캘린더에 없습니다.",
@@ -97,7 +100,7 @@ const TEXT = {
     yes: { create: "Crear", change: "Cambiar", cancel: "Cancelar recordatorio", mixed: "Confirmar" }, no: "No, gracias",
     done: { create: "Recordatorio creado", change: "Recordatorio cambiado", cancel: "Recordatorio cancelado", mixed: "Hecho" },
     line: { create: "", change: "Cambiar: ", cancel: "Cancelar: " },
-    later: "{n} más tarde de lo previsto", every: "después cada {n}", stays: "misma hora",
+    later: "{n} más tarde de lo previsto", every: "después cada {n}", on: "cada {n}", stays: "misma hora",
     skipped: ["No se cambió nada", "Elegiste no guardarlo."],
     past: "La hora ya ha pasado, así que no se guardó.",
     gone: "Ya no está en tu calendario.",
@@ -113,7 +116,7 @@ const TEXT = {
     yes: { create: "Créer", change: "Modifier", cancel: "Annuler le rappel", mixed: "Confirmer" }, no: "Non merci",
     done: { create: "Rappel créé", change: "Rappel modifié", cancel: "Rappel annulé", mixed: "Terminé" },
     line: { create: "", change: "Modifier : ", cancel: "Annuler : " },
-    later: "{n} plus tard que prévu", every: "puis à intervalle de {n}", stays: "heure inchangée",
+    later: "{n} plus tard que prévu", every: "puis à intervalle de {n}", on: "chaque {n}", stays: "heure inchangée",
     skipped: ["Rien n’a été modifié", "Vous avez choisi de ne pas l’enregistrer."],
     past: "L’heure est déjà passée, il n’a donc pas été enregistré.",
     gone: "Il n’est plus dans votre calendrier.",
@@ -129,7 +132,7 @@ const TEXT = {
     yes: { create: "Erstellen", change: "Ändern", cancel: "Erinnerung löschen", mixed: "Bestätigen" }, no: "Nein, danke",
     done: { create: "Erinnerung erstellt", change: "Erinnerung geändert", cancel: "Erinnerung gelöscht", mixed: "Fertig" },
     line: { create: "", change: "Ändern: ", cancel: "Löschen: " },
-    later: "{n} später als geplant", every: "danach wiederholt, Abstand: {n}", stays: "Zeit unverändert",
+    later: "{n} später als geplant", every: "danach wiederholt, Abstand: {n}", on: "jeden {n}", stays: "Zeit unverändert",
     skipped: ["Nichts wurde geändert", "Du wolltest es nicht speichern."],
     past: "Die Zeit ist schon vorbei, deshalb wurde sie nicht gespeichert.",
     gone: "Sie ist nicht mehr in deinem Kalender.",
@@ -145,7 +148,7 @@ const TEXT = {
     yes: { create: "Crea", change: "Modifica", cancel: "Annulla il promemoria", mixed: "Conferma" }, no: "No, grazie",
     done: { create: "Promemoria creato", change: "Promemoria modificato", cancel: "Promemoria annullato", mixed: "Fatto" },
     line: { create: "", change: "Modifica: ", cancel: "Annulla: " },
-    later: "{n} più tardi del previsto", every: "poi ogni {n}", stays: "orario invariato",
+    later: "{n} più tardi del previsto", every: "poi ogni {n}", on: "ogni {n}", stays: "orario invariato",
     skipped: ["Non è cambiato nulla", "Hai scelto di non salvarlo."],
     past: "L’orario è già passato, quindi non è stato salvato.",
     gone: "Non è più nel tuo calendario.",
@@ -216,10 +219,45 @@ export function offset(value) {
   return total;
 }
 
-function repeatDays(value) {
-  if (value === undefined || value === null) return null;
-  if (!Number.isInteger(value) || value < 1 || value > 365) throw new Error("repeat_every_days must be 1 to 365.");
-  return value;
+/** The calendar's repeat rule, or `null`. */
+function repeatRule(input) {
+  const { repeat_every_days: days, repeat_weekdays: weekdays, repeat_every_months: months } = input;
+  const given = [days, weekdays, months].filter((value) => value !== undefined && value !== null);
+  if (!given.length) return null;
+  if (given.length > 1) throw new Error("Give only one of repeat_every_days, repeat_weekdays and repeat_every_months.");
+  const count = (value, most, name) => {
+    if (!Number.isInteger(value) || value < 1 || value > most) throw new Error(`${name} must be 1 to ${most}.`);
+    return value;
+  };
+  if (Array.isArray(weekdays)) {
+    if (!weekdays.length || !weekdays.every((day) => Number.isInteger(day) && day >= 1 && day <= 7)) throw new Error("repeat_weekdays are numbers from 1 (Monday) to 7 (Sunday).");
+    return { frequency: "weekly", interval: 1, weekdays: [...new Set(weekdays)].sort() };
+  }
+  if (weekdays !== undefined && weekdays !== null) throw new Error("repeat_weekdays must be a list.");
+  return days !== undefined && days !== null ? { frequency: "daily", interval: count(days, 365, "repeat_every_days") }
+    : { frequency: "monthly", interval: count(months, 12, "repeat_every_months") };
+}
+
+const units = ["seconds", "minutes", "hours", "days"];
+
+/** When: from now, or a clock time in the owner's `zone`. */
+function when(input, { asked, now, zone, repeat }) {
+  if (input.at === undefined || input.at === null) {
+    if (repeat && repeat.frequency !== "daily") throw new Error("Repeating on weekdays or months needs `at`.");
+    return { ...timed(offset(input), asked), ...(repeat && zone ? { zone } : {}) };
+  }
+  if (units.some((unit) => input[unit])) throw new Error("Give either `at` or a time from now, not both.");
+  if (!zone) throw new Error("The owner's time zone is not known, so `at` cannot be used. Ask how long from now.");
+  if (typeof input.at !== "string" || !CLOCK.test(input.at)) throw new Error("`at` must be YYYY-MM-DDTHH:MM.");
+  let wall = Date.parse(`${input.at}Z`);
+  if (Number.isNaN(wall) || !new Date(wall).toISOString().startsWith(input.at)) throw new Error("There is no such date or time.");
+  // The first day it repeats on.
+  while (repeat?.weekdays && !repeat.weekdays.includes(new Date(wall).getUTCDay() || 7)) wall += DAY;
+  const local = new Date(wall).toISOString().slice(0, 19);
+  const at = instant(local, zone);
+  if (at < now + MIN_SECONDS * SECOND) throw new Error(`${local} is already past or too close: it is ${localTime(now, zone)} there. Use the next time the owner can mean, or ask.`);
+  if (at > now + MAX_SECONDS * SECOND) throw new Error("Give a time within 365 days.");
+  return { starts: utcSecond(at), local, zone };
 }
 
 /** The UTC second `seconds` after `from`, never early: `YYYY-MM-DDTHH:MM:SS`. */
@@ -255,7 +293,7 @@ function due(milliseconds) {
 }
 
 /** The tools for one question; what they propose collects in `proposed`. */
-export function reminderTools({ command, allowed, asked, now = Date.now }) {
+export function reminderTools({ command, allowed, asked, zone = null, now = Date.now }) {
   const proposed = [];
   const add = async (change) => {
     if (!await allowed()) throw new MissingPermission();
@@ -275,12 +313,14 @@ export function reminderTools({ command, allowed, asked, now = Date.now }) {
     proposed,
     handlers: {
       propose_reminder: async (input) => {
-        return add({ kind: "create", title: title(input.title), ...timed(offset(input), asked), repeat: repeatDays(input.repeat_every_days) });
+        const repeat = repeatRule(input);
+        return add({ kind: "create", title: title(input.title), ...when(input, { asked, now: now(), zone, repeat }), repeat });
       },
       list_reminders: async () => {
         const items = await ownReminders(command, now());
         return { data: { newest_first: items.slice(0, 50).map((item) => ({
           id: item.id, title: item.title, due: due(Date.parse(item.starts_at) - now()),
+          ...(zone ? { at: localTime(Date.parse(item.starts_at), zone) } : {}),
           ...(item.repeat ? { repeats: item.repeat } : {}),
         })) } };
       },
@@ -288,13 +328,16 @@ export function reminderTools({ command, allowed, asked, now = Date.now }) {
         const item = await mine(input.id);
         once(item.id);
         const later = input.later_by_minutes;
-        const moved = ["seconds", "minutes", "hours", "days"].some((unit) => input[unit]);
+        const moved = input.at !== undefined || units.some((unit) => input[unit]);
+        const repeat = repeatRule(input);
         if (moved && later !== undefined) throw new Error("Give either a new time from now or later_by_minutes.");
         if (later !== undefined && (!Number.isInteger(later) || later < 1 || later * 60 > MAX_SECONDS)) throw new Error("later_by_minutes must be 1 or more.");
         const change = { kind: "change", id: item.id, title: input.title === undefined ? item.title : title(input.title) };
-        if (moved) Object.assign(change, timed(offset(input), asked));
+        if (moved) Object.assign(change, when(input, { asked, now: now(), zone, repeat: repeat ?? item.repeat }));
         else if (later !== undefined) change.later = later * 60;
-        else if (change.title === item.title) throw new Error("Nothing to change was given.");
+        if (repeat && input.at === undefined) throw new Error("A new repeat needs `at`: the first time.");
+        if (repeat) change.repeat = repeat;
+        if (!moved && later === undefined && change.title === item.title) throw new Error("Nothing to change was given.");
         return add(change);
       },
       propose_reminder_cancel: async (input) => {
@@ -306,13 +349,36 @@ export function reminderTools({ command, allowed, asked, now = Date.now }) {
   };
 }
 
+/** "Fri, Jan 1, 8:00 PM (Sydney)". */
+function clock({ local, zone }, language) {
+  const time = new Intl.DateTimeFormat(TEXT[language] ? language : "en", {
+    timeZone: "UTC", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+  }).format(Date.parse(`${local}Z`));
+  return `${time} (${zone.split("/").at(-1).replaceAll("_", " ")})`;
+}
+
+function every(rule, language) {
+  const t = text(language);
+  // Proposed by an earlier version, and not answered yet: a number of days.
+  if (typeof rule === "number") return every({ frequency: "daily", interval: rule }, language);
+  const locale = TEXT[language] ? language : "en";
+  if (rule.weekdays) {
+    // 4 January 2027 is a Monday.
+    const names = rule.weekdays.map((day) => new Intl.DateTimeFormat(locale, { timeZone: "UTC", weekday: "long" }).format(Date.UTC(2027, 0, 3 + day)));
+    return t.on.replace("{n}", new Intl.ListFormat(locale).format(names));
+  }
+  if (rule.frequency === "daily") return t.every.replace("{n}", duration(rule.interval * 86_400, language));
+  return t.every.replace("{n}", new Intl.NumberFormat(locale, { style: "unit", unit: "month", unitDisplay: "long" }).format(rule.interval));
+}
+
 function line(change, language) {
   const t = text(language);
   const parts = [`${t.line[change.kind]}**${plain(change.title)}**`];
-  if (change.seconds) parts.push(fromNow(change.seconds, language));
+  if (change.local) parts.push(clock(change, language));
+  else if (change.seconds) parts.push(fromNow(change.seconds, language));
   else if (change.later) parts.push(t.later.replace("{n}", duration(change.later, language)));
   else if (change.kind === "change") parts.push(t.stays);
-  if (change.repeat) parts.push(t.every.replace("{n}", duration(change.repeat * 86_400, language)));
+  if (change.repeat) parts.push(every(change.repeat, language));
   return parts.join(" · ");
 }
 
@@ -352,14 +418,22 @@ export async function carryOut({ changes, language, command, cardId, log = () =>
   return [`# ${failed ? t.problem : t.done[kindOf(changes)]}`, ...lines].join("\n\n");
 }
 
+const repeatOf = (rule) => typeof rule === "number" ? { frequency: "daily", interval: rule } : rule;
+
+/** The due time as the calendar takes it: a clock time in its zone, else UTC. */
+function written(starts, zone, local) {
+  if (!zone) return { starts_local: starts, time_zone: "UTC" };
+  return { starts_local: local ?? localTime(Date.parse(`${starts}Z`), zone), time_zone: zone };
+}
+
 async function one(change, { command, cardId, now }) {
   const past = (starts) => Date.parse(`${starts}Z`) <= now;
   const chosen = change.starts ?? (change.seconds ? utcSecond(now, change.seconds) : null);
   if (change.kind === "create") {
     if (past(chosen)) return "past";
     await command("calendar.save", { reply_to: cardId, input: {
-      kind: "reminder", title: change.title, starts_local: chosen, time_zone: "UTC",
-      ...(change.repeat ? { repeat: { frequency: "daily", interval: change.repeat } } : {}),
+      kind: "reminder", title: change.title, ...written(chosen, change.zone, change.local),
+      ...(change.repeat ? { repeat: repeatOf(change.repeat) } : {}),
     } });
     return null;
   }
@@ -372,11 +446,12 @@ async function one(change, { command, cardId, now }) {
   }
   // The rest stays as it is, also what the owner changed in the calendar.
   const input = { kind: "reminder", title: change.title, location: item.location, notes: item.notes, alerts: item.alerts,
-    starts_local: item.starts_local, time_zone: item.time_zone, ...(item.repeat ? { repeat: item.repeat } : {}) };
+    starts_local: item.starts_local, time_zone: item.time_zone, ...(change.repeat ?? item.repeat ? { repeat: change.repeat ?? item.repeat } : {}) };
   const starts = chosen ?? (change.later ? utcSecond(Date.parse(item.starts_at), change.later) : null);
   if (starts) {
     if (past(starts)) return "past";
-    Object.assign(input, { starts_local: starts, time_zone: "UTC" });
+    // A repeated one stays in its own zone, at the same time of day.
+    Object.assign(input, written(starts, change.zone ?? (item.repeat ? item.time_zone : null), change.local));
   }
   await command("calendar.save", { ...key, input });
   return null;

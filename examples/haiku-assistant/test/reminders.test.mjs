@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { runAgent } from "../agent.mjs";
+import { inZone, instant, localTime, nowThere, validZone } from "../clock.mjs";
 import {
   MissingPermission, Proposals, carryOut, duration, offset, permissionCard, proposalCard, reminderTools, skippedCard, utcSecond,
 } from "../reminders.mjs";
@@ -24,7 +25,7 @@ function calendar(items = []) {
     calls.push({ name, params });
     return {};
   };
-  return { calls, command, tools: (allowed = true) => reminderTools({ command, allowed: async () => allowed, asked: NOW, now: () => NOW }) };
+  return { calls, command, tools: (allowed = true, zone = null) => reminderTools({ zone, command, allowed: async () => allowed, asked: NOW, now: () => NOW }) };
 }
 
 test("times are counted to the second and never early", () => {
@@ -169,4 +170,79 @@ test("proposals are sealed, answered once, survive a restart and expire", async 
   await assert.rejects(store.take("../x", card));
   await store.remove(me);
   assert.deepEqual(await readdir(join(dir, "reminders")), []);
+});
+
+test("the owner's clock: summer time, times that come twice and times that do not come", () => {
+  const sydney = "Australia/Sydney", newYork = "America/New_York";
+  const at = (local, zone) => new Date(instant(local, zone)).toISOString().slice(0, 19);
+  assert.equal(at("2027-01-01T08:00:00", sydney), "2026-12-31T21:00:00");
+  assert.equal(at("2027-07-01T08:00:00", sydney), "2027-06-30T22:00:00");
+  assert.equal(at("2027-03-14T02:30:00", newYork), "2027-03-14T07:30:00", "skipped: an hour later");
+  assert.equal(at("2027-11-07T01:30:00", newYork), "2027-11-07T05:30:00", "twice: the first");
+  assert.equal(at("2027-04-04T02:30:00", sydney), "2027-04-03T15:30:00", "twice: the first");
+  assert.equal(localTime(NOW, sydney), "2026-12-27T15:20:30");
+  assert.equal(validZone("Mars/Base"), null);
+  assert.equal(validZone(undefined), null);
+  assert.match(nowThere(Date.parse("2026-12-31T14:00:00Z"), sydney), /^Friday 2027-01-01, 01:00 \(Australia\/Sydney\)\. Coming days: Sat 2027-01-02,.*Fri 2027-01-08$/);
+  const { items } = inZone({ items: [entry(OVEN, "Oven", "2026-12-27T20:00"), { all_day: true, starts_at: "x" }] }, sydney);
+  assert.equal(items[0].owner_starts, "2026-12-28T07:00");
+  assert.equal(items[1].owner_starts, undefined);
+});
+
+test("every day at 8:00 and 20:00: two reminders in the owner's zone", async () => {
+  const { calls, command, tools } = calendar();
+  const { proposed, handlers } = tools(true, "Australia/Sydney");
+  // 15:20 there: 8:00 is over for today.
+  await assert.rejects(handlers.propose_reminder({ title: "吃药", at: "2026-12-27T08:00", repeat_every_days: 1 }), /already past.*2026-12-27T15:20:30/);
+  await handlers.propose_reminder({ title: "吃药", at: "2026-12-28T08:00", repeat_every_days: 1 });
+  await handlers.propose_reminder({ title: "吃药", at: "2026-12-27T20:00", repeat_every_days: 1 });
+  const shown = proposalCard(proposed, "zh");
+  assert.match(shown, /12月28日周一 0?8:00 \(Sydney\) · 之后每1天一次/);
+  assert.match(shown, /20:00 \(Sydney\)/);
+  assert.doesNotMatch(shown, /计时/);
+  // It survives being kept as JSON until the owner answers.
+  const kept = JSON.parse(JSON.stringify(proposed));
+  assert.match(await carryOut({ changes: kept, language: "zh", command, cardId: "card", now: NOW }), /^# 提醒已创建/);
+  assert.deepEqual(calls.map((call) => call.params.input), ["2026-12-28T08:00:00", "2026-12-27T20:00:00"].map((starts_local) => ({
+    kind: "reminder", title: "吃药", starts_local, time_zone: "Australia/Sydney", repeat: { frequency: "daily", interval: 1 } })));
+});
+
+test("weekdays, months and wrong clock times", async () => {
+  const { calls, command, tools } = calendar();
+  const { proposed, handlers } = tools(true, "Australia/Sydney");
+  // Sunday 27 December: the first weekday is Monday.
+  await handlers.propose_reminder({ title: "Stand-up", at: "2026-12-27T19:00", repeat_weekdays: [5, 1, 3, 1] });
+  await handlers.propose_reminder({ title: "Rent", at: "2027-01-15T09:00", repeat_every_months: 1 });
+  assert.match(proposalCard(proposed, "en"), /Mon, Dec 28[^]*7:00\sPM \(Sydney\) · every Monday, Wednesday, and Friday[^]*then every 1 month/);
+  for (const language of ["en", "zh", "ja", "ko", "es", "fr", "de", "it"]) assert.doesNotMatch(proposalCard(proposed, language), /undefined|\{n\}/);
+  await carryOut({ changes: proposed, language: "en", command, cardId: "card", now: NOW });
+  assert.deepEqual(calls.map((call) => [call.params.input.starts_local, call.params.input.repeat]), [
+    ["2026-12-28T19:00:00", { frequency: "weekly", interval: 1, weekdays: [1, 3, 5] }], ["2027-01-15T09:00:00", { frequency: "monthly", interval: 1 }]]);
+  for (const bad of [{ at: "2027-02-30T09:00" }, { at: "8:00" }, { at: "2027-01-02T09:00", minutes: 5 }, { at: "2028-02-01T09:00" }, { minutes: 5, repeat_weekdays: [1] },
+    { at: "2027-01-02T09:00", repeat_weekdays: [0] }, { at: "2027-01-02T09:00", repeat_weekdays: [] }, { at: "2027-01-02T09:00", repeat_every_days: 1, repeat_every_months: 1 },
+    { at: "2027-01-02T09:00", repeat_every_days: 0 }]) await assert.rejects(handlers.propose_reminder({ title: "x", ...bad }), undefined, JSON.stringify(bad));
+  await assert.rejects(tools().handlers.propose_reminder({ title: "x", at: "2027-01-02T09:00" }), /time zone is not known/);
+});
+
+test("a repeated reminder keeps its zone when moved", async () => {
+  const pills = entry(WATER, "Pills", "2026-12-28T08:00", { starts_at: "2026-12-27T21:00:00Z", time_zone: "Australia/Sydney", repeat: { frequency: "daily", interval: 1 } });
+  const { calls, command, tools } = calendar([pills]);
+  const later = tools(true, "Australia/Sydney");
+  assert.equal((await later.handlers.list_reminders()).data.newest_first[0].at, "2026-12-28T08:00:00");
+  await later.handlers.propose_reminder_change({ id: WATER, later_by_minutes: 30 });
+  await carryOut({ changes: later.proposed, language: "en", command, cardId: "card", now: NOW });
+  const moved = tools(true, "Australia/Sydney");
+  await assert.rejects(moved.handlers.propose_reminder_change({ id: WATER, repeat_every_days: 2 }), /needs `at`/);
+  await moved.handlers.propose_reminder_change({ id: WATER, at: "2026-12-28T09:15", repeat_weekdays: [1, 2] });
+  await carryOut({ changes: moved.proposed, language: "en", command, cardId: "card", now: NOW });
+  assert.deepEqual(calls.map(({ params: { input } }) => [input.starts_local, input.time_zone, input.repeat]), [
+    ["2026-12-28T08:30:00", "Australia/Sydney", { frequency: "daily", interval: 1 }],
+    ["2026-12-28T09:15:00", "Australia/Sydney", { frequency: "weekly", interval: 1, weekdays: [1, 2] }]]);
+});
+
+test("a card proposed by the version before still works", async () => {
+  const { calls, command } = calendar();
+  const old = { kind: "create", title: "Water", seconds: 86_400, starts: "2026-12-28T04:20:30", repeat: 1 };
+  assert.match(await carryOut({ changes: [old], language: "en", command, cardId: "card", now: NOW }), /then every 1 day/);
+  assert.deepEqual(calls[0].params.input, { kind: "reminder", title: "Water", starts_local: "2026-12-28T04:20:30", time_zone: "UTC", repeat: { frequency: "daily", interval: 1 } });
 });

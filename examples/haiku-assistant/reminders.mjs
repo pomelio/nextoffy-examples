@@ -37,6 +37,7 @@ const TEXT = {
     done: { create: "Reminder created", change: "Reminder changed", cancel: "Reminder canceled", mixed: "Done" },
     line: { create: "", change: "Change: ", cancel: "Cancel: " },
     later: "{n} later", every: "then every {n}", on: "every {n}", stays: "time unchanged",
+    until: "until {d}", most: "until {d} (a year at most)",
     skipped: ["Nothing was changed", "You chose not to save it."],
     past: "The time has already passed, so it was not saved.",
     gone: "It is no longer in your calendar.",
@@ -53,6 +54,7 @@ const TEXT = {
     done: { create: "提醒已创建", change: "提醒已修改", cancel: "提醒已取消", mixed: "已完成" },
     line: { create: "", change: "修改：", cancel: "取消：" },
     later: "比原定时间晚 {n}", every: "之后每{n}一次", on: "每{n}", stays: "时间不变",
+    until: "到{d}为止", most: "到{d}为止（最多一年）",
     skipped: ["没有改动", "你选择了不保存。"],
     past: "时间已经过了，所以没有保存。",
     gone: "它已经不在你的日历里了。",
@@ -69,6 +71,7 @@ const TEXT = {
     done: { create: "リマインダーを作成しました", change: "リマインダーを変更しました", cancel: "リマインダーを取り消しました", mixed: "完了しました" },
     line: { create: "", change: "変更：", cancel: "取り消し：" },
     later: "予定より {n}遅く", every: "その後 {n}ごと", on: "毎週{n}", stays: "時刻はそのまま",
+    until: "{d}まで", most: "{d}まで（最長1年）",
     skipped: ["変更はありません", "保存しないことを選びました。"],
     past: "時刻を過ぎているため、保存しませんでした。",
     gone: "カレンダーにはもうありません。",
@@ -85,6 +88,7 @@ const TEXT = {
     done: { create: "미리 알림을 만들었습니다", change: "미리 알림을 변경했습니다", cancel: "미리 알림을 취소했습니다", mixed: "완료했습니다" },
     line: { create: "", change: "변경: ", cancel: "취소: " },
     later: "예정보다 {n} 늦게", every: "이후 {n}마다", on: "매주 {n}", stays: "시간은 그대로",
+    until: "{d}까지", most: "{d}까지(최대 1년)",
     skipped: ["변경 사항이 없습니다", "저장하지 않기로 했습니다."],
     past: "이미 지난 시각이라 저장하지 않았습니다.",
     gone: "더 이상 캘린더에 없습니다.",
@@ -101,6 +105,7 @@ const TEXT = {
     done: { create: "Recordatorio creado", change: "Recordatorio cambiado", cancel: "Recordatorio cancelado", mixed: "Hecho" },
     line: { create: "", change: "Cambiar: ", cancel: "Cancelar: " },
     later: "{n} más tarde de lo previsto", every: "después cada {n}", on: "cada {n}", stays: "misma hora",
+    until: "hasta el {d}", most: "hasta el {d} (un año como máximo)",
     skipped: ["No se cambió nada", "Elegiste no guardarlo."],
     past: "La hora ya ha pasado, así que no se guardó.",
     gone: "Ya no está en tu calendario.",
@@ -117,6 +122,7 @@ const TEXT = {
     done: { create: "Rappel créé", change: "Rappel modifié", cancel: "Rappel annulé", mixed: "Terminé" },
     line: { create: "", change: "Modifier : ", cancel: "Annuler : " },
     later: "{n} plus tard que prévu", every: "puis à intervalle de {n}", on: "chaque {n}", stays: "heure inchangée",
+    until: "jusqu’au {d}", most: "jusqu’au {d} (un an au maximum)",
     skipped: ["Rien n’a été modifié", "Vous avez choisi de ne pas l’enregistrer."],
     past: "L’heure est déjà passée, il n’a donc pas été enregistré.",
     gone: "Il n’est plus dans votre calendrier.",
@@ -133,6 +139,7 @@ const TEXT = {
     done: { create: "Erinnerung erstellt", change: "Erinnerung geändert", cancel: "Erinnerung gelöscht", mixed: "Fertig" },
     line: { create: "", change: "Ändern: ", cancel: "Löschen: " },
     later: "{n} später als geplant", every: "danach wiederholt, Abstand: {n}", on: "jeden {n}", stays: "Zeit unverändert",
+    until: "bis {d}", most: "bis {d} (höchstens ein Jahr)",
     skipped: ["Nichts wurde geändert", "Du wolltest es nicht speichern."],
     past: "Die Zeit ist schon vorbei, deshalb wurde sie nicht gespeichert.",
     gone: "Sie ist nicht mehr in deinem Kalender.",
@@ -149,6 +156,7 @@ const TEXT = {
     done: { create: "Promemoria creato", change: "Promemoria modificato", cancel: "Promemoria annullato", mixed: "Fatto" },
     line: { create: "", change: "Modifica: ", cancel: "Annulla: " },
     later: "{n} più tardi del previsto", every: "poi ogni {n}", on: "ogni {n}", stays: "orario invariato",
+    until: "fino al {d}", most: "fino al {d} (un anno al massimo)",
     skipped: ["Non è cambiato nulla", "Hai scelto di non salvarlo."],
     past: "L’orario è già passato, quindi non è stato salvato.",
     gone: "Non è più nel tuo calendario.",
@@ -238,6 +246,33 @@ function repeatRule(input) {
     : { frequency: "monthly", interval: count(months, 12, "repeat_every_months") };
 }
 
+/**
+ * How long it repeats: until the day the owner named, and a year at most. Only
+ * what comes once a year goes on without an end, or it would come just once.
+ * @param {string} first the first day, `YYYY-MM-DD`
+ */
+function bounded(rule, until, first) {
+  if (!rule) {
+    if (until !== undefined && until !== null) throw new Error("repeat_until is only for a repeated reminder.");
+    return null;
+  }
+  const asked = until ?? null;
+  if (asked !== null) {
+    const day = typeof asked === "string" && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? Date.parse(`${asked}T00:00:00Z`) : Number.NaN;
+    if (Number.isNaN(day) || new Date(day).toISOString().slice(0, 10) !== asked) throw new Error("repeat_until must be a date, YYYY-MM-DD.");
+    if (asked < first) throw new Error(`repeat_until is before the first time, ${first}.`);
+  }
+  const yearly = rule.frequency === "yearly" || (rule.frequency === "monthly" ? rule.interval === 12 : rule.frequency === "daily" && rule.interval === 365);
+  if (yearly) return asked ? { ...rule, until: asked } : rule;
+  const end = new Date(`${first}T00:00:00Z`);
+  end.setUTCFullYear(end.getUTCFullYear() + 1);
+  const last = new Date(end - DAY).toISOString().slice(0, 10);
+  return { ...rule, until: asked && asked < last ? asked : last };
+}
+
+/** The day a time falls on there. */
+const dayOf = (change, asked, zone) => (change.local ?? localTime(asked + change.seconds * SECOND, zone ?? "UTC")).slice(0, 10);
+
 const units = ["seconds", "minutes", "hours", "days"];
 
 /** When: from now, or a clock time in the owner's `zone`. */
@@ -314,7 +349,8 @@ export function reminderTools({ command, allowed, asked, zone = null, now = Date
     handlers: {
       propose_reminder: async (input) => {
         const repeat = repeatRule(input);
-        return add({ kind: "create", title: title(input.title), ...when(input, { asked, now: now(), zone, repeat }), repeat });
+        const time = when(input, { asked, now: now(), zone, repeat });
+        return add({ kind: "create", title: title(input.title), ...time, repeat: bounded(repeat, input.repeat_until, dayOf(time, asked, zone)) });
       },
       list_reminders: async () => {
         const items = await ownReminders(command, now());
@@ -336,8 +372,11 @@ export function reminderTools({ command, allowed, asked, zone = null, now = Date
         if (moved) Object.assign(change, when(input, { asked, now: now(), zone, repeat: repeat ?? item.repeat }));
         else if (later !== undefined) change.later = later * 60;
         if (repeat && input.at === undefined) throw new Error("A new repeat needs `at`: the first time.");
-        if (repeat) change.repeat = repeat;
-        if (!moved && later === undefined && change.title === item.title) throw new Error("Nothing to change was given.");
+        // A new end alone keeps how it repeats.
+        const rule = repeat ?? (input.repeat_until === undefined || input.repeat_until === null ? null : item.repeat);
+        if (rule) change.repeat = bounded(rule, input.repeat_until, moved ? dayOf(change, asked, zone) : item.starts_local.slice(0, 10));
+        else if (input.repeat_until) throw new Error("That reminder does not repeat.");
+        if (!moved && later === undefined && !change.repeat && change.title === item.title) throw new Error("Nothing to change was given.");
         return add(change);
       },
       propose_reminder_cancel: async (input) => {
@@ -357,18 +396,31 @@ function clock({ local, zone }, language) {
   return `${time} (${zone.split("/").at(-1).replaceAll("_", " ")})`;
 }
 
+/** "until Dec 30, 2027", and that a year is the most when it is a year. */
+function ending(change, language) {
+  const t = text(language);
+  const { until } = change.repeat;
+  if (!until) return [];
+  const day = new Intl.DateTimeFormat(TEXT[language] ? language : "en", { timeZone: "UTC", year: "numeric", month: "short", day: "numeric" }).format(Date.parse(`${until}T00:00:00Z`));
+  const first = change.local ?? change.starts;
+  const whole = first && Date.parse(`${until}T00:00:00Z`) - Date.parse(`${first.slice(0, 10)}T00:00:00Z`) >= 363 * DAY;
+  return [(whole ? t.most : t.until).replace("{d}", day)];
+}
+
 function every(rule, language) {
   const t = text(language);
   // Proposed by an earlier version, and not answered yet: a number of days.
   if (typeof rule === "number") return every({ frequency: "daily", interval: rule }, language);
   const locale = TEXT[language] ? language : "en";
-  if (rule.weekdays) {
+  if (rule.weekdays?.length) {
     // 4 January 2027 is a Monday.
     const names = rule.weekdays.map((day) => new Intl.DateTimeFormat(locale, { timeZone: "UTC", weekday: "long" }).format(Date.UTC(2027, 0, 3 + day)));
     return t.on.replace("{n}", new Intl.ListFormat(locale).format(names));
   }
-  if (rule.frequency === "daily") return t.every.replace("{n}", duration(rule.interval * 86_400, language));
-  return t.every.replace("{n}", new Intl.NumberFormat(locale, { style: "unit", unit: "month", unitDisplay: "long" }).format(rule.interval));
+  // Weekly without days and yearly: made by the owner in the calendar.
+  const days = { daily: 1, weekly: 7 }[rule.frequency];
+  if (days) return t.every.replace("{n}", duration(rule.interval * days * 86_400, language));
+  return t.every.replace("{n}", new Intl.NumberFormat(locale, { style: "unit", unit: rule.frequency === "yearly" ? "year" : "month", unitDisplay: "long" }).format(rule.interval));
 }
 
 function line(change, language) {
@@ -378,7 +430,7 @@ function line(change, language) {
   else if (change.seconds) parts.push(fromNow(change.seconds, language));
   else if (change.later) parts.push(t.later.replace("{n}", duration(change.later, language)));
   else if (change.kind === "change") parts.push(t.stays);
-  if (change.repeat) parts.push(every(change.repeat, language));
+  if (change.repeat) parts.push(every(change.repeat, language), ...ending(change, language));
   return parts.join(" · ");
 }
 

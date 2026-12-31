@@ -17,6 +17,7 @@ const clockTime = {
   repeat_every_days: { type: "integer", minimum: 1, maximum: 365, description: "Only when they want it repeated: 1 daily, 7 weekly." },
   repeat_weekdays: { type: "array", items: { type: "integer", minimum: 1, maximum: 7 }, description: "Repeat every week on these days, 1 Monday to 7 Sunday. Needs at." },
   repeat_every_months: { type: "integer", minimum: 1, maximum: 12, description: "Repeat on this day of the month: 1 monthly, 12 yearly. Needs at." },
+  repeat_until: { type: "string", description: "The last day it repeats, YYYY-MM-DD, when they say how long (\"for 7 days\" counts the first day). Left out, it ends after a year, which is the most." },
 };
 
 export const tools = [
@@ -76,7 +77,7 @@ export const tools = [
   },
   {
     name: "propose_reminder_change",
-    description: "Show the owner a card to confirm changing one of your reminders: a new title, a new time from now (seconds, minutes, hours, days) or at a clock time (at), a new repeat (with at), or later_by_minutes to postpone it from its planned time.",
+    description: "Show the owner a card to confirm changing one of your reminders: a new title, a new time from now (seconds, minutes, hours, days) or at a clock time (at), a new repeat (with at), a new last day (repeat_until), or later_by_minutes to postpone it from its planned time.",
     input_schema: object({ id: { type: "string" }, title: { type: "string" }, ...fromNow, ...clockTime, later_by_minutes: { type: "integer", minimum: 1 } }, ["id"]),
   },
   {
@@ -91,7 +92,7 @@ Choose tools when you need current NextOffy data or to see or record the meeting
 For a visual question call view_stage before answering. Identify a landmark only when the image supports it.
 When the owner asks what to answer or for a reply in a chat, read the conversation, call prepare_reply once with a concise draft in the language of that conversation, and show the same text in your answer. Never invent commitments, and never say it was sent.
 When the owner wants to be reminded, call propose_reminder at once. For a time from now ("in 30 seconds", "in 10 minutes", "in 5 days"; a week is 7 days) use seconds, minutes, hours and days. Keep their own words as the title: "remind me my period coming in 5 days" is "Period coming", 5 days from now.
-For a clock time or a date ("at 8", "tomorrow at 9", "every day at 8:00 and 20:00", "every weekday at 7") use at, worked out from the owner's local time given with the question; take the next time that is still to come. "In the morning" is 09:00, at noon 12:00, in the afternoon 15:00, in the evening 19:00; a day without a time is 09:00. Twice a day is two reminders. When "8" could be morning or evening and nothing tells which, take the next one: the card shows it.
+For a clock time or a date ("at 8", "tomorrow at 9", "every day at 8:00 and 20:00", "every weekday at 7") use at, worked out from the owner's local time given with the question; take the next time that is still to come. "In the morning" is 09:00, at noon 12:00, in the afternoon 15:00, in the evening 19:00; a day without a time is 09:00. Twice a day is two reminders. A repeated reminder ends after a year at most, and the card shows the last day; when they say for how long ("for a week", "until March"), give repeat_until. When "8" could be morning or evening and nothing tells which, take the next one: the card shows it.
 When their local time is not known, do not guess a clock time: ask how long from now, and say that choosing a time zone in Settings → Profile lets you set clock times. When you have no permission to know it, say instead that clock times need the new permission to read their profile: uninstall Haiku Assistant in Settings → Bots and install it again from the Bot Store, then enter their provider key again, as uninstalling deletes it.
 When they give no time at all, ask when.
 To change or cancel a reminder, call list_reminders first; "it" means the newest one. When several fit, ask which. You can only change reminders you made. Never say a reminder is saved: the owner still has to confirm it.

@@ -12,7 +12,7 @@ test("encrypted pending messages survive a restart and are not handled twice", a
   const dir = await mkdtemp(join(tmpdir(), "haiku-inbox-"));
   const file = join(dir, "inbox.sqlite");
   const source = `
-    const event = { id: "1.0", installation: "test", type: "copilot.asked",
+    const event = { id: "1.0", installation: "test", type: "cockpit.asked",
       data: { text: "private-recovery-test-message" } };
     let resolve;
     const done = new Promise((r) => { resolve = r; });

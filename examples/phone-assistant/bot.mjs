@@ -1,7 +1,7 @@
 // My Secretary: a NextOffy bot that answers your calls while you are away,
 // sits in on meetings you haven't joined, and captions the meetings you are
 // in. It is an active bot (`"mode": "active"`, docs: /docs/active-mode): it
-// works while it is in your bot ball.
+// works while it is in your Cockpit.
 //
 // 1. Someone calls you. NextOffy sends this bot `call.ringing` and waits
 //    5 seconds before ringing your devices.
@@ -18,7 +18,7 @@
 // 5. You are in a meeting: NextOffy connects the bot beside you, listening
 //    only (`nextoffy.media.1`, `MeetingEars`). It writes captions when the
 //    room wants them (captions.mjs, realtime.mjs).
-// 6. There you hold the bot ball and say "make cards" (`copilot.asked`): the
+// 6. There you hold the Cockpit and say "make cards" (`cockpit.asked`): the
 //    bot makes cards from what you just said, or about the topic you name
 //    (cards.mjs, sources.mjs). Only you see them until you show one.
 //
@@ -157,7 +157,7 @@ const desk = new CardDesk({
     const response = await fetch(file.url, { signal: AbortSignal.timeout(20_000) });
     if (!response.ok) throw new Error(`the recording answered ${response.status}`);
     const text = await ai.hear(installation, own).transcribeFile({ bytes: Buffer.from(await response.arrayBuffer()), type: data.audio.content_type ?? "audio/webm", signal: AbortSignal.timeout(30_000) });
-    if (text) await call("copilot.transcript", { installation, ask: data.ask, text: text.slice(0, 4_000) }).catch((error) => log(`copilot.transcript: ${error.message}`));
+    if (text) await call("cockpit.transcript", { installation, ask: data.ask, text: text.slice(0, 4_000) }).catch((error) => log(`cockpit.transcript: ${error.message}`));
     return text;
   },
   agenda: async (installation, meeting) => (await call("meetings.get", { installation, meeting })).text ?? "",
@@ -189,7 +189,7 @@ async function sitIn({ installation, meeting }) {
   } catch (error) {
     seats.delete(key);
     if (/owner_present/.test(error.message)) await plan.remove(installation, meeting);
-    // The owner is there, turned the bot off in this meeting, or took it out of the bot ball.
+    // The owner is there, turned the bot off in this meeting, or took it out of the Cockpit.
     log(`meetings.join: ${error.message}`);
   }
 }
@@ -235,16 +235,16 @@ async function onEvent(event) {
   } else if (event.type === "meeting.owner_joined") {
     // They are there: it does not take their place again.
     await plan.remove(event.installation, data.meeting);
-  } else if (event.type === "copilot.asked") {
+  } else if (event.type === "cockpit.asked") {
     // Only in a meeting: elsewhere an active bot is not asked.
     if (!data.meeting) return;
     log("the owner asked for a card");
     await desk.asked(event, await ownSettings(event.installation));
-  } else if (event.type === "copilot.seated") {
-    log(`in the bot ball, active for ${JSON.stringify(data.active_mode ?? [])}`);
+  } else if (event.type === "cockpit.seated") {
+    log(`in the Cockpit, active for ${JSON.stringify(data.active_mode ?? [])}`);
     await checkKeys(event);
-  } else if (event.type === "copilot.ended") {
-    log("out of the bot ball: not working");
+  } else if (event.type === "cockpit.ended") {
+    log("out of the Cockpit: not working");
     desk.forget(event.installation);
     notices.forget(event.installation, "missing");
   } else if (event.type === "installation.changed") {

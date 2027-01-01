@@ -2,7 +2,7 @@
   "en": {
     "and": " and ",
     "someone": "Someone",
-    "missing": "⚠️ I can't answer your calls or take part in meetings yet: your {keys} API key is not saved. Add it in Provider settings (bot ball → Provider settings).",
+    "missing": "⚠️ I can't answer your calls or take part in meetings yet: your {keys} API key is not saved. Add it in Provider settings (Cockpit → Provider settings).",
     "missed": "{caller} called and I could not pick up, so your phone rang.",
     "refused": "⚠️ {caller} called, but I could not pick up. If you did not answer either, call them back.",
     "key": "⚠️ {service} refused your API key{status}. Until it works, callers may hear nothing. Check the key in Provider settings.",
@@ -23,7 +23,7 @@
   "zh": {
     "and": " 和 ",
     "someone": "有人",
-    "missing": "⚠️ 我还不能替你接电话或参加会议：没有保存 {keys} 的 API key。请在「服务商设置」里填写（bot 球 → 服务商设置）。",
+    "missing": "⚠️ 我还不能替你接电话或参加会议：没有保存 {keys} 的 API key。请在「服务商设置」里填写（驾驶舱 → 服务商设置）。",
     "missed": "{caller} 来电，我没能接听，所以电话直接打给了你。",
     "refused": "⚠️ {caller} 来电，但我没能接听。如果你也没有接到，请回电。",
     "key": "⚠️ {service} 拒绝了你的 API key{status}。解决之前，来电者可能什么都听不到。请在「服务商设置」里检查。",
@@ -44,7 +44,7 @@
   "ja": {
     "and": " と ",
     "someone": "どなたか",
-    "missing": "⚠️ まだ電話に応答したり会議に出席したりできません。{keys} の API キーが保存されていません。プロバイダー設定（ボットボール → プロバイダー設定）で追加してください。",
+    "missing": "⚠️ まだ電話に応答したり会議に出席したりできません。{keys} の API キーが保存されていません。プロバイダー設定（コックピット → プロバイダー設定）で追加してください。",
     "missed": "{caller} から着信がありましたが応答できず、あなたの電話を鳴らしました。",
     "refused": "⚠️ {caller} から着信がありましたが、応答できませんでした。あなたも出ていない場合は、折り返してください。",
     "key": "⚠️ {service} が API キーを拒否しました{status}。解決するまで、相手には何も聞こえない可能性があります。プロバイダー設定でキーを確認してください。",
@@ -65,7 +65,7 @@
   "ko": {
     "and": ", ",
     "someone": "누군가",
-    "missing": "⚠️ 아직 전화를 받거나 회의에 참석할 수 없습니다. {keys} API 키가 저장되어 있지 않습니다. 제공업체 설정(봇 볼 → 제공업체 설정)에서 추가하세요.",
+    "missing": "⚠️ 아직 전화를 받거나 회의에 참석할 수 없습니다. {keys} API 키가 저장되어 있지 않습니다. 제공업체 설정(콕핏 → 제공업체 설정)에서 추가하세요.",
     "missed": "{caller} 님의 전화를 받지 못해 휴대폰이 울렸습니다.",
     "refused": "⚠️ {caller} 님이 전화했지만 받지 못했습니다. 직접 받지 않으셨다면 다시 전화해 주세요.",
     "key": "⚠️ {service}에서 API 키를 거부했습니다{status}. 해결될 때까지 상대방에게 아무 소리도 들리지 않을 수 있습니다. 제공업체 설정에서 키를 확인하세요.",
@@ -86,7 +86,7 @@
   "es": {
     "and": " y ",
     "someone": "Alguien",
-    "missing": "⚠️ Todavía no puedo contestar tus llamadas ni asistir a reuniones: falta guardar tu clave API de {keys}. Añádela en Ajustes del proveedor (bola del bot → Ajustes del proveedor).",
+    "missing": "⚠️ Todavía no puedo contestar tus llamadas ni asistir a reuniones: falta guardar tu clave API de {keys}. Añádela en Ajustes del proveedor (Cockpit → Ajustes del proveedor).",
     "missed": "{caller} llamó y no pude contestar, así que sonó tu teléfono.",
     "refused": "⚠️ {caller} llamó, pero no pude contestar. Si tú tampoco contestaste, devuélvele la llamada.",
     "key": "⚠️ {service} rechazó tu clave API{status}. Hasta que funcione, puede que quien llame no oiga nada. Revisa la clave en Ajustes del proveedor.",
@@ -107,7 +107,7 @@
   "fr": {
     "and": " et ",
     "someone": "Quelqu’un",
-    "missing": "⚠️ Je ne peux pas encore répondre à vos appels ni participer aux réunions : votre clé API {keys} n’est pas enregistrée. Ajoutez-la dans les réglages du fournisseur (boule du bot → Réglages du fournisseur).",
+    "missing": "⚠️ Je ne peux pas encore répondre à vos appels ni participer aux réunions : votre clé API {keys} n’est pas enregistrée. Ajoutez-la dans les réglages du fournisseur (Cockpit → Réglages du fournisseur).",
     "missed": "{caller} a appelé et je n’ai pas pu répondre : votre téléphone a donc sonné.",
     "refused": "⚠️ {caller} a appelé, mais je n’ai pas pu répondre. Si vous n’avez pas répondu non plus, rappelez cette personne.",
     "key": "⚠️ {service} a refusé votre clé API{status}. D’ici là, vos correspondants risquent de ne rien entendre. Vérifiez la clé dans les réglages du fournisseur.",
@@ -128,7 +128,7 @@
   "de": {
     "and": " und ",
     "someone": "Jemand",
-    "missing": "⚠️ Ich kann noch keine Anrufe annehmen und nicht an Besprechungen teilnehmen: Dein API-Schlüssel für {keys} ist nicht gespeichert. Füge ihn in den Anbietereinstellungen hinzu (Bot-Ball → Anbietereinstellungen).",
+    "missing": "⚠️ Ich kann noch keine Anrufe annehmen und nicht an Besprechungen teilnehmen: Dein API-Schlüssel für {keys} ist nicht gespeichert. Füge ihn in den Anbietereinstellungen hinzu (Cockpit → Anbietereinstellungen).",
     "missed": "{caller} hat angerufen, und ich konnte nicht abnehmen. Deshalb hat dein Telefon geklingelt.",
     "refused": "⚠️ {caller} hat angerufen, aber ich konnte nicht abnehmen. Wenn du auch nicht abgenommen hast, ruf bitte zurück.",
     "key": "⚠️ {service} hat deinen API-Schlüssel abgelehnt{status}. Bis das behoben ist, hören Anrufende vielleicht nichts. Prüfe den Schlüssel in den Anbietereinstellungen.",
@@ -149,7 +149,7 @@
   "it": {
     "and": " e ",
     "someone": "Qualcuno",
-    "missing": "⚠️ Non posso ancora rispondere alle chiamate né partecipare alle riunioni: la tua chiave API {keys} non è salvata. Aggiungila nelle Impostazioni del fornitore (palla del bot → Impostazioni del fornitore).",
+    "missing": "⚠️ Non posso ancora rispondere alle chiamate né partecipare alle riunioni: la tua chiave API {keys} non è salvata. Aggiungila nelle Impostazioni del fornitore (Cockpit → Impostazioni del fornitore).",
     "missed": "{caller} ha chiamato e non ho potuto rispondere, quindi ha squillato il tuo telefono.",
     "refused": "⚠️ {caller} ha chiamato, ma non ho potuto rispondere. Se non hai risposto nemmeno tu, richiama.",
     "key": "⚠️ {service} ha rifiutato la tua chiave API{status}. Finché non funziona, chi chiama potrebbe non sentire nulla. Controlla la chiave nelle Impostazioni del fornitore.",

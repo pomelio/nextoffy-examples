@@ -2,7 +2,7 @@
   "ja": {
     "title": "My Secretary の設定",
     "intro": "NextOffy から {name} としてログインしています。設定は提供者が暗号化し、このインストール専用に保存します。NextOffy には表示されません。",
-    "how": "NextOffy AI を設定するか自分のキーを保存すると、ボットボールにある間、代わりに電話に応答し、あなたが参加していない会議に出席します。あなたが会議にいるときは、字幕を表示できます。それまでは、電話は通常どおり鳴ります。",
+    "how": "NextOffy AI を設定するか自分のキーを保存すると、コックピットにある間、代わりに電話に応答し、あなたが参加していない会議に出席します。あなたが会議にいるときは、字幕を表示できます。それまでは、電話は通常どおり鳴ります。",
     "anthropicHint": "platform.claude.com で作成します。料金は Anthropic に直接支払います。",
     "model": "モデル",
     "elevenlabsHint": "elevenlabs.io で作成します。料金は ElevenLabs に直接支払います。",
@@ -67,7 +67,7 @@
   "ko": {
     "title": "My Secretary 설정",
     "intro": "NextOffy에서 {name}(으)로 들어왔습니다. 이 설정은 My Secretary 제공업체가 암호화하여 이 설치에만 사용하도록 보관합니다. NextOffy는 볼 수 없습니다.",
-    "how": "NextOffy AI를 설정하거나 본인의 키를 저장하면 봇 볼에 있는 동안 비서가 전화를 받고, 참여하지 않은 회의에 대신 참석합니다. 회의에 있을 때는 실시간 자막을 보여 줄 수 있습니다. 그전까지는 평소처럼 전화가 울립니다.",
+    "how": "NextOffy AI를 설정하거나 본인의 키를 저장하면 콕핏에 있는 동안 비서가 전화를 받고, 참여하지 않은 회의에 대신 참석합니다. 회의에 있을 때는 실시간 자막을 보여 줄 수 있습니다. 그전까지는 평소처럼 전화가 울립니다.",
     "anthropicHint": "platform.claude.com에서 만듭니다. 요금은 Anthropic에 직접 냅니다.",
     "model": "모델",
     "elevenlabsHint": "elevenlabs.io에서 만듭니다. 요금은 ElevenLabs에 직접 냅니다.",
@@ -132,7 +132,7 @@
   "es": {
     "title": "Configuración de My Secretary",
     "intro": "Has iniciado sesión desde NextOffy como {name}. El proveedor guarda esta configuración cifrada solo para esta instalación. NextOffy no puede verla.",
-    "how": "Con NextOffy AI configurado o tus propias claves guardadas, tu secretaria contesta tus llamadas y asiste a las reuniones a las que no has entrado, mientras esté en la bola del bot. Cuando estás en una reunión, puede mostrar subtítulos. Hasta entonces, tu teléfono suena como siempre.",
+    "how": "Con NextOffy AI configurado o tus propias claves guardadas, tu secretaria contesta tus llamadas y asiste a las reuniones a las que no has entrado, mientras esté en el Cockpit. Cuando estás en una reunión, puede mostrar subtítulos. Hasta entonces, tu teléfono suena como siempre.",
     "anthropicHint": "Créala en platform.claude.com. Pagas directamente a Anthropic.",
     "model": "Modelo",
     "elevenlabsHint": "Créala en elevenlabs.io. Pagas directamente a ElevenLabs.",
@@ -197,7 +197,7 @@
   "fr": {
     "title": "Réglages de My Secretary",
     "intro": "Connecté depuis NextOffy en tant que {name}. Le fournisseur de My Secretary conserve ces réglages chiffrés, pour cette installation uniquement. NextOffy ne les voit jamais.",
-    "how": "Une fois NextOffy AI configuré ou vos propres clés enregistrées, votre secrétaire répond à vos appels et participe aux réunions que vous n’avez pas rejointes, tant qu’elle est dans la boule du bot. Quand vous êtes en réunion, elle peut afficher des sous-titres en direct. D’ici là, votre téléphone sonne comme d’habitude.",
+    "how": "Une fois NextOffy AI configuré ou vos propres clés enregistrées, votre secrétaire répond à vos appels et participe aux réunions que vous n’avez pas rejointes, tant qu’elle est dans le Cockpit. Quand vous êtes en réunion, elle peut afficher des sous-titres en direct. D’ici là, votre téléphone sonne comme d’habitude.",
     "anthropicHint": "Créez-la sur platform.claude.com. Vous payez directement Anthropic.",
     "model": "Modèle",
     "elevenlabsHint": "Créez-la sur elevenlabs.io. Vous payez directement ElevenLabs.",
@@ -262,7 +262,7 @@
   "de": {
     "title": "Einstellungen von My Secretary",
     "intro": "Von NextOffy als {name} angemeldet. Der Anbieter von My Secretary speichert diese Einstellungen verschlüsselt und nur für diese Installation. NextOffy sieht sie nie.",
-    "how": "Wenn NextOffy AI eingerichtet ist oder deine eigenen Schlüssel gespeichert sind, nimmt My Secretary deine Anrufe an und nimmt an Besprechungen teil, denen du nicht beigetreten bist, solange der Bot in deinem Bot-Ball ist. Bist du in einer Besprechung, kann er dort Live-Untertitel zeigen. Bis dahin klingelt dein Telefon wie gewohnt.",
+    "how": "Wenn NextOffy AI eingerichtet ist oder deine eigenen Schlüssel gespeichert sind, nimmt My Secretary deine Anrufe an und nimmt an Besprechungen teil, denen du nicht beigetreten bist, solange der Bot in deinem Cockpit ist. Bist du in einer Besprechung, kann er dort Live-Untertitel zeigen. Bis dahin klingelt dein Telefon wie gewohnt.",
     "anthropicHint": "Erstelle ihn auf platform.claude.com. Du bezahlst Anthropic direkt.",
     "model": "Modell",
     "elevenlabsHint": "Erstelle ihn auf elevenlabs.io. Du bezahlst ElevenLabs direkt.",
@@ -327,7 +327,7 @@
   "it": {
     "title": "Impostazioni di My Secretary",
     "intro": "Accesso da NextOffy come {name}. Il fornitore di My Secretary conserva queste impostazioni crittografate, solo per questa installazione. NextOffy non le vede mai.",
-    "how": "Con NextOffy AI configurato o le tue chiavi salvate, la tua segretaria risponde alle chiamate e partecipa alle riunioni a cui non sei entrato, finché è nella palla del bot. Quando sei in riunione può mostrare i sottotitoli in tempo reale. Fino ad allora il telefono squilla come al solito.",
+    "how": "Con NextOffy AI configurato o le tue chiavi salvate, la tua segretaria risponde alle chiamate e partecipa alle riunioni a cui non sei entrato, finché è nel Cockpit. Quando sei in riunione può mostrare i sottotitoli in tempo reale. Fino ad allora il telefono squilla come al solito.",
     "anthropicHint": "Creala su platform.claude.com. Paghi direttamente Anthropic.",
     "model": "Modello",
     "elevenlabsHint": "Creala su elevenlabs.io. Paghi direttamente ElevenLabs.",

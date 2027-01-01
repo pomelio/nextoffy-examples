@@ -115,7 +115,7 @@ const TEXT = {
   en: {
     title: "My Secretary settings",
     intro: (name) => `Signed in from NextOffy as ${name}. These settings are kept by My Secretary's provider, encrypted, for this installation only. NextOffy never sees them.`,
-    how: "Once NextOffy AI is set up or your own keys are saved, your secretary answers your calls and sits in on meetings you haven't joined, for as long as it is in your bot ball. When you are in a meeting it can show live captions there. Until then your phone rings as usual.",
+    how: "Once NextOffy AI is set up or your own keys are saved, your secretary answers your calls and sits in on meetings you haven't joined, for as long as it is in your Cockpit. When you are in a meeting it can show live captions there. Until then your phone rings as usual.",
     anthropicHint: "Create it at platform.claude.com. You pay Anthropic directly.",
     model: "Model",
     elevenlabsHint: "Create it at elevenlabs.io. You pay ElevenLabs directly.",
@@ -167,7 +167,7 @@ const TEXT = {
   zh: {
     title: "My Secretary 设置",
     intro: (name) => `已从 NextOffy 以 ${name} 的身份进入。这些设置由 My Secretary 的服务商加密保存，只用于这个安装。NextOffy 看不到。`,
-    how: "开通 NextOffy AI 或保存自己的 key 后，只要秘书在 bot 球里，就会替你接电话，并在你没到时替你参加会议。你在会议里时，它可以显示实时字幕。在那之前，电话照常打给你。",
+    how: "开通 NextOffy AI 或保存自己的 key 后，只要秘书在驾驶舱里，就会替你接电话，并在你没到时替你参加会议。你在会议里时，它可以显示实时字幕。在那之前，电话照常打给你。",
     anthropicHint: "在 platform.claude.com 创建，费用直接付给 Anthropic。",
     model: "模型",
     elevenlabsHint: "在 elevenlabs.io 创建，费用直接付给 ElevenLabs。",

@@ -39,7 +39,6 @@ test("errors: the kind and the language of the card", () => {
 test("only the owner's key is used, and its absence is shown in the app", { timeout: 20_000 }, async (t) => {
   const app = "test-app", secret = "test-secret", none = randomUUID(), refused = randomUUID(), mine = randomUUID();
   const dir = await mkdtemp(join(tmpdir(), "nextoffy-own-key-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
   const key = Buffer.alloc(32, 7);
   const store = new SettingsStore({ dir, key });
   await store.update(refused, { anthropic_key: "refused" });
@@ -77,7 +76,8 @@ test("only the owner's key is used, and its absence is shown in the app", { time
     // Ignored, even when the server has one.
     ANTHROPIC_API_KEY: "the-providers", ANTHROPIC_BASE_URL: origin, NEXTOFFY_URL: origin,
   }, stdio: ["ignore", "pipe", "inherit"] });
-  t.after(() => bot.kill());
+  // The bot first: it may still be writing there.
+  t.after(async () => { const gone = once(bot, "exit"); if (bot.exitCode === null && bot.kill()) await gone; await rm(dir, { recursive: true, force: true }); });
   const logs = createInterface({ input: bot.stdout }); t.after(() => logs.close());
   let port; const lines = [];
   const started = new Promise((resolve) => logs.on("line", (line) => {
@@ -94,7 +94,7 @@ test("only the owner's key is used, and its absence is shown in the app", { time
     assert.equal(response.status, 204);
   };
   const cardCount = (count) => t.waitFor(() => assert.equal(cards.length, count), { timeout: 6000 });
-  const ask = (installation, text) => deliver(installation, "copilot.asked", { ask: "ask-1", context: "chat", conversation: randomUUID(), text });
+  const ask = (installation, text) => deliver(installation, "cockpit.asked", { ask: "ask-1", context: "chat", conversation: randomUUID(), text });
 
   await ask(none, "我是谁"); await cardCount(1);
   assert.equal(cards[0].reply_to, "ask-1");

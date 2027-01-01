@@ -1,5 +1,5 @@
 // What the owner is told when the bot cannot do its job: cards beside the
-// bot ball (`owner.notify`), in their language. Without them a missing key
+// Cockpit (`owner.notify`), in their language. Without them a missing key
 // only showed in the provider's log, and calls rang on without a word.
 
 import { readFileSync } from "node:fs";
@@ -20,7 +20,7 @@ export { missingKeys } from "./engines.mjs";
 /** NextOffy's own answers: an empty balance is topped up on my.nextoffy.com. */
 const topUp = (service, status) => service === PROVIDERS.nextoffy.name && status === 402;
 
-/** "I can't answer yet": it is in the bot ball without the keys. */
+/** "I can't answer yet": it is in the Cockpit without the keys. */
 export function missingText(language, missing) {
   const t = texts(language);
   return fill(t.missing, { keys: missing.join(t.and) });

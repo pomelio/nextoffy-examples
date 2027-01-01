@@ -10,7 +10,7 @@ node calendar.mjs 2027-01-04 2027-01-11
 ```
 
 The write example requires an active Bot's installation with `calendar.save` declared,
-`calendar.write` granted, and the Bot in its owner's bot ball. Pick a
+`calendar.write` granted, and the Bot in its owner's Cockpit. Pick a
 future date, and set `NEXTOFFY_TIME_ZONE` if needed. The sample creates a private
 reminder with alerts disabled.
 

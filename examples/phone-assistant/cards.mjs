@@ -1,5 +1,5 @@
-// Cards for a meeting, made when the owner asks: they hold the bot ball and
-// say "make cards" (`copilot.asked`), and the bot makes up to four from
+// Cards for a meeting, made when the owner asks: they hold the Cockpit and
+// say "make cards" (`cockpit.asked`), and the bot makes up to four from
 // what was just said, or from what they ask for. Only the owner sees them;
 // the owner decides what the room sees.
 //
@@ -174,7 +174,7 @@ export class CardDesk {
     while (room.talk.length && (size > TALK_CHARS || this.now() - room.talk[0].at > TALK_MS)) size -= room.talk.shift().text.length;
   }
 
-  /** The bot was uninstalled or taken out of the bot ball. */
+  /** The bot was uninstalled or taken out of the Cockpit. */
   forget(installation) {
     for (const key of this.rooms.keys()) if (key.startsWith(`${installation}:`)) this.rooms.delete(key);
   }

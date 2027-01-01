@@ -1,6 +1,6 @@
 ## A quick, private helper for your chats and meetings
 
-Haiku Assistant is an AI assistant. Ask it from the bot ball: it drafts a reply, sets reminders, answers questions about your day and helps you in meetings. It answers and drafts only when you ask; in a meeting it listens only after you wake it and turn on its Audio. Everything it says to you is a private card or a draft that only you see. It never sends anything for you.
+Haiku Assistant is an AI assistant. Ask it from the Cockpit: it drafts a reply, sets reminders, answers questions about your day and helps you in meetings. It answers and drafts only when you ask; in a meeting it listens only after you wake it and turn on its Audio. Everything it says to you is a private card or a draft that only you see. It never sends anything for you.
 
 ![How Haiku Assistant helps](how-it-works.png)
 
@@ -18,7 +18,7 @@ Ask "Remind me to turn off the oven in 10 minutes", "Remind me my period coming 
 
 ### Answers questions about your work
 
-Open the bot ball and ask "What's on tomorrow?" or "Which tasks are due this week?". It reads the calendar entries, tasks and meetings you allowed it to see (and the names of your workspaces, to find tasks in, which come with the permission to read your tasks) and answers on a private card.
+Open the Cockpit and ask "What's on tomorrow?" or "Which tasks are due this week?". It reads the calendar entries, tasks and meetings you allowed it to see (and the names of your workspaces, to find tasks in, which come with the permission to read your tasks) and answers on a private card.
 
 ### Helps in meetings
 

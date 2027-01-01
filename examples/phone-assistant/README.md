@@ -6,17 +6,17 @@ Every call it answers begins with a localized introduction that identifies the b
 
 A bot that **answers your calls while you are away**. It picks up, greets the caller, talks with them in their language (and keeps to it until they ask for another), follows your instructions, and hangs up when they're done. Afterwards it sends you a short note in NextOffy: who called, what they wanted, and anything it promised.
 
-It also **sits in on meetings you haven't joined** and sends you a summary, and **captions the meetings you are in**, translated into the language each person picks. There you can hold the bot ball and say **“make cards”**: it turns what you just said into cards with pictures and sources, which only you see until you show one to everyone.
+It also **sits in on meetings you haven't joined** and sends you a summary, and **captions the meetings you are in**, translated into the language each person picks. There you can hold the Cockpit and say **“make cards”**: it turns what you just said into cards with pictures and sources, which only you see until you show one to everyone.
 
 It shows how a bot holds a call for its owner as an [active bot](https://developer.nextoffy.com/docs/active-mode):
 
-- it declares `"mode": "active"`: it works in its owner's place for as long as it is in their bot ball;
+- it declares `"mode": "active"`: it works in its owner's place for as long as it is in their Cockpit;
 - it declares `"abilities": ["llm", "stt", "tts"]`. NextOffy lets only a bot that thinks, hears and speaks answer calls;
 - it answers `call.ringing` with `calls.answer`;
 - it talks over the two-way media WebSocket `nextoffy.media.2`;
 - it joins a meeting in its owner's place with `meetings.join`, and listens beside them over `nextoffy.media.1` once they are there;
 - it declares `"captions": true` and writes captions over the same WebSocket;
-- it declares a `copilot` entry for `meeting`, so its owner may ask it things there (`copilot.asked`), and answers with cards through the typed mutations `createBotCard` and `updateBotCard`.
+- it declares a `cockpit` entry for `meeting`, so its owner may ask it things there (`cockpit.asked`), and answers with cards through the typed mutations `createBotCard` and `updateBotCard`.
 
 Each owner brings their own keys, so they pay for what their calls use and the bot's provider pays for nothing. On the settings page they choose who does what, and save a key for each provider they chose. Uninstalling the bot deletes them.
 
@@ -40,7 +40,7 @@ caller ──► NextOffy ──call.ringing──► bot (set up?)     ──ca
  voice detector → ElevenLabs speech to text → Claude (streamed) → ElevenLabs text to speech
 ```
 
-1. **Ringing.** While the bot is in the bot ball, NextOffy sends `call.ringing` `{call, conversation, caller {id, name}, answer_deadline, video}` and waits **5 seconds** before ringing the owner's devices. If NextOffy AI is not set up (or paused, empty, at its limit), or a key for another provider the owner chose is missing, their devices ring as usual and the bot tells them on a card what is missing, with a link (`problems.mjs`). It says so too when they put it in the bot ball without the keys, when `calls.answer` is refused, and when a provider fails in a call. An empty NextOffy balance says where to top up.
+1. **Ringing.** While the bot is in the Cockpit, NextOffy sends `call.ringing` `{call, conversation, caller {id, name}, answer_deadline, video}` and waits **5 seconds** before ringing the owner's devices. If NextOffy AI is not set up (or paused, empty, at its limit), or a key for another provider the owner chose is missing, their devices ring as usual and the bot tells them on a card what is missing, with a link (`problems.mjs`). It says so too when they put it in the Cockpit without the keys, when `calls.answer` is refused, and when a provider fails in a call. An empty NextOffy balance says where to top up.
 2. **Answering.** `calls.answer {call}` with a fresh `requestId`. NextOffy joins the bot to the call as a participant and opens a WebSocket to `media_url` with subprotocol `nextoffy.media.2`, signed like webhooks (over `installation.session`). If the owner joins the call from one of their devices, they take over and the bot's media ends.
 3. **The start frame** names the call (`meeting`), the `installation`, the `owner`, the bot's `participant` id, and its `streams`:
    - `{id: 1, kind: "audio", direction: "from_meeting", source: "mix_minus"}`: everyone but the bot. A caller on speaker may still send its voice back; `echo.mjs` tells it from theirs;
@@ -61,7 +61,7 @@ caller ──► NextOffy ──call.ringing──► bot (set up?)     ──ca
 
    If the caller talks over the bot, it stops and listens.
 7. **Hanging up.** When the caller says goodbye, the model calls `end_call`. Some forget to: when both said goodbye the bot hangs up anyway, and one that hangs up without a word still says goodbye. The bot says its last words and sends `calls.leave`. It also hangs up after 60 s of silence, or after 10 minutes. A `stop` frame or a closed socket means the caller hung up.
-8. **The note.** Claude summarises the transcript, starting with why they called and how urgent it is. The bot sends it with `owner.notify {text}`: it appears as a card beside the owner's bot ball and stays in the bot's history.
+8. **The note.** Claude summarises the transcript, starting with why they called and how urgent it is. The bot sends it with `owner.notify {text}`: it appears as a card beside the owner's Cockpit and stays in the bot's history.
 
 ## How a meeting goes
 
@@ -86,9 +86,9 @@ Someone turns captions on in the meeting, and NextOffy sends `{"type": "captions
 
 ## Cards
 
-The bot makes cards only when its owner asks. In a meeting the owner holds the bot ball and speaks (the room doesn't hear it), or types in the bot ball's panel. NextOffy sends `copilot.asked`, and `CardDesk` in `cards.mjs`:
+The bot makes cards only when its owner asks. In a meeting the owner holds the Cockpit and speaks (the room doesn't hear it), or types in the Cockpit's panel. NextOffy sends `cockpit.asked`, and `CardDesk` in `cards.mjs`:
 
-1. turns the recording into text (`files.download`, ElevenLabs) and reports it with `copilot.transcript`;
+1. turns the recording into text (`files.download`, ElevenLabs) and reports it with `cockpit.transcript`;
 2. gives Claude the request, the last 15 minutes of captions (with the owner's sentences marked), the agenda and the cards made so far. Claude decides: new cards, a change to one ("cross out the second line"), or why it can't be done. Without captions the bot doesn't know what was said, and says so;
 3. for a story, news or a film, looks things up (`sources.mjs`): facts with Claude's or OpenAI's web search (NextOffy's models have none: they get the beginnings of Wikipedia articles, so no news), pictures on Wikimedia Commons (public domain, CC0, CC BY and CC BY-SA only), and, for stories and films, an AI poster from ElevenLabs. Each may fail without stopping the others. The owner sees "one moment" meanwhile;
 4. has Claude write up to four cards, a set shown one after the other. The code, not the model, adds links, authors, licences and "AI-generated", and keeps each card within what a meeting may be shown (1,200 characters, one file, `https` links). Links the model writes are removed.
@@ -125,8 +125,8 @@ npm start
 ```
 
 1. Register the bot on [developer.nextoffy.com](https://developer.nextoffy.com) with `manifest.json`. Point its URLs at where this server is reachable (HTTPS and WSS in production).
-2. Install it in NextOffy, choose it in the bot ball, and open **Provider settings** to set up NextOffy AI, or choose other providers and save their keys. You can also pick a voice from the list, write a greeting, and give instructions. **Start from the template** puts a starting point in the instructions box: what callers may be told about you, what counts as urgent, what to tell urgent callers, important people, and what never to say.
-3. It is active as soon as it is in the bot ball. Active bots must be available to your account.
+2. Install it in NextOffy, choose it in the Cockpit, and open **Provider settings** to set up NextOffy AI, or choose other providers and save their keys. You can also pick a voice from the list, write a greeting, and give instructions. **Start from the template** puts a starting point in the instructions box: what callers may be told about you, what counts as urgent, what to tell urgent callers, important people, and what never to say.
+3. It is active as soon as it is in the Cockpit. Active bots must be available to your account.
 4. Have someone call you. The bot answers within 5 seconds, and your devices don't ring.
 
 ## Latency and cost

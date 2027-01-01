@@ -28,7 +28,7 @@ examples use it with GraphQL and a separate WebSocket for media.
 meetings and private calendar writes. Replace the example endpoints and
 privacy policy URL with your own. Implement the bidirectional media
 protocol before offering calls or joins. The bot works in
-its owner's place for as long as it is in their bot ball. See
+its owner's place for as long as it is in their Cockpit. See
 [Active and passive bots](https://developer.nextoffy.com/docs/active-mode).
 
 New manifests require an HTTPS `webhook_url`. Use `media_url` to receive or

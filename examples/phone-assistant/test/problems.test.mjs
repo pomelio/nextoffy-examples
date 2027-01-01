@@ -113,7 +113,6 @@ test("a reminder is said once, also after a restart, until its reason changes or
 test("the bot: a call waits for no one whose balance is not set up", { timeout: 20_000 }, async (t) => {
   const app = "test-app", secret = "test-secret", installation = randomUUID();
   const dir = await mkdtemp(join(tmpdir(), "phone-setup-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
   let state = "not_connected";
   const commands = [];
   const mock = createServer(async (req, res) => {
@@ -134,7 +133,8 @@ test("the bot: a call waits for no one whose balance is not set up", { timeout: 
     PATH: process.env.PATH, BOT_PORT: "0", BOT_APP_ID: app, BOT_SECRET: secret, SETTINGS_DIR: dir, SETTINGS_KEY: Buffer.alloc(32, 7).toString("base64"),
     NEXTOFFY_URL: origin, NEXTOFFY_AI_URL: `${origin}/ai/v1`,
   }, stdio: ["ignore", "pipe", "inherit"] });
-  t.after(() => bot.kill());
+  // The bot first: it may still be writing there.
+  t.after(async () => { const gone = once(bot, "exit"); if (bot.exitCode === null && bot.kill()) await gone; await rm(dir, { recursive: true, force: true }); });
   const lines = createInterface({ input: bot.stdout }); t.after(() => lines.close());
   const port = await new Promise((resolve) => lines.on("line", (line) => {
     const m = /My Secretary on http:\/\/127\.0\.0\.1:(\d+)/.exec(line); if (m) resolve(m[1]);
@@ -147,7 +147,7 @@ test("the bot: a call waits for no one whose balance is not set up", { timeout: 
     assert.equal(response.status, 204);
   };
   const count = (n) => t.waitFor(() => assert.equal(commands.length, n), { timeout: 5000 });
-  await deliver("copilot.seated", { state: "active", active_mode: ["calls"] });
+  await deliver("cockpit.seated", { state: "active", active_mode: ["calls"] });
   await count(1);
   assert.equal(commands[0].command, "owner.notify");
   assert.match(commands[0].text, /One more step[^]*\]\(https:\/\/my\.nextoffy\.com\/ai\/connect\/test-app\)/);
@@ -166,7 +166,6 @@ test("the bot: a call waits for no one whose balance is not set up", { timeout: 
 test("the bot: a missing key is told in the app, and uninstalling deletes the keys", { timeout: 20_000 }, async (t) => {
   const app = "test-app", secret = "test-secret", installation = randomUUID(), able = randomUUID();
   const dir = await mkdtemp(join(tmpdir(), "phone-problems-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
   const key = Buffer.alloc(32, 7);
   const store = new SettingsStore({ dir, key });
   await store.update(installation, { anthropic_key: "mine", language: "zh" });
@@ -192,7 +191,8 @@ test("the bot: a missing key is told in the app, and uninstalling deletes the ke
     PATH: process.env.PATH, BOT_PORT: "0", BOT_APP_ID: app, BOT_SECRET: secret, SETTINGS_DIR: dir, SETTINGS_KEY: key.toString("base64"),
     NEXTOFFY_URL: `http://127.0.0.1:${mock.address().port}`,
   }, stdio: ["ignore", "pipe", "inherit"] });
-  t.after(() => bot.kill());
+  // The bot first: it may still be writing there.
+  t.after(async () => { const gone = once(bot, "exit"); if (bot.exitCode === null && bot.kill()) await gone; await rm(dir, { recursive: true, force: true }); });
   const lines = createInterface({ input: bot.stdout }); t.after(() => lines.close());
   const output = []; lines.on("line", (line) => output.push(line));
   const said = (line) => t.waitFor(() => assert.ok(output.some((one) => line.test(one))), { timeout: 5000 });
@@ -208,7 +208,7 @@ test("the bot: a missing key is told in the app, and uninstalling deletes the ke
   };
   const count = (n) => t.waitFor(() => assert.equal(commands.length, n), { timeout: 5000 });
 
-  await deliver(installation, "copilot.seated", { state: "active", active_mode: ["calls"] });
+  await deliver(installation, "cockpit.seated", { state: "active", active_mode: ["calls"] });
   await count(1);
   assert.equal(commands[0].command, "owner.notify");
   assert.match(commands[0].text, /没有保存 ElevenLabs 的 API key/);

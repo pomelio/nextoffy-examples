@@ -1,5 +1,5 @@
 // Live H.264 stage frames on the media channel (`nextoffy.media/1`): the
-// picture everyone in the meeting sees, which the copilot gets through its
+// picture everyone in the meeting sees, which the Cockpit bot gets through its
 // owner. The bot only receives video; it never sends any to the meeting.
 
 const STREAM_VIDEO_STAGE = 3;

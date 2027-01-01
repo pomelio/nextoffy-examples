@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// A NextOffy voice bot (docs/bot-platform.md, "Voice copilot").
+// A NextOffy voice bot (docs/bot-platform.md, "The Cockpit by voice").
 //
 // Explicit owner questions are handled by the model using authorized tools.
 // Stage images are captured only when the owner asks for them.
@@ -94,7 +94,7 @@ function eventHandler(call) {
     log(`${shot.kind} card ${shown.card}`);
   }
 
-  /** A question from the owner's bot ball (voice, text or both). */
+  /** A question from the owner's Cockpit (voice, text or both). */
   async function onAsked(event) {
     const installation = event.installation;
     const { ask, meeting, conversation, audio } = event.data;
@@ -104,7 +104,7 @@ function eventHandler(call) {
       try {
         const heard = await transcribe(await download(installation, audio.file), audio.content_type);
         log(`heard: ${heard.slice(0, 120)}`);
-        await call("copilot.transcript", { installation, ask, text: heard || "…" });
+        await call("cockpit.transcript", { installation, ask, text: heard || "…" });
         text = [text, heard].filter(Boolean).join("\n");
       } catch (error) {
         log(`speech to text failed: ${error.message}`);
@@ -126,7 +126,7 @@ function eventHandler(call) {
   }
 
   return (event) => {
-    if (event.type === "copilot.asked") void onAsked(event).catch((error) => log(`question failed: ${error.message}`));
+    if (event.type === "cockpit.asked") void onAsked(event).catch((error) => log(`question failed: ${error.message}`));
     else if (event.type === "owner.captured") {
       const resolve = captures.get(event.data.request);
       if (resolve) {

@@ -6,7 +6,7 @@ for the JavaScript examples. The bots each have their own dependencies.
 | Example | What it shows |
 | --- | --- |
 | [Sample Assistant](examples/sample-assistant) | A passive bot: answer a question with a card and a reply draft through Webhooks and GraphQL |
-| [Haiku Assistant](examples/haiku-assistant) | A passive bot: answer Bot Ball questions, draft a reply when asked, and work with shared meeting media |
+| [Haiku Assistant](examples/haiku-assistant) | A passive bot: answer Cockpit questions, draft a reply when asked, and work with shared meeting media |
 | [Voice Bot](examples/voice-bot) | A passive bot: transcribe questions and answer with cards, snapshots, or clips |
 | [My Secretary](examples/phone-assistant) | An active bot: answer the owner's calls and sit in on meetings in their place, with two-way audio, speech to text, Claude and text to speech, then a note to the owner; live captions with translation in meetings they are in |
 | [GraphQL](examples/graphql) | Run account queries and create, edit, and remove a private test reminder |

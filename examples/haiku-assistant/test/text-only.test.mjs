@@ -46,7 +46,7 @@ test("haiku: no private calls, and voice questions are asked to be typed", { tim
   refused.destroy();
 
   // A voice-only question: a card asks for a typed one; nothing is downloaded.
-  const event = JSON.stringify({ installation, id: "ask-voice", type: "copilot.asked",
+  const event = JSON.stringify({ installation, id: "ask-voice", type: "cockpit.asked",
     data: { ask: "ask-voice", context: "chat", conversation: randomUUID(), audio: { file: randomUUID(), content_type: "audio/mp4" } } });
   const signature = createHmac("sha256", secret).update(`${seconds}.${event}`).digest("hex");
   const response = await fetch(`http://127.0.0.1:${port}/events`, { method: "POST", body: event,

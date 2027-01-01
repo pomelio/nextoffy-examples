@@ -6,7 +6,7 @@ import { cardMarkdown, replyDrafter, runAgent } from "../haiku-assistant/agent.m
 export function makeEventHandler({ client, ai, model }) {
   return async ({ type, installation, data }) => {
     const command = (name, parameters = {}) => client.command(name, { installation, ...parameters });
-    if (type === "copilot.asked" && data.text?.trim()) {
+    if (type === "cockpit.asked" && data.text?.trim()) {
       const result = await runAgent({ client: ai, model, question: data.text, context: data.meeting ? "a meeting" : "a conversation", handlers: {
         async read_current_conversation() {
           if (!data.conversation) throw new Error("No conversation is selected");

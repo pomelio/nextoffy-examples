@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 // A passive NextOffy bot (`"mode": "passive"`) with Claude Haiku 5.5: it does
-// what its owner asks from the bot ball, and answers with a card.
+// what its owner asks from the Cockpit, and answers with a card.
 //
 // NextOffy sends signed HTTP events to this bot. It gets no chat messages of
 // its own accord: asked in a chat, it reads the recent conversation, and when
 // the owner wants a reply it also leaves a draft (`suggestions.create` with
 // the question as `ask`) for them to send, edit or discard.
 //
-// Copilot: when it is its owner's copilot, NextOffy brings it into the
+// Cockpit bot: when it is its owner's Cockpit bot, NextOffy brings it into the
 // meetings they join (with its audio channel on), and the owner asks it
-// questions from the bot ball (`copilot.asked`). In a meeting it asks its
+// questions from the Cockpit (`cockpit.asked`). In a meeting it asks its
 // media channel for a fresh keyframe and shows Claude Haiku
 // the picture with the question ("What building is this?"); in a chat it
 // reads the conversation. The answer is a card only the owner sees, linked
@@ -218,7 +218,7 @@ function eventHandler(call, query) {
     }
   }
 
-  /** The owner asked their copilot something from the bot ball. */
+  /** The owner asked their Cockpit bot something from the Cockpit. */
   async function onAsked(event) {
     const { ask, context, meeting, conversation, picture, audio } = event.data;
     const where = { reply_to: ask, ...(meeting ? { meeting } : {}), ...(conversation ? { conversation } : {}) };
@@ -238,9 +238,9 @@ function eventHandler(call, query) {
     const installation = event.installation;
     const key = roomKey(installation, meeting);
     const currentRoom = async () => {
-      if (!meeting || !picture) throw new Error("The meeting stage is unavailable. Turn on Audio and Video in the Bot Ball.");
+      if (!meeting || !picture) throw new Error("The meeting stage is unavailable. Turn on Audio and Video in the Cockpit.");
       const room = await waitForStage(key);
-      if (!room?.seesVideo) throw new Error("The meeting stage is unavailable. Turn on Audio and Video in the Bot Ball.");
+      if (!room?.seesVideo) throw new Error("The meeting stage is unavailable. Turn on Audio and Video in the Cockpit.");
       return room;
     };
     const read = (command, parameters = {}) => call(command, { ...parameters, installation });
@@ -343,17 +343,17 @@ function eventHandler(call, query) {
   return async (event) => {
     if (event.type === "card.submitted") {
       await onSubmitted(event).catch((error) => log(`an answer to a card failed: ${error.message}`));
-    } else if (event.type === "copilot.asked") {
+    } else if (event.type === "cockpit.asked") {
       await onAsked(event).catch((error) => log(`question failed: ${error.message}`));
-    } else if (event.type === "copilot.seated" || event.type === "copilot.ended") {
-      log(event.type === "copilot.seated" ? "now its owner's copilot" : "no longer the copilot: standing by");
+    } else if (event.type === "cockpit.seated" || event.type === "cockpit.ended") {
+      log(event.type === "cockpit.seated" ? "in its owner's Cockpit" : "out of the Cockpit: standing by");
     } else if (event.type === "installation.changed" && event.data?.state === "uninstalled") {
       // The privacy policy promises this: their keys do not outlive the bot.
       await settings.remove(event.installation);
       await proposals.remove(event.installation);
       log("uninstalled: the owner's settings are deleted");
     } else if (event.type === "meeting.owner_joined") {
-      // As the copilot (audio channel on), NextOffy brings the bot in.
+      // As the Cockpit bot (audio channel on), NextOffy brings the bot in.
       log("owner joined a meeting");
     } else log(`event ${event.type}`);
   };
@@ -399,7 +399,7 @@ const server = createServer(async (request, response) => {
     response.writeHead(200, { "cache-control": "no-store" }).end("ready\n");
     return;
   }
-  // The picture on the bot ball (manifest `icon_url`).
+  // The picture on the Cockpit (manifest `icon_url`).
   if (request.url === "/privacy") {
     response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=3600" }).end(PRIVACY);
     return;

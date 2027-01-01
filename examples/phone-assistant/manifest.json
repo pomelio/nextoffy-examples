@@ -1,7 +1,7 @@
 {
   "name": "My Secretary",
   "mode": "active",
-  "description": "Answers your calls while you are away, sits in on meetings you haven't joined, and shows live captions, translated if you like, in the meetings you are in. There you can hold the bot ball and say “make cards”: it turns what you just said into cards with pictures and sources, which you may show to everyone. You choose who talks, hears and speaks on its settings page: NextOffy, OpenAI, Claude or ElevenLabs, with your own key. It works for as long as it is in your bot ball.",
+  "description": "Answers your calls while you are away, sits in on meetings you haven't joined, and shows live captions, translated if you like, in the meetings you are in. There you can hold the Cockpit and say “make cards”: it turns what you just said into cards with pictures and sources, which you may show to everyone. You choose who talks, hears and speaks on its settings page: NextOffy, OpenAI, Claude or ElevenLabs, with your own key. It works for as long as it is in your Cockpit.",
   "abilities": [
     "llm",
     "stt",
@@ -18,7 +18,7 @@
     {
       "id": "answer-calls",
       "name": "Answer my calls",
-      "description": "While it is in your bot ball and your keys are saved, it picks up calls to you, talks with the caller and hangs up when they are done. Then it sends you a note.",
+      "description": "While it is in your Cockpit and your keys are saved, it picks up calls to you, talks with the caller and hangs up when they are done. Then it sends you a note.",
       "events": [
         "call.ringing",
         "call.answered"
@@ -56,7 +56,7 @@
     {
       "id": "meeting-cards",
       "name": "Make cards in my meetings",
-      "description": "Hold the bot ball in a meeting and say what you want on a card. It makes up to four, from what was just said or about a topic, with pictures and sources. Only you see them until you show one to everyone.",
+      "description": "Hold the Cockpit in a meeting and say what you want on a card. It makes up to four, from what was just said or about a topic, with pictures and sources. Only you see them until you show one to everyone.",
       "events": [],
       "commands": [
         "assist.card",
@@ -69,7 +69,7 @@
       ]
     }
   ],
-  "copilot": [
+  "cockpit": [
     {
       "context": "meeting",
       "pitch": "Hold the ball and say “make cards”: it makes them from what you just said",

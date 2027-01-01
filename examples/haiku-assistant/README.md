@@ -1,19 +1,19 @@
 # Haiku Assistant: a NextOffy bot with Claude Haiku
 
-A small Node.js **passive** bot (`"mode": "passive"`): it answers what its owner asks from the bot ball, in chats and meetings, with **Claude Haiku 5.5**
+A small Node.js **passive** bot (`"mode": "passive"`): it answers what its owner asks from the Cockpit, in chats and meetings, with **Claude Haiku 5.5**
 (`claude-haiku-5-5`). It receives text questions, so each owner's **NextOffy** balance (set up once on my.nextoffy.com, without a key; `../bot-ai/setup.mjs`) or their own **Anthropic** or **OpenAI** key is all it needs (`../bot-ai/chat.mjs` gives all three the same calls, and `NEXTOFFY_AI_URL` is where NextOffy's models are); the bot has none itself, and tells an owner who has set up nothing on a card, with a link. Available on-device dictation on iPhone, iPad and Mac can turn speech into text.
 
 NextOffy delivers signed events to the bot's Webhook. The bot runs commands through GraphQL. It receives no chat
 messages of its own accord. Asked in a chat, Claude can read the conversation and answer on a card; asked for a reply,
 it also leaves a draft the owner can send, edit or discard.
 
-**Bot in the Bot Ball** (scopes `meetings.join`, `meetings.listen`, `meetings.video`): Haiku listens beside its owner, hears the room's mix and receives the stage video. Its answer cards are private to the owner.
+**Bot in the Cockpit** (scopes `meetings.join`, `meetings.listen`, `meetings.video`): Haiku listens beside its owner, hears the room's mix and receives the stage video. Its answer cards are private to the owner.
 
 ## Ask about the stage
 
-1. Join a video meeting, even one with just you. Open the Bot Ball, select Haiku, and enable **Audio** and **Video**.
-2. To show your surroundings, use the iPhone's **Switch camera** button, then use **Show my camera** in the Bot Ball to put your video on stage. Haiku can also look at another participant or a shared screen already on stage.
-3. Ask **“Where is this?”**, **“What building is this?”**, or **“这是哪里？”** in the Bot Ball. Claude chooses the stage tool, which requests a fresh H.264 keyframe from your installation's media connection and decodes it to JPEG with ffmpeg. Claude then answers using that image. The reply card includes the same screenshot. If the stage has no fresh frame, Haiku asks you to make the stage visible and try again.
+1. Join a video meeting, even one with just you. Open the Cockpit, select Haiku, and enable **Audio** and **Video**.
+2. To show your surroundings, use the iPhone's **Switch camera** button, then use **Show my camera** in the Cockpit to put your video on stage. Haiku can also look at another participant or a shared screen already on stage.
+3. Ask **“Where is this?”**, **“What building is this?”**, or **“这是哪里？”** in the Cockpit. Claude chooses the stage tool, which requests a fresh H.264 keyframe from your installation's media connection and decodes it to JPEG with ffmpeg. Claude then answers using that image. The reply card includes the same screenshot. If the stage has no fresh frame, Haiku asks you to make the stage visible and try again.
 
 Explicit requests such as “Take a picture” or “Record a 3 second video” still take a photo or clip of the stage. Haiku can record the live H.264 and the room's sound with ffmpeg and upload the result. When stage video is unavailable, the bot reports that it could not capture the stage.
 
@@ -31,13 +31,13 @@ Explicit requests such as “Take a picture” or “Record a 3 second video” 
 | `errors.mjs` | the cards that tell the owner what went wrong: no key, a refused key, no credit (NextOffy: an empty balance or a limit that is reached, each with a link), too many requests |
 | `settings.mjs` | the provider settings page: redeems NextOffy's one-time code, a signed session cookie, CSRF, security headers, the form |
 | `settings-store.mjs` | each installation's own keys and model, sealed with AES-256-GCM (installation and field as additional data) |
-| `manifest.json` | the bot's manifest, with its bot ball entries (`copilot`) and icon |
+| `manifest.json` | the bot's manifest, with its Cockpit entries (`cockpit`) and icon |
 | `scripts/register-local.mjs` | local setup: create, approve and install the bot, write its secret |
 | `.env.example` | Configuration template. Copy it to the git-ignored `.env` |
 
 ## Model-selected tools
 
-For Bot Ball questions, Claude can call tools to read the current conversation, leave a reply draft in it, find calendar entries, list workspaces, tasks and meetings, inspect the meeting stage, or record a short stage clip. The server checks the installation's scope and the owner's access on every NextOffy call. Calendar and task reads require the new `calendar.read` and `tasks.read` scopes in the manifest. Existing installations must grant those scopes before these tools work. The bot reports unavailable or refused tools to the model and returns a private card. Answers follow the language of the question.
+For Cockpit questions, Claude can call tools to read the current conversation, leave a reply draft in it, find calendar entries, list workspaces, tasks and meetings, inspect the meeting stage, or record a short stage clip. The server checks the installation's scope and the owner's access on every NextOffy call. Calendar and task reads require the new `calendar.read` and `tasks.read` scopes in the manifest. Existing installations must grant those scopes before these tools work. The bot reports unavailable or refused tools to the model and returns a private card. Answers follow the language of the question.
 
 ## Reminders
 
@@ -74,7 +74,7 @@ Use Node.js 22.12 or later. Install `ffmpeg` on the bot server for stage screens
 2. Copy `.env.example` to `.env` and set `BOT_APP_ID`, `BOT_SECRET`
    and `SETTINGS_KEY`. In production, set `NEXTOFFY_URL=https://nextoffy.com`.
 3. Run `npm ci` and `npm start`. Install the draft for yourself from its
-   developer page and save your key in its provider settings. Open the Bot Ball to wake it and try a chat question or
+   developer page and save your key in its provider settings. Open the Cockpit to wake it and try a chat question or
    share meeting media with it.
 
 For local NextOffy and developer platform checkouts, the manifest's loopback

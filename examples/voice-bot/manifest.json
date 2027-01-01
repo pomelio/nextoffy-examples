@@ -1,7 +1,7 @@
 {
   "name": "Voice Bot",
   "mode": "passive",
-  "description": "A bot you talk to from the bot ball. Wake it, hold the ball (or press record) and say what you need: it understands you, takes photos and clips of the meeting's stage when you ask, and answers with a card. It only hears and sees what you do in a meeting, and only while awake.",
+  "description": "A bot you talk to from the Cockpit. Wake it, hold the ball (or press record) and say what you need: it understands you, takes photos and clips of the meeting's stage when you ask, and answers with a card. It only hears and sees what you do in a meeting, and only while awake.",
   "abilities": [
     "llm",
     "stt"
@@ -10,8 +10,8 @@
   "icon_url": "https://haiku.nextoffy.com/icon.png",
   "features": [
     {
-      "id": "copilot",
-      "name": "Help me from the bot ball",
+      "id": "cockpit",
+      "name": "Help me from the Cockpit",
       "description": "Answers what you ask by voice or text with a card, takes photos and clips of the meeting's stage when you ask, and sits beside you in meetings while awake.",
       "events": [
         "meeting.owner_joined"
@@ -21,7 +21,7 @@
         "assist.card",
         "owner.capture",
         "files.download",
-        "copilot.transcript"
+        "cockpit.transcript"
       ],
       "scopes": [
         "meetings.listen",
@@ -30,7 +30,7 @@
       ]
     }
   ],
-  "copilot": [
+  "cockpit": [
     {
       "context": "anywhere",
       "pitch": "Talk to me: I answer, and in meetings I take photos and clips of the stage",

@@ -18,13 +18,13 @@ When you can't pick up, My Secretary answers for you. It is an AI assistant: it 
 
 ### Makes cards while you talk
 
-- **Hold the bot ball and say “make cards”.** It turns what you just said into up to four cards. This needs captions on; without them, name the topic: “make cards about the Great Wall”. The meeting doesn't hear you while you hold the ball.
+- **Hold the Cockpit and say “make cards”.** It turns what you just said into up to four cards. This needs captions on; without them, name the topic: “make cards about the Great Wall”. The meeting doesn't hear you while you hold the ball.
 - **With pictures and sources.** For a story, a film or the news it looks up facts and freely licensed pictures and says where they come from. It can also paint a poster, marked as AI-generated.
 - **You first.** Only you see the cards. Tap one to show it to everyone, and go on to the next as you talk. Say “cross out the second line” to change one.
 
 ### Answers your calls
 
-- **Only when you say so.** It is an active bot: it answers for as long as it is in your bot ball, also while you are offline. Take it out and your calls ring as usual.
+- **Only when you say so.** It is an active bot: it answers for as long as it is in your Cockpit, also while you are offline. Take it out and your calls ring as usual.
 - **In the caller's language.** It listens with speech-to-text, thinks with the model you chose and replies with a natural voice. Its default greeting comes in English, Chinese, Japanese, Korean, Spanish, French, German and Italian.
 - **Your way.** Write your own greeting and instructions after the AI introduction, for example "Take a message for anything about invoices" or "Tell family I'll call back after 6pm". Pick the voice it speaks with.
 - **A note after every call.** Who called, what it was about and anything they asked you to do, in a private note only you see.

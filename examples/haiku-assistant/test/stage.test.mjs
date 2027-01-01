@@ -46,7 +46,6 @@ test("signed stage question uploads the same fresh screenshot shown to the model
   const app = "sample-app", secret = "sample-shared-secret", meeting = "meeting-example";
   const firstOwner = randomUUID(), secondOwner = randomUUID();
   const dir = await mkdtemp(join(tmpdir(), "haiku-card-test-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
   const key = Buffer.alloc(32, 9);
   const store = new SettingsStore({ dir, key });
   await store.update(firstOwner, { anthropic_key: "mock", tts_key: "legacy-tts" });
@@ -107,7 +106,8 @@ test("signed stage question uploads the same fresh screenshot shown to the model
     },
     stdio: ["ignore", "pipe", "inherit"],
   });
-  t.after(() => bot.kill());
+  // The bot first: it may still be writing there.
+  t.after(async () => { const gone = once(bot, "exit"); if (bot.exitCode === null && bot.kill()) await gone; await rm(dir, { recursive: true, force: true }); });
   const logs = createInterface({ input: bot.stdout });
   t.after(() => logs.close());
   let port;
@@ -139,7 +139,7 @@ test("signed stage question uploads the same fresh screenshot shown to the model
   }
   async function ask(installation, id, picture = true) {
     const body = JSON.stringify({
-      installation, id, type: "copilot.asked",
+      installation, id, type: "cockpit.asked",
       data: { ask: id, context: "meeting.camera", meeting, text: "这是哪里？", picture },
     });
     const result = await fetch(`http://127.0.0.1:${port}/events`, {

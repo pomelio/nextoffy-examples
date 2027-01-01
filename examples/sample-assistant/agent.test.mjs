@@ -11,7 +11,7 @@ test("asked for a reply, it leaves a draft and answers with a card", async () =>
       : { stop_reason: "end_turn", content: [{ type: "text", text: "# Reply\n\nTomorrow works." }] }) } },
     client: { command: async (name, params) => { calls.push({ name, params }); return { suggestion: { id: "draft" } }; } }, model: "test",
   });
-  await handler({ type: "copilot.asked", installation: "i", data: { ask: "q", text: "Write a reply", conversation: "c" } });
+  await handler({ type: "cockpit.asked", installation: "i", data: { ask: "q", text: "Write a reply", conversation: "c" } });
   assert.deepEqual(calls.map((call) => call.name), ["suggestions.create", "assist.card"]);
   assert.deepEqual(calls[0].params, { installation: "i", kind: "message", ask: "q", conversation: "c", text: "Tomorrow works." });
   assert.equal(calls[1].params.reply_to, "q");

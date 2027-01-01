@@ -20,7 +20,7 @@ test("the model is the cheapest Haiku", () => {
   assert.equal(MODEL, "claude-haiku-5-5");
 });
 
-test("copilot questions say where the owner is and keep the question apart", async () => {
+test("cockpit questions say where the owner is and keep the question apart", async () => {
   const { buildAskPrompt } = await import("../lib.mjs");
   const camera = buildAskPrompt({ ownerName: "Jay", question: "What building is this?", context: "meeting.camera", hasPicture: true });
   assert.match(camera, /screenshot is from the shared meeting stage/);

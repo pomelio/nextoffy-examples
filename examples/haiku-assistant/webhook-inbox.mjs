@@ -7,7 +7,7 @@ const PENDING_TTL = 30 * 60_000;
 const RECEIPT_TTL = 7 * 24 * 60 * 60_000;
 const MAX_PENDING = 2_000;
 const WORKERS = 8;
-const DEFERRED = ["copilot.asked"];
+const DEFERRED = ["cockpit.asked"];
 
 export function webhookInbox({ file, secret, handleEvent, onError }) {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });

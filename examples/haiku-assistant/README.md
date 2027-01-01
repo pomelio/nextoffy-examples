@@ -32,7 +32,6 @@ Explicit requests such as “Take a picture” or “Record a 3 second video” 
 | `settings.mjs` | the provider settings page: redeems NextOffy's one-time code, a signed session cookie, CSRF, security headers, the form |
 | `settings-store.mjs` | each installation's own keys and model, sealed with AES-256-GCM (installation and field as additional data) |
 | `manifest.json` | the bot's manifest, with its Cockpit entries (`cockpit`) and icon |
-| `scripts/register-local.mjs` | local setup: create, approve and install the bot, write its secret |
 | `.env.example` | Configuration template. Copy it to the git-ignored `.env` |
 
 ## Model-selected tools
@@ -78,9 +77,7 @@ Use Node.js 22.12 or later. Install `ffmpeg` on the bot server for stage screens
    share meeting media with it.
 
 For local NextOffy and developer platform checkouts, the manifest's loopback
-URLs work with the dev stacks. The optional `scripts/register-local.mjs`
-helper uses Chrome and Playwright from a sibling `nextoffice` checkout and
-requires a local reviewer account. Start with a copy of `.env.example`.
+URLs work with the dev stacks.
 
 See the [Quickstart](https://developer.nextoffy.com/docs/quickstart) for the
 full walkthrough and [Active and passive bots](https://developer.nextoffy.com/docs/active-mode)

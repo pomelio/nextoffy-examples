@@ -74,7 +74,7 @@ Use Node.js 22.12 or later. Install `ffmpeg` on the bot server for stage screens
 2. Copy `.env.example` to `.env` and set `BOT_APP_ID`, `BOT_SECRET`
    and `SETTINGS_KEY`. In production, set `NEXTOFFY_URL=https://nextoffy.com`.
 3. Run `npm ci` and `npm start`. Install the draft for yourself from its
-   developer page and save your key in its provider settings. Open the Cockpit to wake it and try a chat question or
+   developer page and choose an AI provider in its provider settings. Open the Cockpit to wake it and try a chat question or
    share meeting media with it.
 
 For local NextOffy and developer platform checkouts, the manifest's loopback

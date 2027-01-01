@@ -18,7 +18,7 @@ It shows how a bot holds a call for its owner as an [active bot](https://develop
 - it declares `"captions": true` and writes captions over the same WebSocket;
 - it declares a `cockpit` entry for `meeting`, so its owner may ask it things there (`cockpit.asked`), and answers with cards through the typed mutations `createBotCard` and `updateBotCard`.
 
-Each owner brings their own keys, so they pay for what their calls use and the bot's provider pays for nothing. On the settings page they choose who does what, and save a key for each provider they chose. Uninstalling the bot deletes them.
+Each owner pays for what their calls use, from their NextOffy balance or with their own keys, and the bot's provider pays for nothing. On the settings page they choose who does what, and save a key for OpenAI, Anthropic or ElevenLabs if they chose one. Uninstalling the bot deletes them.
 
 | Provider | LLM | Speech to text | Text to speech | Paid |
 |---|---|---|---|---|

@@ -15,7 +15,7 @@
 <li><b>Chats.</b> When you ask it something in a chat: the recent messages of that conversation. It receives no messages until you ask.</li>
 <li><b>Your work.</b> When you ask about it: the calendar entries, tasks, workspaces and meetings you allowed it to read.</li>
 <li><b>Meetings it joins beside you.</b> The meeting's audio and the stage: the active speaker, a shared screen, or in a video call the stage video.</li>
-<li><b>Your settings.</b> What you save on its settings page: the provider you chose, your own keys and models (and any voice key or setting an earlier version kept, until you remove it).</li>
+<li><b>Your settings.</b> What you save on its settings page: the provider and model you chose and, for OpenAI or Anthropic, your own key.</li>
 </ul>
 
 <h2>What it does with it</h2>
@@ -28,13 +28,13 @@
 <li><b>Pictures.</b> The bot never sends a video stream anywhere. Only when you ask about what the meeting, your camera or your screen shows does it take a still picture, and it sends it with your question only to OpenAI or Anthropic, if you chose one of them. With NextOffy as your provider no picture is sent to any AI: it is only attached to your card.</li>
 <li><b>Photos and clips you ask for.</b> When you ask it to take a photo or record a short clip (up to 30 seconds, with the meeting's sound) of what a meeting shows, it uploads them to your NextOffy bot history (only you can see them there, until you delete them) and, if you chose OpenAI or Anthropic, sends the photo, or one frame of the clip, there to describe it. With NextOffy as your provider they are not sent to any AI.</li>
 </ul>
-<p><b>The AI provider</b> is the one you choose on the settings page, and it works under your own key. With <b>OpenAI</b> or <b>Anthropic</b> the bot sends the data to them directly, and they process it under their commercial API terms. With <b>NextOffy</b> (a key from my.nextoffy.com) it goes to NextOffy's AI service, which passes it to Vultr, where the models run in the United States, and keeps how much was used and what it cost, never the words. NextOffy's AI service and Vultr never receive pictures, photos or clips.</p>
+<p><b>The AI provider</b> is the one you choose on the settings page. With <b>OpenAI</b> or <b>Anthropic</b> the bot sends the data to them directly, under your own key, and they process it under their commercial API terms. With <b>NextOffy</b>, which needs no key and which you allow on my.nextoffy.com, it goes to NextOffy's AI service, which passes it to Vultr, where the models run in the United States, and keeps how much was used and what it cost, never the words. NextOffy's AI service and Vultr never receive pictures, photos or clips.</p>
 
 <h2>What it keeps</h2>
 <ul>
 <li>Pending webhook events are encrypted on this host until processed or until they expire after 30 minutes. Only delivery IDs are kept for up to seven days, to prevent duplicate processing.</li>
 <li>The bot itself stores no meeting audio, pictures or video. Only the photos and clips you ask for are kept, in your NextOffy bot history, until you delete them; all other meeting audio and video is handled in memory and discarded.</li>
-<li>Your saved settings, including your API keys, encrypted on Jay's server, for your installation only, until you remove them there or uninstall it. NextOffy never sees your keys.</li>
+<li>Your saved settings, including an OpenAI or Anthropic key you entered, encrypted on Jay's server, for your installation only, until you remove them there or uninstall it. NextOffy never sees your keys.</li>
 <li>A reminder you have not confirmed yet, encrypted, for up to a day. Confirmed reminders are in your NextOffy calendar, not on this server, until you delete them; they stay when you uninstall the bot.</li>
 <li>Operational logs for up to 30 days, to fix problems.</li>
 </ul>
@@ -45,6 +45,6 @@
 
 <h2>Contact</h2>
 <p>Questions about your data go to the developer, Jay: <a href="mailto:nextoffy@gmail.com">nextoffy@gmail.com</a>.</p>
-<p>Last updated 31 December 2026.</p>
+<p>Last updated 1 January 2027.</p>
 </body>
 </html>

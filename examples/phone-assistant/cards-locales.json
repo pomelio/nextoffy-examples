@@ -15,7 +15,7 @@
     "sources": "Sources:",
     "posterPlan": "No AI poster: ElevenLabs refused it. It needs the Pro plan or above, credit, and a key that may use images. You can turn posters off in Provider settings.",
     "posterFailed": "The AI poster could not be made this time. The other cards are ready.",
-    "model": "NextOffy does not offer the chosen model to your key. Choose another in Provider settings, or allow it for the key."
+    "model": "NextOffy no longer offers the chosen model. Choose another in Provider settings."
   },
   "zh": {
     "name": "My Secretary",
@@ -33,7 +33,7 @@
     "sources": "来源：",
     "posterPlan": "没有做 AI 海报：ElevenLabs 拒绝了。它需要 Pro 或以上套餐、足够的额度，以及有图像权限的 key。可以在「服务商设置」里关闭海报。",
     "posterFailed": "这次 AI 海报没有做成，其他卡片已经好了。",
-    "model": "你的 key 不能使用 NextOffy 的这个模型。请在「服务商设置」里换一个，或让 key 可以使用它。"
+    "model": "NextOffy 已不提供你选的这个模型。请在「服务商设置」里换一个。"
   },
   "ja": {
     "name": "My Secretary",
@@ -51,7 +51,7 @@
     "sources": "出典：",
     "posterPlan": "AI ポスターは作成できませんでした。ElevenLabs の Pro 以上のプラン、残高、画像を使えるキーが必要です。プロバイダー設定でポスターをオフにできます。",
     "posterFailed": "今回は AI ポスターを作成できませんでした。ほかのカードは用意できています。",
-    "model": "このキーでは、選択した NextOffy のモデルを使用できません。プロバイダー設定で別のモデルを選ぶか、キーに許可してください。"
+    "model": "選択したモデルは NextOffy で提供されなくなりました。プロバイダー設定で別のモデルを選んでください。"
   },
   "ko": {
     "name": "My Secretary",
@@ -69,7 +69,7 @@
     "sources": "출처:",
     "posterPlan": "AI 포스터를 만들지 못했습니다. ElevenLabs Pro 이상 요금제, 크레딧, 이미지 권한이 있는 키가 필요합니다. 제공업체 설정에서 포스터를 끌 수 있습니다.",
     "posterFailed": "이번에는 AI 포스터를 만들지 못했습니다. 다른 카드는 준비되었습니다.",
-    "model": "이 키로는 선택한 NextOffy 모델을 사용할 수 없습니다. 제공업체 설정에서 다른 모델을 선택하거나 키에 허용해 주세요."
+    "model": "선택한 모델은 더 이상 NextOffy에서 제공되지 않습니다. 제공업체 설정에서 다른 모델을 선택해 주세요."
   },
   "es": {
     "name": "My Secretary",
@@ -87,7 +87,7 @@
     "sources": "Fuentes:",
     "posterPlan": "Sin póster de IA: ElevenLabs lo rechazó. Necesita el plan Pro o superior, saldo y una clave con permiso para imágenes. Puedes desactivar los pósteres en Ajustes del proveedor.",
     "posterFailed": "Esta vez no se pudo crear el póster de IA. Las demás tarjetas están listas.",
-    "model": "Tu clave no puede usar el modelo elegido de NextOffy. Elige otro en Ajustes del proveedor o permítelo en la clave."
+    "model": "NextOffy ya no ofrece el modelo elegido. Elige otro en Ajustes del proveedor."
   },
   "fr": {
     "name": "My Secretary",
@@ -105,7 +105,7 @@
     "sources": "Sources :",
     "posterPlan": "Pas d’affiche IA : ElevenLabs l’a refusée. Il faut l’offre Pro ou supérieure, du crédit et une clé autorisée pour les images. Vous pouvez désactiver les affiches dans Réglages du fournisseur.",
     "posterFailed": "L’affiche IA n’a pas pu être créée cette fois. Les autres cartes sont prêtes.",
-    "model": "Votre clé ne donne pas accès au modèle NextOffy choisi. Choisissez-en un autre dans les réglages du fournisseur ou autorisez-le pour la clé."
+    "model": "NextOffy ne propose plus le modèle choisi. Choisissez-en un autre dans les réglages du fournisseur."
   },
   "de": {
     "name": "My Secretary",
@@ -123,7 +123,7 @@
     "sources": "Quellen:",
     "posterPlan": "Kein KI-Poster: ElevenLabs hat es abgelehnt. Nötig sind der Pro-Tarif oder höher, Guthaben und ein Schlüssel mit Bildrechten. Poster lassen sich in den Anbietereinstellungen ausschalten.",
     "posterFailed": "Das KI-Poster konnte diesmal nicht erstellt werden. Die anderen Karten sind fertig.",
-    "model": "Dein Schlüssel darf das gewählte Modell von NextOffy nicht nutzen. Wähle in den Anbietereinstellungen ein anderes oder erlaube es für den Schlüssel."
+    "model": "NextOffy bietet das gewählte Modell nicht mehr an. Wähle in den Anbietereinstellungen ein anderes."
   },
   "it": {
     "name": "My Secretary",
@@ -141,6 +141,6 @@
     "sources": "Fonti:",
     "posterPlan": "Nessun poster IA: ElevenLabs lo ha rifiutato. Servono il piano Pro o superiore, credito e una chiave abilitata alle immagini. Puoi disattivare i poster in Impostazioni del fornitore.",
     "posterFailed": "Questa volta non è stato possibile creare il poster IA. Le altre schede sono pronte.",
-    "model": "La tua chiave non può usare il modello scelto di NextOffy. Scegline un altro nelle Impostazioni del fornitore o consentilo per la chiave."
+    "model": "NextOffy non offre più il modello scelto. Scegline un altro nelle Impostazioni del fornitore."
   }
 }

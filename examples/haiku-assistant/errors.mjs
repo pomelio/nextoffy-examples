@@ -8,7 +8,7 @@ const TEXT = {
     missing: ["No {service} API key", "Haiku Assistant works with your own {service} API key, and none is saved. Open **Settings → Bots → Haiku Assistant → {settings}**, add your key and ask again."],
     rejected: ["Your {service} API key was refused", "{service} did not accept the saved key: it may be wrong, deleted or without access to this model. Check it in **Settings → Bots → Haiku Assistant → {settings}**."],
     model: ["This model is not available", "{service} does not offer the chosen model right now, or your key may not use it. Choose another in **Settings → Bots → Haiku Assistant → {settings}**."],
-    credit: ["Your {service} account has no credit", "{service} refused the request: the balance is used up, or the key has reached its limit. Top up at **{where}**, then ask again."],
+    credit: ["Your {service} account has no credit", "{service} refused the request: the balance is used up, or your spending limit is reached. Top up at **{where}**, then ask again."],
     busy: ["Too many requests", "{service} is limiting requests with your key right now. Please try again in a minute."],
     failed: ["Unable to answer", "Something went wrong. Please try again."],
     settings: "Provider settings",

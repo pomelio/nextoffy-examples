@@ -12,30 +12,30 @@
 
 <h2>What it receives</h2>
 <ul>
-<li><b>Calls it answers for you.</b> Only while it is in your Cockpit in NextOffy and you have saved your keys: who is calling, and the sound of the call (everyone but the assistant itself). NextOffy treats a call as a meeting, so this uses the permissions to read, join and listen to meetings (<code>meetings.read</code>, <code>meetings.join</code>, <code>meetings.listen</code>). </li>
+<li><b>Calls it answers for you.</b> Only while it is in your Cockpit in NextOffy and you have chosen its AI: who is calling, and the sound of the call (everyone but the assistant itself). NextOffy treats a call as a meeting, so this uses the permissions to read, join and listen to meetings (<code>meetings.read</code>, <code>meetings.join</code>, <code>meetings.listen</code>). </li>
 <li><b>Meetings it sits in on for you.</b> While it is in your Cockpit: the title, time and length of a meeting about to start and, when you haven't joined a minute after it started, the sound of the meeting until you join or it ends. You can turn this off on its settings page.</li>
 <li><b>Meetings you are in.</b> While it is in your Cockpit, NextOffy connects it beside you and it receives the meeting's sound as you hear it. Unless captions are on, that sound is dropped as it arrives: it is not transcribed, sent on or stored. While captions are on, the last 15 minutes of what was said stay in memory, as text, so that it can make cards when you ask. In NextOffy, everyone in the meeting can see that it is listening, and you or the organizer can turn it off.</li>
 <li><b>What you ask for in a meeting.</b> When you hold the Cockpit and speak, that recording (or what you type), and the meeting's agenda. The room does not hear you while you hold the ball.</li>
-<li><b>Your settings.</b> What you save on its settings page: the providers you chose, their API keys, models, a voice, a greeting, instructions, and what it may do.</li>
+<li><b>Your settings.</b> What you save on its settings page: the providers and models you chose, your API keys for OpenAI, Anthropic or ElevenLabs, a voice, a greeting, instructions, and what it may do.</li>
 </ul>
 
 <h2>What it does with it</h2>
 <ul>
-<li><b>Calls it answers.</b> The caller's voice is sent to the provider you chose for hearing to turn it into text, the conversation is sent to the provider you chose for talking to write the assistant's replies, and the replies are sent to the provider you chose for speaking to turn them into speech, all under your own keys and only for that call. Afterwards it sends you a short note in NextOffy about who called and why.</li>
+<li><b>Calls it answers.</b> The caller's voice is sent to the provider you chose for hearing to turn it into text, the conversation is sent to the provider you chose for talking to write the assistant's replies, and the replies are sent to the provider you chose for speaking to turn them into speech, only for that call. Afterwards it sends you a short note in NextOffy about who called and why.</li>
 <li><b>Meetings it sits in on.</b> It first says that it is your AI assistant and that the meeting is transcribed. Then what people say is handled in the same way, and you get a summary.</li>
 <li><b>Captions.</b> While captions are on, what people in the meeting say is sent to your provider for hearing to turn it into text and, when someone chose another language, the text is sent to your provider for talking to translate it. The captions go to NextOffy, which shows them to the people in the meeting and does not store them.</li>
 <li><b>Cards.</b> Only when you ask for one. Your recording is sent to your provider for hearing to turn it into text. Your request, the last 15 minutes of what was said (if captions are on), the agenda and the cards it made before in this meeting are sent to your provider for talking to write the cards. When a card needs facts or pictures, only the topic is searched for: on the web through Anthropic's or OpenAI's search (with a NextOffy model: on Wikipedia), and on Wikimedia Commons, without your name or the meeting's title. If you allow AI posters, a description of the scene is sent to ElevenLabs. The cards are shown to you; you decide whether the meeting sees them. You can turn cards, looking things up and posters off on its settings page.</li>
 </ul>
-<p><b>The providers.</b> On the settings page you choose one for hearing, one for talking and one for speaking. Only those receive the data above, under your own keys:</p>
+<p><b>The providers.</b> On the settings page you choose one for hearing, one for talking and one for speaking. Only those receive the data above:</p>
 <ul>
-<li><b>NextOffy</b>: NextOffy's AI service, with a key from my.nextoffy.com. It passes the data to Vultr, which runs the models in the United States, and keeps how much was used and what it cost, never the words or the sound.</li>
-<li><b>OpenAI</b>, <b>Anthropic</b> and <b>ElevenLabs</b>: the bot sends the data to them directly, and they process it under their commercial API terms.</li>
+<li><b>NextOffy</b>: NextOffy's AI service. It needs no key: you allow it on my.nextoffy.com. It passes the data to Vultr, which runs the models in the United States, and keeps how much was used and what it cost, never the words or the sound.</li>
+<li><b>OpenAI</b>, <b>Anthropic</b> and <b>ElevenLabs</b>: the bot sends the data to them directly, under your own key, and they process it under their commercial API terms.</li>
 </ul>
 
 <h2>What it keeps</h2>
 <ul>
 <li>Sound from calls and meetings is handled in memory and never stored by the bot. Captions are not stored either: what was said while they were on is forgotten when they are turned off, when the meeting ends, or after 15 minutes. The text of cards it made stays in memory for up to 4 hours after you last used them, so that you can have them changed; NextOffy keeps the cards in your bot history until you delete them. Speech it generated for its own sentences is kept to be played again, and deleted when it was not played for 30 days.</li>
-<li>Your saved settings, including your API keys, encrypted on Jay's server, for your installation only, until you remove them on its settings page or uninstall it.</li>
+<li>Your saved settings, including any API keys you entered, encrypted on Jay's server, for your installation only, until you remove them on its settings page or uninstall it.</li>
 <li>What was said in calls it answers and meetings it sits in on, as text, for up to 30 days, to fix problems. The bot says so when it picks up or comes in.</li>
 <li>The titles and times of meetings about to start, until they end.</li>
 <li>Operational logs, without names or what was said.</li>
@@ -43,10 +43,10 @@
 <p>Nothing is sold or shared for any other purpose.</p>
 
 <h2>Your choices</h2>
-<p>In NextOffy, Settings → Bots, you can turn each feature off, pause the bot or uninstall it at any time; it then receives nothing more. Taking it out of the Cockpit stops it at once. Remove your keys on its settings page to delete them.</p>
+<p>In NextOffy, Settings → Bots, you can turn each feature off, pause the bot or uninstall it at any time; it then receives nothing more. Taking it out of the Cockpit stops it at once. Remove any keys you entered on its settings page to delete them.</p>
 
 <h2>Contact</h2>
 <p>Questions about your data go to the developer, Jay: <a href="mailto:nextoffy@gmail.com">nextoffy@gmail.com</a>.</p>
-<p>Last updated 29 December 2026.</p>
+<p>Last updated 1 January 2027.</p>
 </body>
 </html>

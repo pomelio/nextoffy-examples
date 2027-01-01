@@ -3,6 +3,8 @@
 // only showed in the provider's log, and calls rang on without a word.
 
 import { readFileSync } from "node:fs";
+import { mkdir, rename, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 
 import { PROVIDERS } from "../bot-ai/chat.mjs";
 import { stateMarkdown, stateOf, stateText } from "../bot-ai/setup.mjs";
@@ -69,11 +71,46 @@ export function meetingProblem(language, what, { service, status, code, missing 
   return `${t[what]} ${fill(why, { service, keys: missing?.join(t.and), status: status ? ` (${status})` : "" })}`;
 }
 
-/** Tells the owner, but not the same kind of thing again within ten minutes. */
+/**
+ * Tells the owner, but not the same kind of thing again within ten minutes.
+ * What only they can put right is said once (`remind`); that is kept in `dir`,
+ * so a restart does not say it again.
+ */
 export class Notices {
-  constructor({ send, log = () => {}, now = Date.now, quietMs = 10 * 60_000 }) {
-    Object.assign(this, { send, log, now, quietMs });
+  constructor({ send, dir, log = () => {}, now = Date.now, quietMs = 10 * 60_000 }) {
+    Object.assign(this, { send, dir, log, now, quietMs });
     this.told = new Map();
+    this.reminded = new Map();
+    this.writing = Promise.resolve();
+    if (!dir) return;
+    this.file = join(dir, "reminders.json");
+    try {
+      this.reminded = new Map(Object.entries(JSON.parse(readFileSync(this.file, "utf8"))));
+    } catch (error) {
+      if (error.code !== "ENOENT") log(`reminders: ${error.message}`);
+    }
+  }
+
+  /** Says `text` unless the last reminder of this kind had the same `reason`. */
+  async remind(installation, kind, reason, text) {
+    const key = `${installation}:${kind}`;
+    if (this.reminded.get(key) === reason) return false;
+    this.told.delete(key);
+    this.reminded.set(key, reason);
+    const said = await this.tell(installation, kind, text);
+    if (!said && this.reminded.get(key) === reason) this.reminded.delete(key);
+    await this.save();
+    return said;
+  }
+
+  save() {
+    if (!this.file) return this.writing;
+    this.writing = this.writing.then(async () => {
+      await mkdir(this.dir, { recursive: true, mode: 0o700 });
+      await writeFile(`${this.file}.tmp`, JSON.stringify(Object.fromEntries(this.reminded)), { mode: 0o600 });
+      await rename(`${this.file}.tmp`, this.file);
+    }).catch((error) => this.log(`reminders: ${error.message}`));
+    return this.writing;
   }
 
   async tell(installation, kind, text) {
@@ -94,6 +131,8 @@ export class Notices {
 
   /** Something changed: say it again if it is still so. */
   forget(installation, kind) {
-    this.told.delete(`${installation}:${kind}`);
+    const key = `${installation}:${kind}`;
+    this.told.delete(key);
+    return this.reminded.delete(key) ? this.save() : this.writing;
   }
 }

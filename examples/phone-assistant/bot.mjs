@@ -98,12 +98,13 @@ async function ownSettings(installation) {
   }
 }
 
-/** What keeps the bot from working for an owner: `{missing}` keys, or the `{state}` of their NextOffy balance; else null. */
+/** What keeps the bot from working for an owner: `{missing}` keys, or the `{state}` of their NextOffy balance; null when nothing does, undefined when that cannot be told. */
 async function halted(installation, own) {
   const missing = missingKeys(own);
   if (missing.length) return { missing };
-  const state = balanceUsed(own) ? await balance(installation) : null;
-  return state && state !== "ready" ? { state } : null;
+  const state = balanceUsed(own) ? await balance(installation) : "ready";
+  if (!state) return undefined;
+  return state === "ready" ? null : { state };
 }
 const why = ({ missing, state }) => (missing ? `no ${missing.join(" or ")} key is saved` : `NextOffy AI is ${state}`);
 
@@ -130,7 +131,7 @@ const ai = engines({ anthropic: claude, pass: aiPass });
 const call = (name, params) => command(name, { request_id: randomUUID(), ...params });
 
 /** Cards that tell the owner what keeps the bot from answering. */
-const notices = new Notices({ send: (installation, text) => call("owner.notify", { installation, text }), log });
+const notices = new Notices({ dir: process.env.SETTINGS_DIR ?? "./data", send: (installation, text) => call("owner.notify", { installation, text }), log });
 
 /** Cards the owner asks for in a meeting (cards.mjs), over NextOffy's typed GraphQL. */
 const desk = new CardDesk({
@@ -195,12 +196,13 @@ async function sitIn({ installation, meeting }) {
 
 const plan = new MeetingPlan({ dir: process.env.SETTINGS_DIR ?? "./data", go: sitIn, log });
 
-/** Working for its owner without the keys or a balance: say what to do. */
+/** Working for its owner without the keys or a balance: say what to do, once. NextOffy also sends these events when nothing changed for the owner. */
 async function checkKeys({ installation, data }) {
   if (data?.state !== "active" || !data.active_mode?.length) return notices.forget(installation, "missing");
   const own = await ownSettings(installation);
   const halt = await halted(installation, own);
-  if (halt) await notices.tell(installation, "missing", haltText(own.language, halt));
+  if (halt) await notices.remind(installation, "missing", halt.state ?? halt.missing.join(), haltText(own.language, halt));
+  else if (halt === null) await notices.forget(installation, "missing");
 }
 
 async function onEvent(event) {
@@ -253,6 +255,7 @@ async function onEvent(event) {
       await voices.remove(event.installation);
       await plan.forget(event.installation);
       desk.forget(event.installation);
+      await notices.forget(event.installation, "missing");
       log("uninstalled: the owner's settings and audio are deleted");
     } else await checkKeys(event);
   } else {

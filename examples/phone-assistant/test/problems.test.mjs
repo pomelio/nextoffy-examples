@@ -87,6 +87,29 @@ test("the same notice is not repeated within ten minutes; a failed one may be", 
   assert.deepEqual(sent, ["b", "d", "e", "f"]);
 });
 
+test("a reminder is said once, also after a restart, until its reason changes or it is settled", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "phone-reminders-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  let now = 0, broken = true;
+  const sent = [];
+  const start = () => new Notices({ dir, now: () => now, send: async (_, text) => { if (broken) throw new Error("asleep"); sent.push(text); } });
+  let notices = start();
+  assert.equal(await notices.remind("i", "missing", "not_connected", "a"), false);
+  broken = false;
+  assert.equal(await notices.remind("i", "missing", "not_connected", "b"), true);
+  now = 60 * 60_000;
+  assert.equal(await notices.remind("i", "missing", "not_connected", "c"), false);
+  notices = start();
+  assert.equal(await notices.remind("i", "missing", "not_connected", "d"), false);
+  assert.equal(await notices.remind("other", "missing", "not_connected", "e"), true);
+  // Another reason is news, even at once.
+  assert.equal(await notices.remind("i", "missing", "balance_empty", "f"), true);
+  await notices.forget("i", "missing");
+  notices = start();
+  assert.equal(await notices.remind("i", "missing", "balance_empty", "g"), true);
+  assert.deepEqual(sent, ["b", "e", "f", "g"]);
+});
+
 test("the bot: a call waits for no one whose balance is not set up", { timeout: 20_000 }, async (t) => {
   const app = "test-app", secret = "test-secret", installation = randomUUID();
   const dir = await mkdtemp(join(tmpdir(), "phone-setup-"));
@@ -128,6 +151,8 @@ test("the bot: a call waits for no one whose balance is not set up", { timeout: 
   await count(1);
   assert.equal(commands[0].command, "owner.notify");
   assert.match(commands[0].text, /One more step[^]*\]\(https:\/\/my\.nextoffy\.com\/ai\/connect\/test-app\)/);
+  // NextOffy's store started again: nothing new to say.
+  await deliver("installation.changed", { state: "active", active_mode: ["calls"] });
   await deliver("call.ringing", { call: randomUUID(), caller: { name: "Ann" } });
   await count(2);
   assert.match(commands[1].text, /^Ann called and I could not pick up[^]*ai\/connect\/test-app/);

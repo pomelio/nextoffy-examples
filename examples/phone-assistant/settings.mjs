@@ -1,5 +1,5 @@
 // My Secretary's settings page at its provider (NextOffy's
-// "Provider settings"), copied from the Haiku Assistant example. The owner
+// "Provider settings"), copied from the My Assistant example. The owner
 // opens it from NextOffy with a one-time code:
 //
 //   GET /settings?nextoffy_code=…&installation=…

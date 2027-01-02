@@ -6,7 +6,7 @@ for the JavaScript examples. The bots each have their own dependencies.
 | Example | What it shows |
 | --- | --- |
 | [Sample Assistant](examples/sample-assistant) | A passive bot: answer a question with a card and a reply draft through Webhooks and GraphQL |
-| [Haiku Assistant](examples/haiku-assistant) | A passive bot: answer Cockpit questions, draft a reply when asked, and work with shared meeting media |
+| [My Assistant](examples/my-assistant) | A passive bot that does what its owner says: weather, reminders, texts and e-mails to send, replies, and questions about their day and meetings |
 | [Voice Bot](examples/voice-bot) | A passive bot: transcribe questions and answer with cards, snapshots, or clips |
 | [My Secretary](examples/phone-assistant) | An active bot: answer the owner's calls and sit in on meetings in their place, with two-way audio, speech to text, Claude and text to speech, then a note to the owner; live captions with translation in meetings they are in |
 | [GraphQL](examples/graphql) | Run account queries and create, edit, and remove a private test reminder |
@@ -18,4 +18,4 @@ Use a private test account for writes. Keep credentials in the process
 environment or a git-ignored `.env` file.
 
 [NextOffy developer documentation](https://developer.nextoffy.com/docs) ·
-[Haiku Assistant quickstart](https://developer.nextoffy.com/docs/quickstart)
+[My Assistant quickstart](https://developer.nextoffy.com/docs/quickstart)

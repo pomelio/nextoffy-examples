@@ -2,15 +2,15 @@
 // my.nextoffy.com shows the same (`ai.connect.*` in nextoffy-my).
 
 export const FIRST = {
-  "Haiku Assistant": {
-    en: ["Tap the Cockpit and say or type, for example:", "Remind me to turn off the oven in 10 minutes", "What's on tomorrow?", "Remind me to take my pills every day at 8"],
-    zh: ["点一下驾驶舱，说出或输入，例如：", "10 分钟后提醒我关烤箱", "明天有什么安排？", "每天 8 点提醒我吃药"],
-    ja: ["コックピットをタップして、話すか入力します。例：", "10 分後にオーブンを消すよう知らせて", "明日の予定は？", "毎日 8 時に薬を飲むよう知らせて"],
-    ko: ["콕핏을 탭하고 말하거나 입력하세요. 예:", "10분 뒤에 오븐 끄라고 알려줘", "내일 일정이 뭐야?", "매일 8시에 약 먹으라고 알려줘"],
-    es: ["Toca el Cockpit y di o escribe, por ejemplo:", "Recuérdame apagar el horno en 10 minutos", "¿Qué tengo mañana?", "Recuérdame tomar las pastillas cada día a las 8"],
-    fr: ["Touchez le Cockpit, puis dites ou écrivez, par exemple :", "Rappelle-moi d’éteindre le four dans 10 minutes", "Qu’est-ce que j’ai demain ?", "Rappelle-moi de prendre mes médicaments tous les jours à 8 h"],
-    de: ["Tippe auf das Cockpit und sag oder schreib zum Beispiel:", "Erinnere mich in 10 Minuten daran, den Ofen auszuschalten", "Was steht morgen an?", "Erinnere mich jeden Tag um 8 an meine Tabletten"],
-    it: ["Tocca la sfera del bot e di’ o scrivi, per esempio:", "Ricordami di spegnere il forno tra 10 minuti", "Che impegni ho domani?", "Ricordami di prendere le pillole ogni giorno alle 8"],
+  "My Assistant": {
+    en: ["Tap the Cockpit, say “Assistant” and then, for example:", "what's the weather today?", "remind me to take my medicine in 10 minutes", "text John that I'm on my way"],
+    zh: ["点一下驾驶舱，先叫“助理”，再说，例如：", "今天天气怎么样？", "10 分钟后提醒我吃药", "给张三发短信，说我马上到"],
+    ja: ["コックピットをタップし、「アシスタント」と呼んでから話します。例：", "今日の天気は？", "10 分後に薬を飲むよう知らせて", "田中さんに「もうすぐ着く」とメッセージを送って"],
+    ko: ["콕핏을 탭하고 “어시스턴트”라고 부른 다음 말하세요. 예:", "오늘 날씨 어때?", "10분 뒤에 약 먹으라고 알려줘", "민수에게 곧 도착한다고 문자 보내줘"],
+    es: ["Toca el Cockpit, di «Asistente» y después, por ejemplo:", "¿qué tiempo hace hoy?", "recuérdame tomar la medicina en 10 minutos", "envía un mensaje a Juan y dile que ya llego"],
+    fr: ["Touchez le Cockpit, dites « Assistant », puis par exemple :", "quel temps fait-il aujourd’hui ?", "rappelle-moi de prendre mon médicament dans 10 minutes", "écris à Paul que j’arrive"],
+    de: ["Tippe auf das Cockpit, sag „Assistent“ und dann zum Beispiel:", "wie wird das Wetter heute?", "erinnere mich in 10 Minuten an meine Medizin", "schreib Anna, dass ich gleich da bin"],
+    it: ["Tocca il Cockpit, di’ «Assistente» e poi, per esempio:", "che tempo fa oggi?", "ricordami di prendere la medicina tra 10 minuti", "scrivi a Marco che sto arrivando"],
   },
   "My Secretary": {
     en: ["Put it in your Cockpit: it answers calls you miss and sits in on meetings for you. In a meeting, hold the ball and say:", "Make cards from what I just said"],

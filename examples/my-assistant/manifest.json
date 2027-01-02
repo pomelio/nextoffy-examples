@@ -1,0 +1,135 @@
+{
+  "name": "My Assistant",
+  "mode": "passive",
+  "description": "Say it, and it is done on a card: the weather, reminders, a text message or e-mail ready to send, answers about your day, and replies in chats. Only you see its cards, and nothing goes out without you.",
+  "abilities": [
+    "llm"
+  ],
+  "scopes": [
+    "chats.read",
+    "chats.write",
+    "meetings.read",
+    "meetings.join",
+    "meetings.listen",
+    "meetings.video",
+    "calendar.read",
+    "calendar.write",
+    "tasks.read",
+    "profile.read"
+  ],
+  "settings_url": "http://127.0.0.1:53710/settings",
+  "features": [
+    {
+      "id": "messages",
+      "name": "Messages and mail",
+      "description": "Tell it whom to text or e-mail and what to say. Its card opens your own Messages or mail app, filled in; you send. It never learns the number or address.",
+      "commands": [
+        "assist.card"
+      ]
+    },
+    {
+      "id": "reminders",
+      "name": "Set reminders",
+      "description": "Ask to be reminded in some minutes, hours or days, or at a time of day, once or repeatedly. It shows what it will save; you confirm. It changes only the reminders it made.",
+      "commands": [
+        "calendar.save",
+        "calendar.cancel",
+        "assist.card"
+      ],
+      "scopes": [
+        "calendar.read",
+        "calendar.write",
+        "profile.read"
+      ]
+    },
+    {
+      "id": "weather",
+      "name": "Weather",
+      "description": "The weather now and for the coming days, in the city you name or the one you save.",
+      "commands": [
+        "assist.card"
+      ]
+    },
+    {
+      "id": "draft-replies",
+      "name": "Draft chat replies",
+      "description": "Ask for a reply in a chat and it prepares one; you send, edit or discard it.",
+      "commands": [
+        "suggestions.create",
+        "assist.card"
+      ]
+    },
+    {
+      "id": "meeting-questions",
+      "name": "Answer questions in meetings",
+      "description": "When you have woken it and turned on its Audio, it listens beside you in the meeting you join, continuously until it sleeps or Audio is off; everyone sees a bot badge. Answers questions about the stage and captures photos or clips when asked.",
+      "events": [
+        "meeting.owner_joined",
+        "meeting.owner_left"
+      ],
+      "commands": [
+        "meetings.join",
+        "meetings.leave",
+        "assist.card"
+      ],
+      "scopes": [
+        "meetings.listen",
+        "meetings.video"
+      ]
+    },
+    {
+      "id": "account-queries",
+      "name": "Answer questions about your work",
+      "description": "Reads authorized calendar entries, tasks and meetings to answer questions (and the names of your workspaces, which come with the permission to read tasks), with your name and time zone.",
+      "commands": [
+        "assist.card"
+      ],
+      "scopes": [
+        "calendar.read",
+        "tasks.read",
+        "meetings.read",
+        "profile.read"
+      ]
+    }
+  ],
+  "privacy_url": null,
+  "data_retention": "When you ask about a chat or for a reply, your question and the recent conversation are sent to the AI provider you chose on its settings page (NextOffy's AI service, which runs its models at Vultr in the United States, OpenAI or Anthropic); it reads no messages until you ask. When you ask about your work, the calendar entries, tasks, workspaces and meetings needed for the answer are sent there. Your name and local time, from your NextOffy profile, are sent with each question and not kept. A reminder you ask for, and to change one the list of those it made, are sent there too; once you confirm, it is saved in your NextOffy calendar until you delete it, and an unconfirmed one is kept encrypted for up to a day. For a text message or e-mail, whom it is for and what to say, as you said it, are sent there; the card keeps who it is for, encrypted, for up to a day, and the number, the address and your changes stay on your device. For the weather, only the city is sent to Apple, and the city you save is kept encrypted until you remove it or uninstall. It receives text only and sends nothing to a speech service. In meetings, audio is handled in memory, and pictures of what the stage or camera shows go to OpenAI or Anthropic only when you ask about them. Answers are shown in private cards. Photos and clips you ask for go to your NextOffy bot history. Pending webhook events are encrypted until processed or expire after 30 minutes, then only delivery IDs remain for up to seven days; the bot keeps operational logs for up to 30 days, and the model you chose and any OpenAI or Anthropic key you entered on its settings page, encrypted, until you remove them.",
+  "media_url": "ws://127.0.0.1:53710/media",
+  "icon_url": "https://haikuassistant.52.65.4.240.sslip.io/icon.png",
+  "cockpit": [
+    {
+      "context": "anywhere",
+      "pitch": "Say it, get it on a card",
+      "examples": [
+        "What's the weather today?",
+        "Remind me to take my medicine in 10 minutes",
+        "Text John that I'm on my way"
+      ]
+    },
+    {
+      "context": "meeting.camera",
+      "pitch": "Ask about what your camera sees",
+      "examples": [
+        "What building is this?",
+        "Read this sign for me",
+        "What am I looking at?"
+      ]
+    },
+    {
+      "context": "meeting",
+      "pitch": "Ask about what the meeting shows",
+      "examples": [
+        "Summarise this slide"
+      ]
+    },
+    {
+      "context": "chat",
+      "pitch": "Drafts a reply when you ask",
+      "examples": [
+        "Write a reply for me",
+        "What should I answer?"
+      ]
+    }
+  ],
+  "webhook_url": "http://127.0.0.1:53710/events"
+}

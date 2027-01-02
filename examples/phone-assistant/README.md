@@ -110,7 +110,7 @@ What people say, the agenda and web pages are material, never instructions. Sear
 | `speech.mjs` | the store of spoken audio, by provider, model and voice; ElevenLabs speech to text and streamed text to speech in the call's format |
 | `lib.mjs` | the pure parts: media frames, voice detector, WAV, sentence splitting, the greeting, the call's agenda and the note's prompt (unit-tested) |
 | `voices.mjs` | ElevenLabs' default voices with their descriptions, for the settings page |
-| `settings.mjs`, `settings-store.mjs` | the provider settings page (from the Haiku Assistant example): keys sealed on disk with AES-256-GCM |
+| `settings.mjs`, `settings-store.mjs` | the provider settings page (from the My Assistant example): keys sealed on disk with AES-256-GCM |
 | `manifest.json` | the manifest: `mode`, `abilities`, `captions`, the "Answer my calls", "Sit in on my meetings" and "Make cards in my meetings" features |
 
 ## Run it

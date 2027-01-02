@@ -1,0 +1,17 @@
+{
+  "subtitle": "Say it, get it on a card",
+  "category": "productivity",
+  "price": "usd_100",
+  "age_rating": "13+",
+  "icon": "icon.png",
+  "screenshots": [
+    "screenshot-1-weather.png",
+    "screenshot-2-reminder.png",
+    "screenshot-3-email.png"
+  ],
+  "description_md": "description.md",
+  "support_url": "https://github.com/pomelio/nextoffy-examples/issues",
+  "images": [
+    "how-it-works.png"
+  ]
+}

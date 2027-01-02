@@ -1,6 +1,6 @@
 // What each installation's owner set on the bot's settings page (their own
 // API keys, model, voice and instructions), kept by the provider, never by
-// NextOffy. (Copied from the Haiku Assistant example.)
+// NextOffy. (Copied from the My Assistant example.)
 //
 // One JSON file per installation in SETTINGS_DIR. Every value is sealed
 // with AES-256-GCM under SETTINGS_KEY (32 bytes, base64) with its own
